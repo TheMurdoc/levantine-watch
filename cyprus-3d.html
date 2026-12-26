@@ -183,6 +183,11 @@ const LAYERS = {
 /* A feature is a plain script in 3d/, loaded after this one. It adds itself to LAYERS, SOURCES and CARDS, and puts a function here
    that adds its map layers. The function runs again after every change between satellite and map, which removes all layers. */
 const EXTRAS = [];
+/* What the search box (3d/search.js) finds in a layer's `items`. A feature adds its own with one line:
+     FINDS.stops = {kind: 'Bus stop', zoom: 16.5, names: s => [s.name, s.code]};
+   The first name is shown, all of them are searched. `kind` may be a function of the item. The search flies to the item's `lon` and `lat`, switches the layer on and shows
+   its card from CARDS. More, if needed: `pitch`, `items: () => [...]` for things that are in no layer, `open: item => ...` instead of the card. */
+const FINDS = {};
 const near = (lon, lat) => lon > BOUNDS[0][0] && lon < BOUNDS[1][0] && lat > BOUNDS[0][1] && lat < BOUNDS[1][1];
 
 function aircraftData() {
@@ -583,6 +588,8 @@ function begin(token) {
     projection: 'mercator', hash: true, antialias: true, customAttribution: 'Aircraft: adsb.lol. GNSS: Wingbits. Notices: FAA. Sea warnings: SeaLagom. Cameras and roads: <a href="https://www.traffic4cyprus.org.cy/en/" target="_blank" rel="noopener">CyNAP</a>, Waze. Weather: Department of Meteorology, <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Air: <a href="https://www.airquality.dli.mlsi.gov.cy/" target="_blank" rel="noopener">Department of Labour Inspection</a>'});
   map.setPadding(padding);
   map.addControl(new mapboxgl.NavigationControl({visualizePitch: true}), 'top-right');
+  // on a phone the credits open at a button, right where the places are: the places move up and leave them free
+  new ResizeObserver(([e]) => { $('#dock').style.bottom = e.target.classList.contains('mapboxgl-compact-show') ? e.target.offsetHeight + 16 + 'px' : ''; }).observe($('#map .mapboxgl-ctrl-attrib'));
   map.on('error', e => { if (![401, 403].includes(e.error?.status)) return console.warn('Map:', e.error);
     if ($('#ask').open) return;
     if (MAPBOX_TOKEN) $('#trouble').hidden = false;
@@ -613,5 +620,6 @@ else if (MAPBOX_TOKEN || saved.get()) begin(MAPBOX_TOKEN || saved.get());
 else ask();
 </script>
 <!-- features: one <script src="3d/name.js"></script> for each, here -->
+<script src="3d/search.js"></script>
 </body>
 </html>

@@ -147,6 +147,87 @@ T('a feature from 3d/ gets a layer, a row, a card, and is still there after a ch
 });
 T('no storage (private window): works, asks each time', {token: null, edit: h => h.replace('<script>\n/* To publish', "<script>Object.defineProperty(window, 'localStorage', {get() { throw Error('blocked'); }});</script><script>\n/* To publish")}, async page => { assert(await page.evaluate(() => document.querySelector('#ask').open)); });
 
+/* ---------- the search box (3d/search.js). The first and the fourth test read the real 3d/places.json, the others made-up places ---------- */
+const NOTE = '#search [role=status]', listed = page => page.evaluate(() => [...document.querySelectorAll('#found li')].filter(l => l.offsetParent).map(l => l.innerText.replace(/\s*\n\s*/g, ' | ')));
+const loaded = async page => { await page.fill('#q', 'qqqq'); await page.waitForFunction(() => /^Nothing found/.test(document.querySelector('#search [role=status]').textContent), null, {timeout: 15000}); };      // before the places are there it says "Loading"
+const ask = async (page, q) => { await page.fill('#q', q); return listed(page); };
+const view = page => page.evaluate(() => [...map.getCenter().toArray(), map.getZoom()]);
+const close = (v, lon, lat, zoom) => Math.abs(v[0] - lon) < .02 && Math.abs(v[1] - lat) < .02 && (zoom == null || Math.abs(v[2] - zoom) < .05);
+const MADE_UP = [{n: {en: 'Big Cargo', el: 'Μπιγκ Κάργκο'}, k: 'town', c: [33.5, 35.0]}, {n: {en: 'Sea Road'}, k: 'village', c: [33.1, 34.9]}, {n: {en: 'Old Fort', tr: 'Eski Kale'}, k: 'castle', c: [33.2, 35.3]}, {n: {el: 'Κάτι'}, k: 'no such kind', c: [33, 35]}];
+T('search: four spellings find Nicosia, the zoom fits the kind, both sides alike', {calm: true}, async page => {
+  await loaded(page);
+  for (const q of ['Λευκωσία', 'Lefkoşa', 'lefkosa', 'Nicosia', 'ΛΕΥΚΩΣΙΑ', 'LEFKOŞA', '  nicosia ', 'lefkosia']) assert.equal((await ask(page, q))[0], 'Nicosia | City · Λευκωσία · Lefkoşa', q);
+  assert.equal((await ask(page, 'a')).length, 8, 'eight at most'); assert.equal(await page.locator('#search a').getAttribute('href'), 'https://www.openstreetmap.org/copyright'); assert.match(await page.innerText('#search'), /Places: © OpenStreetMap contributors, ODbL/); assert.equal((await ask(page, 'girne'))[0], 'Kyrenia | City · Κερύνεια · Girne'); assert.equal((await ask(page, 'Αμμόχωστος'))[0], 'Famagusta | City · Αμμόχωστος · Gazimağusa');
+  assert.match((await ask(page, 'lim'))[0], /^Limassol \| City/, 'a city before the villages that start alike');
+  await ask(page, 'nicosia'); await page.keyboard.press('Enter'); await page.waitForTimeout(600); assert(close(await view(page), 33.364, 35.175, 12.5), String(await view(page)));
+  const t = await cardText(page); assert.match(t, /Nicosia\s+City\s+English\s+Nicosia\s+Greek\s+Λευκωσία\s+Turkish\s+Lefkoşa\s+Source\s+© OpenStreetMap contributors, ODbL/); assert.equal(await page.locator('.mapboxgl-marker').count(), 1);
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('#q').value, document.querySelector('#q').ariaExpanded, document.querySelector('#found').hidden]), ['Nicosia', 'false', true]);
+  assert.match((await ask(page, 'girne kalesi'))[0], /^Kyrenia Castle \| Castle/); await page.keyboard.press('Enter'); await page.waitForTimeout(600); assert(close(await view(page), 33.322, 35.342, 16.6), 'a castle from nearer than a town: ' + await view(page));
+  assert.equal(await page.locator('.mapboxgl-marker').count(), 1, 'one pin, at the last place');
+});
+T('search: a ship, an aircraft, a camera and a station open their cards; a town comes before a ship of the same name', {calm: true, files: {'3d/places.json': MADE_UP}}, async page => {
+  await loaded(page);
+  assert.deepEqual(await ask(page, 'big cargo'), ['Big Cargo | Town · Μπιγκ Κάργκο', 'BIG CARGO | Cargo ship']); assert.deepEqual(await ask(page, 'sea road'), ['Sea Road | Village', 'Sea Road EB <b>bold</b> | Speed and red-light camera']);
+  assert.equal(await page.locator('#found b b').count(), 0, 'a name from outside became markup'); assert.deepEqual(await ask(page, 'κατι'), [], 'a kind that the page does not know');
+  await ask(page, 'big cargo'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
+  assert.match(await cardText(page) || '', /BIG CARGO[\s\S]*Cargo ship[\s\S]*11\.4 knots/); assert(close(await view(page), 33.02, 34.64, 13.5), String(await view(page))); assert.equal(await page.locator('.mapboxgl-marker').count(), 0, 'a ship moves: no pin');
+  await page.locator('.layer', {hasText: 'Ships'}).click(); assert.equal(await page.evaluate(() => LAYERS.ships.on), false);
+  assert.deepEqual(await ask(page, '212000003'), ['MOORED TANKER | Tanker']); assert.equal(await page.isVisible('#search a'), false, 'no place in the list: no credit for places'); await page.keyboard.press('Enter'); assert.match(await cardText(page), /MOORED TANKER/); assert.equal(await page.evaluate(() => LAYERS.ships.on && map.getLayoutProperty('ships', 'visibility')), 'visible', 'what was found is switched on');
+  assert.deepEqual(await ask(page, 'test101'), ['TEST101 | Aircraft']); await page.keyboard.press('Enter'); await page.waitForTimeout(600); assert.match(await cardText(page), /TEST101[\s\S]*BGY to SHJ/); assert(close(await view(page), 32.6, 34.95, 9.5));
+  assert.deepEqual(await ask(page, 't7-aaa'), ['TEST101 | Aircraft'], 'by its registration'); assert.deepEqual(await ask(page, 'rcht'), ['RCHTEST | Military aircraft']);
+  assert.deepEqual(await ask(page, 'athal'), ['Athalassa | Weather station']); await page.keyboard.press('Enter'); assert.match(await cardText(page), /Athalassa[\s\S]*13\.7 °C/);
+  assert.deepEqual(await ask(page, 'kyrenia'), ['Kyrenia | Weather, estimate from a model']); assert.deepEqual(await ask(page, 'mari'), ['Mari - Industrial Station | Air quality station']); assert.deepEqual(await ask(page, 'jam st'), ['Jam Street | Traffic jam', 'Old Jam Street | Traffic jam'].slice(0, 1));
+  await page.evaluate(() => { FINDS.demo = {kind: 'Bus stop', zoom: 17, items: () => [{name: 'Solomou Square', code: 'S1', lon: 33.36, lat: 35.17}, {name: 'Nowhere'}], names: s => [s.name, s.code], open: s => card(s.name, 'Bus stop', [['Code', s.code]])}; });
+  assert.deepEqual(await ask(page, 's1'), ['Solomou Square | Bus stop'], 'what another feature added'); assert.deepEqual(await ask(page, 'nowhere'), []); await ask(page, 'solomou sq'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
+  assert.match(await cardText(page), /Solomou Square\s+Bus stop\s+Code\s+S1/); assert(close(await view(page), 33.36, 35.17, 17));
+});
+T('search: nothing found says so, and so does a list of places that did not come', {calm: true, files: {'3d/places.json': 'this is not a list'}}, async page => {
+  await page.keyboard.press('/'); await page.fill('#q', 'zzzz'); await page.waitForFunction(() => /could not be loaded/.test(document.querySelector('#search [role=status]').textContent));
+  assert.equal(await page.innerText(NOTE), 'Nothing found. The names of places could not be loaded.'); assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#search [role=status]')).position), 'static', 'the message is hidden');
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('#q').ariaExpanded, document.querySelector('#found').hidden, document.querySelector('#q').getAttribute('aria-activedescendant')]), ['false', true, null]);
+  const before = await view(page); await page.keyboard.press('Enter'); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(300); assert.deepEqual(await view(page), before, 'Enter went somewhere'); assert.equal(await cardText(page), null);
+  assert.deepEqual(await ask(page, 'big'), ['BIG CARGO | Cargo ship'], 'ships are found without the places'); assert.match(await page.innerText(NOTE), /^1 found\. The names of places could not be loaded\.$/);
+  await page.fill('#q', ''); assert.equal(await page.evaluate(() => document.querySelector('#search [role=status]').textContent), '');
+});
+T('search: the keyboard, and what a screen reader is told', {}, async page => {
+  const state = () => page.evaluate(() => { const q = document.querySelector('#q'); return [q.ariaExpanded, q.getAttribute('aria-activedescendant'), [...document.querySelectorAll('#found [aria-selected=true]')].map(o => o.id).join()]; });
+  assert.notEqual(await page.evaluate(() => document.activeElement.id), 'q'); await page.keyboard.press('/'); assert.equal(await page.evaluate(() => document.activeElement.id), 'q'); await loaded(page);
+  assert.deepEqual(await page.evaluate(() => { const q = document.querySelector('#q'), l = document.getElementById(q.getAttribute('aria-controls')); return [q.getAttribute('role'), q.getAttribute('aria-autocomplete'), l.getAttribute('role'), !!l.ariaLabel, document.querySelector('label[for=q]').textContent, document.querySelector('#search').getAttribute('role'), document.querySelector('#search [role=status]').getAttribute('role')]; }),
+    ['combobox', 'list', 'listbox', true, 'Search for a place, a ship or an aircraft', 'search', 'status']);
+  await page.fill('#q', ''); await page.keyboard.type('lar/'); assert.equal(await page.inputValue('#q'), 'lar/', 'a stroke inside the box is a letter'); await page.keyboard.press('Backspace');
+  const n = (await listed(page)).length; assert(n > 2 && n <= 8); assert.deepEqual(await state(), ['true', 'found-0', 'found-0']); assert.equal(await page.evaluate(() => [...document.querySelectorAll('#found li')].every(l => l.getAttribute('role') === 'option' && l.id)), true);
+  assert.equal(await page.evaluate(() => document.querySelector('#search [role=status]').textContent), n + ' found');
+  await page.keyboard.press('ArrowDown'); assert.deepEqual(await state(), ['true', 'found-1', 'found-1']); await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); assert.deepEqual(await state(), ['true', `found-${n - 1}`, `found-${n - 1}`], 'up from the first is the last');
+  await page.keyboard.press('ArrowDown'); assert.deepEqual(await state(), ['true', 'found-0', 'found-0']);
+  await page.keyboard.press('Escape'); assert.deepEqual(await state(), ['false', null, 'found-0']); assert.equal(await page.isVisible('#found'), false); assert.equal(await page.inputValue('#q'), 'lar');
+  await page.keyboard.press('ArrowDown'); assert.deepEqual(await state(), ['true', 'found-0', 'found-0'], 'the arrow opens the list again'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); assert.equal(await page.inputValue('#q'), '', 'the second Escape empties the box');
+  await page.keyboard.type('paphos'); assert.match((await listed(page))[0], /^Paphos \| City/); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => map.isMoving()), true, 'it flies'); assert.equal(await page.evaluate(() => document.activeElement.id), 'q'); assert.deepEqual((await state()).slice(0, 2), ['false', null]);
+  await page.waitForFunction(() => !map.isMoving(), null, {timeout: 15000}); assert(close(await view(page), 32.423, 34.774, 12.5), String(await view(page)));
+  await page.fill('#q', 'lar'); await page.locator('#found li').nth(0).hover(); await page.mouse.down(); assert.equal(await page.evaluate(() => document.activeElement.id), 'q', 'a click on the list took the focus'); await page.mouse.up();
+});
+T('search on a phone: behind a button, fits the screen, and the credits stay in reach', {size: {width: 390, height: 844}, touch: true, calm: true, files: {'3d/places.json': MADE_UP}}, async page => {
+  const over = (a, b) => page.evaluate(([a, b]) => { const box = q => { if (q === 'h1') { const r = document.createRange(); r.selectNodeContents(document.querySelector('#side h1')); return r.getBoundingClientRect(); } return document.querySelector(q).getBoundingClientRect(); }, x = box(a), y = box(b); return x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom; }, [a, b]);
+  await page.evaluate(() => new Promise(done => { map.once('idle', done); map.addSource('osm', {type: 'geojson', data: collection([]), attribution: '© OpenStreetMap'}); map.addLayer({id: 'osm', type: 'circle', source: 'osm', slot: 'top'}); }));   // the stand-in for Mapbox carries no credit; Mapbox's own sources carry this one
+  for (const width of [320, 390]) {
+    await page.setViewportSize({width, height: width === 320 ? 568 : 844}); await page.waitForTimeout(300);
+    assert.equal(await page.isVisible('#q'), false); assert.equal(await page.getAttribute('#find', 'aria-expanded'), 'false'); assert.equal(await over('h1', '#find'), false, width + ': the button covers the title'); assert.equal(await over('#find', '#fold'), false);
+    await page.tap('#find'); assert.equal(await page.isVisible('#q'), true); assert.equal(await page.evaluate(() => document.activeElement.id), 'q'); assert.equal(await page.getAttribute('#find', 'aria-expanded'), 'true'); assert.equal(await page.isVisible('#top'), false);
+    await loaded(page); assert.equal(await page.isVisible(NOTE), true, 'nobody sees that nothing was found'); assert.deepEqual(await ask(page, 'old fort'), ['Old Fort | Castle · Eski Kale']); assert.equal(await page.isVisible('#search a'), true, 'the credit for the places'); await ask(page, 'o');
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, document.querySelector('#side').getBoundingClientRect().bottom <= innerHeight, [...document.querySelectorAll('#found li, #find, #q')].every(e => e.getBoundingClientRect().height >= 34), parseFloat(getComputedStyle(document.querySelector('#q')).fontSize) >= 16]), [true, true, true, true]);
+    const credit = page.locator('.mapboxgl-ctrl-attrib'); assert.equal(await credit.isVisible(), true); assert.equal(await over('.mapboxgl-ctrl-attrib', '#side'), false); assert.equal(await over('.mapboxgl-ctrl-attrib', '#places'), false);
+    if (!await credit.evaluate(c => c.classList.contains('mapboxgl-compact-show'))) await page.tap('.mapboxgl-ctrl-attrib-button');
+    assert.match(await credit.innerText(), /© OpenStreetMap/); assert.match(await credit.innerText(), /CyNAP/); assert.equal(await page.evaluate(() => { const c = document.querySelector('.mapboxgl-ctrl-attrib'), r = c.getBoundingClientRect(); return r.top >= 0 && [.1, .5, .9].every(x => [.1, .5, .9].every(y => document.querySelector('#map').contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)))); }), true, width + ': something of ours covers the opened credits');
+    await page.tap('.mapboxgl-ctrl-attrib-button'); assert.equal(await page.locator('.mapboxgl-ctrl-attrib-inner').isVisible(), false);
+    await ask(page, 'old fort'); await page.tap('#found li'); await page.waitForTimeout(600); assert(close(await view(page), 33.2, 35.3, 16.6), String(await view(page)));
+    assert.equal(await page.isVisible('#q'), false, 'the box goes back behind its button'); assert.equal(await page.isVisible('#top'), true); assert.match(await cardText(page), /Old Fort\s+Castle\s+English\s+Old Fort\s+Turkish\s+Eski Kale/);
+    await page.click('#card .close');
+  }
+  await page.tap('#find'); await page.tap('#fold'); assert.equal(await page.isVisible('#q'), false, 'the layers and the search are not open together'); assert.equal(await page.isVisible('.layers'), true);
+  await page.tap('#find'); assert.equal(await page.isVisible('.layers'), false); assert.equal(await page.isVisible('#q'), true); await page.keyboard.press('Escape'); assert.equal(await page.inputValue('#q'), ''); await page.keyboard.press('Escape'); assert.equal(await page.isVisible('#q'), false, 'Escape empties the box, then puts it away');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'find');
+});
+
 (async () => {
   let bad = 0; const list = results.filter(r => !only || r[0].includes(only)); const queue = [...list];
   await Promise.all([0, 1].map(async () => { for (let r; (r = queue.shift());) { const [name, options, body] = r; let b; try { b = await open(options); await body(b.page, b.log); const e = quiet(b.log.errors); if (e.length) throw Error('page errors: ' + e.join(' | ')); console.log('ok   ' + name); } catch (e) { bad++; console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n').slice(0, 60).join('\n     ')); } finally { await b?.browser.close(); } } }));

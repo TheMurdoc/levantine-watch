@@ -33,4 +33,6 @@ description: Add a feature to the 3D map (cyprus-3d.html), such as a layer of po
 8. **Test it** in `tests/cyprus-3d/test.js`: the layer, the click, missing data, and the change of look. `files` in the options puts
    made-up data on the page. Then run everything: `bash tests/cyprus-3d/run.sh`.
 9. **Look at it** with `look.js`, then open the picture. The stand-in for Mapbox in the tests has no streets, houses or ground.
-10. **Credits.** Add the source to `docs/cyprus-3d/sources.yaml`, and to the page while its layer is on.
+10. **Search.** One line lets the search box find your items by name: `FINDS.stops = {kind: 'Bus stop', zoom: 16.5, names: s => [s.name, s.code]};`
+    Each item needs `lon` and `lat`. The comment at `FINDS` in the page says the rest. Add a test that types a name.
+11. **Credits.** Add the source to `docs/cyprus-3d/sources.yaml`, and to the page while its layer is on.
