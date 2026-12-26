@@ -232,7 +232,8 @@ a.tbtn{text-decoration:none;font-size:9.5px;letter-spacing:.04em}
 .sel .src{font-size:10.5px;color:var(--ink-faint);margin-top:8px;line-height:1.5}
 .marker.sel-on circle,.marker.sel-on rect,.marker.sel-on path{opacity:1;stroke:var(--accent);stroke-width:1.4}
 .tbl tr.sel-on td{background:var(--surface-3)}
-.hint{position:absolute;left:12px;bottom:12px;max-width:calc(100% - 64px);font-family:var(--mono);font-size:9.5px;color:var(--ink-faint);background:rgba(10,17,25,.6);padding:4px 8px;border-radius:6px;pointer-events:none}
+.map-foot{position:absolute;left:12px;bottom:12px;max-width:calc(100% - 64px);display:flex;flex-direction:column;align-items:flex-start;gap:5px;pointer-events:none}
+.hint{font-family:var(--mono);font-size:9.5px;color:var(--ink-faint);background:rgba(10,17,25,.6);padding:4px 8px;border-radius:6px;pointer-events:none}
 
 /* tooltip */
 .tooltip{position:fixed;pointer-events:none;background:var(--surface-3);border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-family:var(--mono);font-size:11.5px;line-height:1.55;max-width:260px;box-shadow:0 10px 24px rgba(0,0,0,.5);z-index:20}
@@ -301,6 +302,8 @@ a.tbtn{text-decoration:none;font-size:9.5px;letter-spacing:.04em}
 .privbar{margin:0 0 14px;padding:10px 14px;border:1px solid #e5484d;border-radius:var(--radius-sm);background:rgba(229,72,77,.1);color:#ffc2c2;font-size:12px;line-height:1.55}
 .privbar b{color:#fff;letter-spacing:.05em}
 .attrib{font-size:11px;color:var(--ink-faint);margin:8px 0 0;line-height:1.5}
+.attrib a{color:var(--accent)}
+.map-credit{margin:0;padding:3px 8px;color:var(--ink-dim);background:rgba(10,17,25,.78);border-radius:6px;pointer-events:auto}
 .hum .tbl td{white-space:nowrap}
 .hum .tbl td small{display:block;color:var(--ink-faint);font-size:10.5px}
 .land-cyprus{cursor:crosshair}
@@ -427,7 +430,10 @@ a.tbtn{text-decoration:none;font-size:9.5px;letter-spacing:.04em}
       <div class="grp"><button class="tbtn reset" id="view-wide" aria-label="Show the whole area from Crete and Rhodes to the Levant" title="Whole area: Crete, Rhodes and the Turkish coast to the Levant (key W)">ALL</button><button class="tbtn reset" id="view-gsi" aria-label="Fly to the Crete to Cyprus cable corridor" title="Crete to Cyprus cable corridor (key G)">GSI</button><button class="tbtn reset" id="view-reset" aria-label="Reset view">RST</button></div>
     </div>
     <div class="otoast" id="otoast" aria-live="polite"></div>
-    <div class="hint" id="hint">drag to pan · scroll to zoom · click any marker or hexagon to open it in its origin app</div>
+    <div class="map-foot">
+      <div class="hint" id="hint">drag to pan · scroll to zoom · click any marker or hexagon to open it in its origin app</div>
+      <p class="attrib map-credit" id="map-credit" hidden></p>
+    </div>
     <div class="sel" id="sel" hidden role="dialog" aria-label="Selected item"></div>
   </section>
 
@@ -512,6 +518,7 @@ a.tbtn{text-decoration:none;font-size:9.5px;letter-spacing:.04em}
   <section class="card span-6">
     <h2>Vessels in snapshot <span class="n" id="vs-n"></span></h2>
     <div class="tblwrap" id="vessel-table"></div>
+    <p class="attrib" id="vs-credit" hidden></p>
   </section>
 
   <section class="card span-12 hum" id="card-hum" hidden>
@@ -594,6 +601,7 @@ async function lwMergeLive(data) {
   const got = {};
   if (Array.isArray(j.flights)) { data.flights = j.flights.map(put); got.flights = true; }
   if (Array.isArray(j.vessels) && j.vessels.length) { data.vessels = j.vessels.map(put); got.vessels = true; }
+  if (Array.isArray(j.ais_credits)) data.ais_credits = j.ais_credits;
   if (j.gnss && Array.isArray(j.gnss.hexes) && j.gnss.hexes.length) {
     data.hexes = j.gnss.hexes.map(h => ({d: 'M ' + h.b.map(([la, lo]) => X(lo).toFixed(1) + ',' + Y(la).toFixed(1)).join(' L ') + ' Z', h3: h.h3, np: h.np, samples: h.samples, aircraft: h.aircraft, sev: h.sev, mlat_h: h.mlat_h, adsb_np: h.adsb_np, day_np: h.day_np, ah: h.ah, x_np: h.x_np, x_ac: h.x_ac}));
     data.hex_updated = j.gnss.updated.replace('T', ' ').replace('Z', '');
@@ -1821,6 +1829,18 @@ document.getElementById('vessel-table').appendChild(table(
   ['Name', 'Open in', 'Class', 'MMSI', 'Call sign', 'Length', VS_HAS_HRS ? 'Gear' : 'Speed', 'Flag', VS_HAS_HRS ? 'Hours' : 'Seen'],
   data.vessels.map(v => [v.name || '—', '', v._c.label, v.mmsi || '—', v.callsign || '—', v.length ? v.length + ' m' : '—', VS_HAS_HRS ? nice(v.gear) : (v.sog != null ? v.sog + ' kn' : '—'), v.flag || '—', VS_HAS_HRS ? v.hrs : (v.age_min != null ? (v.age_min < 1 ? 'now' : Math.round(v.age_min) + ' min') : '—')]),
   [false, false, false, false, false, false, false, false, true], linkRow('vessel')));
+
+/* the suppliers of the ship positions ask for this credit next to the data */
+['map-credit', 'vs-credit'].forEach(id => {
+  const p = document.getElementById(id), credits = data.ais_credits || [];
+  credits.forEach((c, i) => {
+    if (i) p.append(' · ');
+    const a = h('a', null, c.text); a.target = '_blank'; a.rel = 'noopener noreferrer';
+    if (/^https:\/\//.test(c.url || '')) a.href = c.url;
+    p.append(a);
+  });
+  p.hidden = !credits.length;
+});
 
 /* ---------- symbol key ---------- */
 (function () {

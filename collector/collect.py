@@ -3,16 +3,16 @@
 
 Runs on a schedule (GitHub Actions) and writes:
   <out>/live.json   what the dashboard loads (aircraft, vessels, GNSS hexes, headlines, source status)
-  <out>/state.json  rolling state carried between runs (GNSS window, AIS static/position cache)
+  <out>/state.json  rolling state carried between runs (GNSS window, vessel details)
 
 Every source is optional and fails soft: a broken source is reported in `sources`
 and the rest of the file is still written.
 
 Environment
-  AISSTREAM_API_KEY   aisstream.io key (vessels). Without it the page keeps its snapshot vessels.
+  OPENWATERS_TOKEN    optional Open Waters AIS token (vessels). Ships work without it.
+  AIS_SKIP_SOURCES    leave out ships from these suppliers, e.g. "aishub" (default: none)
   NEWSAPI_KEY         optional NewsAPI.org key (adds to the RSS headlines).
   PAGES_BASE_URL      e.g. https://themurdoc.github.io/levantine-watch/ (to read the previous state.json)
-  AIS_LISTEN_SECONDS  how long to listen to the AIS stream per run (default 90)
   GNSS_WINDOW_HOURS   rolling window for GNSS hexes (default 6)
   HAPI_APP_IDENTIFIER HDX HAPI app identifier (humanitarian context); GDACS needs no key
   NMS_CLIENT_ID / NMS_CLIENT_SECRET / NMS_ENV   FAA NMS-API (airspace NOTAMs), see collector/nms.py
@@ -27,7 +27,6 @@ internal research use only and is handled by the private local build (private/ac
 from __future__ import annotations
 
 import argparse
-import asyncio
 import json
 import os
 import re
@@ -48,10 +47,10 @@ import spoof  # noqa: E402
 LAT_MIN, LAT_MAX = 29.0, 37.3
 LON_MIN, LON_MAX = 32.0, 40.2
 # AIS only: the Crete-Cyprus cable corridor west of the old map edge, where the GSI survey ships work.
-# Set AIS_CORRIDOR=0 to listen to the main box only (fewer messages).
+# Set AIS_CORRIDOR=0 to ask for the main box only.
 AIS_CORRIDOR = (33.3, 36.2, 23.5, 32.0)  # lat_min, lat_max, lon_min, lon_max
 # Aircraft and GNSS hexagons cover the wide extent: west to Crete, Rhodes and the Turkish south-west coast
-# (the page already draws that area). AIS keeps the boxes above, so the vessel stream does not grow.
+# (the page already draws that area). AIS keeps the boxes above.
 AIR_BOX = (29.0, 37.3, 23.0, 40.2)  # lat_min, lat_max, lon_min, lon_max (same as navtex.REGION / nms.REGION)
 # Five 250 nm circles: four over the Levant box, one centred south-east of Crete that reaches Kythira,
 # Rhodes, Bodrum and Fethiye, and overlaps the Cyprus circles at 29 E.
@@ -254,104 +253,98 @@ def cross_check_gnss(wb_hexes: list[dict], state: dict) -> int:
     return n_x
 
 
-# ------------------------------------------------------------------ vessels (aisstream.io)
-async def _ais_listen(key: str, seconds: int, cache: dict) -> int:
-    import websockets
-    sub = {"APIKey": key, "BoundingBoxes": [[[a, c], [b, d]] for a, b, c, d in ais_boxes()],
-           "FilterMessageTypes": ["PositionReport", "StandardClassBPositionReport", "ExtendedClassBPositionReport", "ShipStaticData", "StaticDataReport"]}
-    n = 0
-    deadline = time.monotonic() + seconds
-    async with websockets.connect(os.environ.get("AISSTREAM_URL", "wss://stream.aisstream.io/v0/stream"), open_timeout=20, max_size=2**22) as ws:
-        await ws.send(json.dumps(sub))
-        while True:
-            left = deadline - time.monotonic()
-            if left <= 0:
-                break
-            try:
-                raw = await asyncio.wait_for(ws.recv(), timeout=left)
-            except asyncio.TimeoutError:
-                break
-            m = json.loads(raw)
-            if "error" in m:
-                raise RuntimeError(m["error"])
-            n += 1
-            meta = {k.lower(): v for k, v in (m.get("MetaData") or {}).items()}
-            mmsi = str(meta.get("mmsi") or "")
-            if not mmsi:
-                continue
-            v = cache.setdefault(mmsi, {"mmsi": mmsi})
-            if meta.get("shipname", "").strip():
-                v["name"] = meta["shipname"].strip()
-            mt = m.get("MessageType")
-            body = (m.get("Message") or {}).get(mt) or {}
-            if mt in ("PositionReport", "StandardClassBPositionReport", "ExtendedClassBPositionReport"):
-                lat, lon = body.get("Latitude", meta.get("latitude")), body.get("Longitude", meta.get("longitude"))
-                if in_ais_area(lat, lon):
-                    v.update(lat=round(lat, 5), lon=round(lon, 5), t=int(time.time()))
-                    for src, dst in (("Sog", "sog"), ("Cog", "cog"), ("TrueHeading", "hdg"), ("NavigationalStatus", "status")):
-                        if body.get(src) is not None:
-                            v[dst] = body[src]
-                    if mt == "ExtendedClassBPositionReport" and body.get("Type"):
-                        v["ais_type"] = body["Type"]
-            elif mt == "ShipStaticData":
-                v["st"] = int(time.time())
-                if body.get("Name", "").strip(): v["name"] = body["Name"].strip()
-                if body.get("CallSign", "").strip(): v["callsign"] = body["CallSign"].strip()
-                if body.get("ImoNumber"): v["imo"] = str(body["ImoNumber"])
-                if body.get("Type"): v["ais_type"] = body["Type"]
-                d = body.get("Dimension") or {}
-                if d.get("A") is not None and d.get("B") is not None and (d["A"] + d["B"]) > 0:
-                    v["length"] = d["A"] + d["B"]
-                if body.get("Destination", "").strip(): v["dest"] = body["Destination"].strip()
-            elif mt == "StaticDataReport":
-                v["st"] = int(time.time())
-                a, b = body.get("ReportA") or {}, body.get("ReportB") or {}
-                if a.get("Name", "").strip(): v["name"] = a["Name"].strip()
-                if b.get("CallSign", "").strip(): v["callsign"] = b["CallSign"].strip()
-                if b.get("ShipType"): v["ais_type"] = b["ShipType"]
-                d = b.get("Dimension") or {}
-                if d.get("A") is not None and d.get("B") is not None and (d["A"] + d["B"]) > 0:
-                    v["length"] = d["A"] + d["B"]
-    return n
+# ------------------------------------------------------------------ vessels (Open Waters AIS)
+OPENWATERS_URL = "https://ais.openwaters.io/v1/vessels"
+AIS_MAX_AGE_MIN = 60
+AIS_NOTICE = "Ship positions are for display on this page only. AISHub does not allow them to be passed on: https://www.aishub.net/terms"
+VOLUNTEERS = ("station", "udp", "mmsi", "peer")
 
 
-def fetch_vessels(state: dict, seconds: int) -> tuple[list[dict] | None, dict]:
-    key = os.environ.get("AISSTREAM_API_KEY", "").strip()
-    cache: dict = state.get("ais", {})
-    now = int(time.time())
-    # forget positions older than 60 min and static data older than 7 days
-    for k in list(cache):
-        v = cache[k]
-        if v.get("t") and now - v["t"] > 3600:
-            for f in ("lat", "lon", "t", "sog", "cog", "hdg", "status"):
-                v.pop(f, None)
-        if not v.get("t") and (not v.get("st") or now - v["st"] > 7 * 86400):
-            del cache[k]
-    if not key:
-        return None, {"name": "aisstream.io", "note": "not configured (add AISSTREAM_API_KEY secret); showing snapshot vessels", "ok": False, "live": True}
-    note = ""
-    try:
-        msgs = asyncio.run(_ais_listen(key, seconds, cache))
-        note = f"{msgs} AIS messages in {seconds}s"
-    except Exception as e:
-        note = f"stream error: {e}"
-        log("AIS failed:", e)
-    state["ais"] = cache
-    out = []
-    for v in cache.values():
-        if "lat" not in v:
+def _ais_credit(source: str, attribution: dict) -> dict:
+    """The credit a supplier asks for, shown next to the ships on the page."""
+    if source == "aishub":
+        return {"text": "Data: AISHub contributors", "url": "https://www.aishub.net"}
+    if source in VOLUNTEERS:
+        return {"text": "Contains information from the Open Waters AIS volunteer database, ODbL 1.0", "url": "https://openwaters.io/ais/faq/license/"}
+    return {"text": str(attribution.get(source) or source), "url": "https://openwaters.io/ais/faq/license/"}
+
+
+def _openwaters(box: tuple[float, float, float, float]) -> dict:
+    """Ships heard in one box in the last hour, as GeoJSON. Needs no key for a box of up to 100 square degrees."""
+    a, b, c, d = box
+    age = f"{AIS_MAX_AGE_MIN}m"
+    token = os.environ.get("OPENWATERS_TOKEN", "").strip()
+    for wait in (3, 10, None):
+        try:
+            r = requests.get(OPENWATERS_URL, timeout=40, headers={**UA, **({"Authorization": "Bearer " + token} if token else {})},
+                             params={"bbox": f"{a},{c},{b},{d}", "kind": "vessel", "max_age": age, "max_age_moving": age})
+            if r.ok:
+                return r.json()
+            why = f"HTTP {r.status_code} {r.text.strip()[:120]}"
+            if r.status_code != 429 and r.status_code < 500:
+                break                                     # our request is wrong: asking again will not help
+        except (requests.RequestException, ValueError) as e:
+            why = e.__class__.__name__
+        if wait is None:
+            break
+        time.sleep(wait)
+    raise RuntimeError(why)
+
+
+def fetch_vessels() -> tuple[list[dict] | None, dict, list[dict]]:
+    """Ships in the AIS boxes, the status line, and the credits to show with them."""
+    skip = {s.strip() for s in os.environ.get("AIS_SKIP_SOURCES", "").split(",") if s.strip()}
+    ships: dict[str, dict] = {}
+    attribution: dict[str, str] = {}
+    problems = []
+    now = time.time()
+    for box in ais_boxes():
+        try:
+            answer = _openwaters(box)
+        except Exception as e:
+            problems.append(str(e))
+            log("Open Waters AIS failed:", e)
             continue
-        ts = ais_type_text(v.get("ais_type"))
-        out.append({
-            "lat": v["lat"], "lon": v["lon"], "mmsi": v["mmsi"], "name": v.get("name") or None, "imo": v.get("imo"),
-            "callsign": v.get("callsign"), "type_specific": ts, "type": ts, "length": v.get("length"),
-            "sog": v.get("sog"), "cog": v.get("cog"), "hdg": v.get("hdg") if v.get("hdg") not in (511, None) else None,
-            "status": v.get("status"), "dest": v.get("dest"), "flag": flag_of(v["mmsi"]),
-            "age_min": round((now - v["t"]) / 60, 1), "src": "aisstream.io live AIS",
-        })
-    out.sort(key=lambda v: (v["age_min"], v["name"] or "~"))
-    ok = bool(out)
-    return out, {"name": "aisstream.io", "note": f"live AIS, positions from the last 60 min ({len(out)} vessels; {note})", "ok": ok, "live": True}
+        attribution.update(answer.get("attribution") or {})
+        if answer.get("truncated"):
+            problems.append("the source cut its list")
+        for f in answer.get("features") or []:
+            p = f.get("properties") or {}
+            lon, lat = ((f.get("geometry") or {}).get("coordinates") or [None, None])[:2]
+            mmsi, source = str(p.get("mmsi") or ""), str(p.get("source") or "unknown").split(":")[0]
+            try:
+                age = max(0.0, (now - datetime.fromisoformat(str(p.get("seen")).replace("Z", "+00:00")).timestamp()) / 60)
+            except ValueError:
+                continue
+            if not mmsi or p.get("kind", "vessel") != "vessel" or source in skip or age > AIS_MAX_AGE_MIN or not in_ais_area(lat, lon):
+                continue
+            if mmsi in ships and ships[mmsi]["age_min"] <= age:
+                continue
+            kind = ais_type_text(p.get("type"))
+            ships[mmsi] = {
+                "lat": round(lat, 5), "lon": round(lon, 5), "mmsi": mmsi, "name": p.get("name") or None,
+                "imo": str(p["imo"]) if p.get("imo") else None, "callsign": p.get("callsign") or None,
+                "type_specific": kind, "type": kind, "length": p.get("length") or None,
+                "sog": p.get("sog"), "cog": p.get("cog"), "hdg": p.get("heading"), "status": p.get("nav_status"),
+                "dest": p.get("destination") or None, "flag": flag_of(mmsi), "age_min": round(age, 1), "_by": source,
+            }
+    out = sorted(ships.values(), key=lambda v: (v["age_min"], v["name"] or "~"))
+    count: dict[str, int] = {}
+    for v in out:
+        by = v.pop("_by")
+        count[by] = count.get(by, 0) + 1
+        v["src"] = "Open Waters AIS. " + _ais_credit(by, attribution)["text"]
+    credits = [{"text": "Ships: Open Waters AIS", "url": "https://openwaters.io/ais/"}] if out else []
+    for by in sorted(count, key=lambda k: -count[k]):
+        credit = _ais_credit(by, attribution)
+        if credit not in credits:
+            credits.append(credit)
+    note = f"{len(out)} ships heard in the last {AIS_MAX_AGE_MIN} min" + (" (" + ", ".join(f"{k} {n}" for k, n in count.items()) + ")" if count else "")
+    if problems:
+        note += "; " + "; ".join(dict.fromkeys(problems))
+    status = {"name": "Open Waters AIS", "note": note, "ok": bool(out), "live": True}
+    return (out if out or not problems else None), status, credits
+
 
 
 # ------------------------------------------------------------------ news
@@ -429,7 +422,7 @@ def main() -> int:
     if any(os.environ.get(k) for k in ("ACLED_EMAIL", "ACLED_PASSWORD", "ACLED_API_KEY")):
         log("WARNING: ACLED credentials are set but ignored. ACLED runs only in the private local build, never on the public site.")
     window_h = float(os.environ.get("GNSS_WINDOW_HOURS", "6"))
-    listen = int(os.environ.get("AIS_LISTEN_SECONDS", "90"))
+    state.pop("ais", None)  # ship positions used to be kept here; state.json is public, so they no longer are
 
     live: dict = {"generated": iso(t_now), "sources": []}
 
@@ -479,14 +472,16 @@ def main() -> int:
     for s_ in extra.enrich_flights(flights, state):
         live["sources"].append(s_)
 
-    vessels, st = fetch_vessels(state, listen)
+    vessels, st, credits = fetch_vessels()
     if vessels is not None:
         live["vessels"] = vessels
+    if credits:
+        live["ais_credits"], live["ais_notice"] = credits, AIS_NOTICE
     live["sources"].append(st)
     dd, ddst = extra.fetch_datadocked_area(state)
     if dd:
         have = {v["mmsi"] for v in (vessels or [])}
-        extra_v = [dict(v, flag=flag_of(v["mmsi"])) for v in dd if v["mmsi"] not in have]  # aisstream position wins when both have the ship
+        extra_v = [dict(v, flag=flag_of(v["mmsi"])) for v in dd if v["mmsi"] not in have]  # the Open Waters position wins when both have the ship
         vessels = (vessels or []) + extra_v
         live["vessels"] = vessels
     if ddst:
