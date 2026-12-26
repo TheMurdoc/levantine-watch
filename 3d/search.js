@@ -99,7 +99,8 @@
       const {n, k, c} = x.place;
       fly(c[0], c[1], KINDS[k][1]);
       pin = new mapboxgl.Marker({color: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()}).setLngLat(c).addTo(map);
-      card(x.name, KINDS[k][0], [['English', n.en], ['Greek', n.el], ['Turkish', n.tr], ['Source', '© OpenStreetMap contributors, ODbL']]);
+      // a single name may come from a plain `name` in Latin letters, whose language OpenStreetMap does not give: then no language is claimed
+      card(x.name, KINDS[k][0], [...(Object.keys(n).length > 1 ? [['English', n.en], ['Greek', n.el], ['Turkish', n.tr]] : []), ['Source', '© OpenStreetMap contributors, ODbL']]);
     } else {
       const f = FINDS[x.layer], l = LAYERS[x.layer];
       if (l && !l.on) { l.on = true; l.start?.(); show(); rows(); }                             // what was asked for is shown

@@ -168,6 +168,7 @@ T('search: four spellings find Nicosia, the zoom fits the kind, both sides alike
 T('search: a ship, an aircraft, a camera and a station open their cards; a town comes before a ship of the same name', {calm: true, files: {'3d/places.json': MADE_UP}}, async page => {
   await loaded(page);
   assert.deepEqual(await ask(page, 'big cargo'), ['Big Cargo | Town · Μπιγκ Κάργκο', 'BIG CARGO | Cargo ship']); assert.deepEqual(await ask(page, 'sea road'), ['Sea Road | Village', 'Sea Road EB <b>bold</b> | Speed and red-light camera']);
+  await page.keyboard.press('Enter'); assert.match(await cardText(page), /Sea Road\s+Village\s+Source\s+© OpenStreetMap/, 'one name of unknown language: no language is claimed'); await ask(page, 'sea road');
   assert.equal(await page.locator('#found b b').count(), 0, 'a name from outside became markup'); assert.deepEqual(await ask(page, 'κατι'), [], 'a kind that the page does not know');
   await ask(page, 'big cargo'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
   assert.match(await cardText(page) || '', /BIG CARGO[\s\S]*Cargo ship[\s\S]*11\.4 knots/); assert(close(await view(page), 33.02, 34.64, 13.5), String(await view(page))); assert.equal(await page.locator('.mapboxgl-marker').count(), 0, 'a ship moves: no pin');
