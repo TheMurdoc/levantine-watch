@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Cyprus as a miniature: every town and village in 3D, with live ships, aircraft, traffic cameras, road reports, weather and air quality.">
+<title>Cyprus in 3D</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.37.1/mapbox-gl.css" rel="stylesheet">
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.37.1/mapbox-gl.js"></script>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0a1119; --panel:rgba(12,19,28,.88); --panel-2:#17222f; --line:#2b3d52; --ink:#e8eef4; --dim:#a3b4c6; --accent:#d9c9a8;
+  --aircraft:#4b9bff; --ships:#f0743c; --gnss:#ff5a5a; --airspace:#e0b04a; --sea:#38b48b; --traffic:#5dbb63; --cameras:#c58bff; --roads:#ffd23f; --weather:#8fe3ee; --air:#8fcf7c;
+  --mono:'JetBrains Mono',ui-monospace,Consolas,monospace; --sans:'IBM Plex Sans',system-ui,'Segoe UI',sans-serif;
+  --gap:max(12px,env(safe-area-inset-left));
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 var(--sans)}
+#map{position:fixed;inset:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{position:fixed;z-index:2;background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px)}
+
+/* title and layers */
+#side{top:12px;left:var(--gap);width:264px;max-height:calc(100vh - 100px);overflow:auto;padding:14px 14px 10px}
+#side h1{margin:0;font:700 19px/1.2 var(--mono)}
+#side .home{display:inline-block;margin:4px 0 10px;font-size:13px}
+.layer{display:grid;grid-template-columns:14px 1fr auto;align-items:center;column-gap:10px;width:100%;min-height:44px;padding:6px 8px;margin:2px -8px;width:calc(100% + 16px);
+  border:0;border-radius:8px;background:none;text-align:left}
+.layer:hover{background:var(--panel-2)}
+.layer i{width:12px;height:12px;border-radius:3px;border:2px solid var(--c)}
+.layer[aria-pressed=true] i{background:var(--c)}
+.layer b{font-weight:500}
+.layer small{display:block;color:var(--dim);font-size:12px}
+.layer output{font:500 13px var(--mono);color:var(--dim)}
+.layer[aria-pressed=true] output{color:var(--ink)}
+#side .note{margin:8px 0 4px;color:var(--dim);font-size:12px}
+#fold{display:none}
+
+/* time of day */
+#top{position:fixed;z-index:2;top:12px;right:52px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:calc(100vw - 340px);pointer-events:none}
+#top>*{pointer-events:auto}
+#look,#light{position:static;display:flex;padding:3px}
+#look button,#light button,#places button{border:0;background:none;border-radius:9px;padding:0 12px;min-height:36px;white-space:nowrap}
+#look button[aria-pressed=true],#light button[aria-pressed=true],#places button[aria-pressed=true]{background:var(--accent);color:#14100a}
+#look button:not([aria-pressed=true]):hover,#light button:not([aria-pressed=true]):hover,#places button:not([aria-pressed=true]):hover{background:var(--panel-2)}
+
+/* places */
+#dock{position:fixed;z-index:2;left:0;right:0;bottom:max(34px,calc(env(safe-area-inset-bottom) + 30px));display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#places{position:static;display:flex;max-width:calc(100vw - 24px);overflow-x:auto;padding:3px;scrollbar-width:none;pointer-events:auto}
+#places::-webkit-scrollbar{display:none}
+#credit{margin:0;padding:2px 9px;font-size:12px;color:var(--dim);background:var(--panel);border-radius:6px;pointer-events:auto}
+
+/* what was clicked */
+#card{top:64px;right:52px;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 200px);overflow:auto;padding:14px 16px 16px}
+#card h2{margin:0 34px 2px 0;font:700 16px/1.3 var(--mono);overflow-wrap:anywhere}
+#card .kind{margin:0 0 10px;color:var(--dim);font-size:13px}
+#card dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
+#card dt{color:var(--dim)} #card dd{margin:0;overflow-wrap:anywhere}
+#card pre{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line);font:12px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dim)}
+#card .close{position:absolute;top:6px;right:6px;width:36px;height:36px;border:0;border-radius:8px;background:none;font-size:20px;line-height:1}
+#card .close:hover{background:var(--panel-2)}
+
+#trouble{top:50%;left:50%;transform:translate(-50%,-50%);width:min(360px,calc(100vw - 24px));margin:0;padding:18px 20px}
+
+dialog{width:min(440px,calc(100vw - 24px));padding:22px;border:1px solid var(--line);border-radius:14px;background:#0f1823;color:var(--ink)}
+dialog::backdrop{background:rgba(5,9,14,.7)}
+dialog h2{margin:0 0 6px;font:700 18px/1.3 var(--mono)}
+dialog p{margin:0 0 14px;color:var(--dim)}
+dialog label{display:block;margin-bottom:6px;font-weight:500}
+dialog input{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+dialog .problem{margin:8px 0 0;color:#ff9b8a}
+dialog button{margin-top:16px;min-height:44px;padding:0 20px;border:0;border-radius:8px;background:var(--accent);color:#14100a;font-weight:600}
+[hidden]{display:none!important}
+#map .mapboxgl-ctrl-attrib-inner{color:#24303c}
+
+@media (max-width:720px){
+  #side{width:auto;right:52px;padding:8px 10px}
+  #side h1{font-size:16px} #side .home{display:none}
+  #fold{display:block;position:absolute;top:0;right:0;min-height:40px;padding:0 14px;border:0;background:none;color:var(--accent);font-weight:500}
+  #side.closed .layers,#side.closed .note{display:none}
+  .layers{margin-top:8px}
+  #top{top:62px;left:var(--gap);justify-content:flex-start;max-width:none} #side:not(.closed)~#top{display:none}
+  #look button,#light button{padding:0 clamp(6px,2.6vw,10px)}
+  #card{top:auto;bottom:0;left:0;right:0;width:auto;max-height:52vh;border-radius:14px 14px 0 0;z-index:3}
+}
+</style>
+</head>
+<body>
+<div id="map" aria-label="3D map of Cyprus"></div>
+
+<section id="side" class="panel closed" aria-label="Layers">
+  <h1>Cyprus in 3D</h1>
+  <a class="home" href="https://themurdoc.github.io/levantine-watch/">Levantine Watch dashboard</a>
+  <button id="fold" aria-expanded="false">Layers</button>
+  <div class="layers"></div>
+  <p class="note">Not for navigation. Positions can be hours old.</p>
+</section>
+<div id="top"><div id="look" class="panel" role="group" aria-label="Look"></div><div id="light" class="panel" role="group" aria-label="Time of day"></div></div>
+<div id="dock"><p id="credit" hidden></p><div id="places" class="panel" role="group" aria-label="Places"></div></div>
+<p id="trouble" class="panel" role="alert" hidden>Mapbox refused the token in this page. If the token is limited to a web address, open the page there.</p>
+<aside id="card" class="panel" aria-live="polite" hidden></aside>
+
+<dialog id="ask">
+  <form method="dialog">
+    <h2>Mapbox token</h2>
+    <p>The map needs your Mapbox public token. It stays in this browser. You find it under <a href="https://console.mapbox.com/account/access-tokens/" target="_blank" rel="noopener">access tokens</a> in your Mapbox account.</p>
+    <label for="token">Public token, starts with pk.</label>
+    <input id="token" autocomplete="off" spellcheck="false" required>
+    <p class="problem" hidden></p>
+    <button>Show the map</button>
+  </form>
+</dialog>
+
+<script>
+/* To publish this page, put a Mapbox public token here (it starts with pk.). Anyone can read it in the page, so first limit it to
+   your own address in your Mapbox account. Left empty, the page asks for a token and keeps it in the visitor's own browser. */
+const MAPBOX_TOKEN = '';
+
+const DASHBOARD = 'https://themurdoc.github.io/levantine-watch/';
+const DATA = location.href.startsWith(DASHBOARD) ? 'data/live.json' : DASHBOARD + 'data/live.json';
+const SHIPS = 'https://ais.openwaters.io/v1/vessels?bbox=33.8,31.0,36.3,35.6&kind=vessel&max_age=60m&max_age_moving=60m';
+const NAP = 'https://fixcyprus.cy/gnosis/open/api/nap/datasets/';      // the National Access Point: open traffic data of the Republic of Cyprus
+const METEO = 'https://api.open-meteo.com/v1/forecast?current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timeformat=unixtime';
+const LOOKS = {
+  miniature: ['mapbox://styles/mapbox/standard', {show3dBuildings: false, densityPointOfInterestLabels: 1, colorLand: '#e9dcbf', colorGreenspace: '#a9bf78', colorWater: '#4d9db8'}],
+  satellite: ['mapbox://styles/mapbox/standard-satellite', {densityPointOfInterestLabels: 2}],
+};
+const BOUNDS = [[29.2, 32.4], [37.6, 37.4]];
+const PLACES = [                                  // name, longitude, latitude, zoom, tilt, direction
+  ['Whole island'],
+  ['Nicosia', 33.3608, 35.1690, 16.2, 66, -8],
+  ['Limassol', 33.0420, 34.6712, 16.1, 66, 24],
+  ['Larnaca', 33.6365, 34.9125, 16.1, 66, -35],
+  ['Paphos', 32.4088, 34.7560, 16.1, 66, 18],
+  ['Famagusta', 33.9425, 35.1245, 16.0, 66, -30],
+  ['Kyrenia', 33.3203, 35.3385, 15.9, 70, 168],
+  ['Platres', 32.8655, 34.8895, 16.4, 64, 0],
+  ['Troodos', 32.8800, 34.9300, 11.3, 70, -25],
+  ['Karpas', 34.4200, 35.5700, 10.8, 68, 58],
+];
+const $ = q => document.querySelector(q);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const num = x => { const n = parseFloat(x); return Number.isFinite(n) ? n : null; };
+const METRE = 1 / 111320;                         // one metre in degrees of latitude
+let map, ready = false, fresh = !location.hash, live = null, ships = null, chosenLight = 'day', chosenLook = 'miniature', touring = 0;
+
+/* ---------- shapes ---------- */
+const collection = features => ({type: 'FeatureCollection', features});
+const feature = (type, coordinates, properties) => ({type: 'Feature', geometry: {type, coordinates}, properties});
+const offset = (lon, lat, east, north) => [lon + east * METRE / Math.cos(lat * Math.PI / 180), lat + north * METRE];
+const circle = (lon, lat, metres, corners = 48) => {
+  const ring = Array.from({length: corners}, (_, i) => { const a = i / corners * 2 * Math.PI; return offset(lon, lat, metres * Math.sin(a), metres * Math.cos(a)); });
+  return [[...ring, ring[0]]];
+};
+const swap = ring => { const r = ring.map(([lat, lon]) => [lon, lat]); if (String(r[0]) !== String(r.at(-1))) r.push(r[0]); return r; };   // the feed has latitude first
+const hull = (lon, lat, length, beam, heading) => {
+  const a = heading * Math.PI / 180, l = length / 2, b = beam / 2;
+  const at = (x, y) => offset(lon, lat, x * Math.cos(a) + y * Math.sin(a), y * Math.cos(a) - x * Math.sin(a));
+  const ring = [[0, l], [b, l * .62], [b, -l], [-b, -l], [-b, l * .62]].map(([x, y]) => at(x, y));
+  return [[...ring, ring[0]]];
+};
+
+/* ---------- live layers ---------- */
+const LAYERS = {
+  aircraft: {name: 'Aircraft', on: true, ids: ['aircraft-stem', 'aircraft'], colour: 'var(--aircraft)'},
+  ships: {name: 'Ships', on: true, ids: ['ships', 'ships-hull'], colour: 'var(--ships)'},
+  traffic: {name: 'Traffic now', on: true, ids: ['traffic'], colour: 'var(--traffic)', note: 'live, from Mapbox'},
+  cameras: {name: 'Traffic cameras', on: true, ids: ['cameras-dot', 'cameras-pole', 'cameras'], colour: 'var(--cameras)'},
+  roads: {name: 'Jams and closures', on: true, ids: ['roads'], colour: 'var(--roads)'},
+  weather: {name: 'Weather', on: true, ids: ['weather', 'weather-wind'], colour: 'var(--weather)'},
+  air: {name: 'Air quality', on: true, ids: ['air', 'air-text'], colour: 'var(--air)'},
+  airspace: {name: 'Airspace notices', on: false, ids: ['airspace', 'airspace-line'], colour: 'var(--airspace)'},
+  sea: {name: 'Sea warnings', on: false, ids: ['sea-area', 'sea-line', 'sea-point'], colour: 'var(--sea)'},
+  gnss: {name: 'GNSS interference', on: false, ids: ['gnss', 'gnss-line'], colour: 'var(--gnss)'},
+};
+/* A feature is a plain script in 3d/, loaded after this one. It adds itself to LAYERS, SOURCES and CARDS, and puts a function here
+   that adds its map layers. The function runs again after every change between satellite and map, which removes all layers. */
+const EXTRAS = [];
+const near = (lon, lat) => lon > BOUNDS[0][0] && lon < BOUNDS[1][0] && lat > BOUNDS[0][1] && lat < BOUNDS[1][1];
+
+function aircraftData() {
+  const perPixel = 78271.5 * Math.cos(35 * Math.PI / 180) / 2 ** map.getZoom(), list = (live?.flights || []).filter(f => near(f.lon, f.lat));
+  const points = [], stems = [];
+  list.forEach((f, i) => {
+    const high = f.gnd ? 0 : Math.max(0, num(f.alt) ?? 0) * .3048, p = {i, high, track: f.trk ?? 0, icon: f.mil ? 'plane-mil' : 'plane', mil: !!f.mil, name: f.callsign || f.reg || ''};
+    points.push(feature('Point', [f.lon, f.lat], p));
+    if (high > 60) stems.push(feature('Polygon', circle(f.lon, f.lat, perPixel * .75, 6), p));
+  });
+  LAYERS.aircraft.items = list;
+  return [collection(points), collection(stems)];
+}
+function shipData() {
+  const list = ships || (live?.vessels || []).map(v => ({lon: v.lon, lat: v.lat, name: v.name, mmsi: v.mmsi, type: v.type, sog: v.sog, cog: v.cog, heading: v.hdg, age: v.age_min, source: v.src})).filter(v => near(v.lon, v.lat));
+  LAYERS.ships.items = list;
+  const way = v => v.heading ?? v.cog ?? 0;
+  return [collection(list.map((v, i) => feature('Point', [v.lon, v.lat], {i, way: way(v), moving: (v.sog ?? 0) > .5, name: (v.name || '').replaceAll('_', ' ')}))),
+    collection(list.flatMap((v, i) => v.length > 8 && v.heading != null || v.length > 8 && v.sog > .5
+      ? [feature('Polygon', hull(v.lon, v.lat, v.length, v.beam || v.length / 6, way(v)), {i, high: Math.max(3, v.length * .11)})] : []))];
+}
+function airspaceData() {
+  const now = Date.now(), list = (live?.notams || []).filter(n => (n.shapes || []).length && !(Date.parse(n.from) > now) && !(n.to !== 'PERM' && Date.parse(n.to) < now));
+  LAYERS.airspace.items = list;
+  const out = [];
+  list.forEach((n, i) => n.shapes.forEach(s => {
+    if (s.shape === 'circle' && !(s.r_nm <= 60)) return;                        // the whole flight region: not an area to draw
+    const ring = s.shape === 'circle' ? circle(s.center[1], s.center[0], s.r_nm * 1852) : [swap(s.ring)];
+    const from = (num(n.lower) ?? 0) * 30.48, to = Math.min((num(n.upper) ?? 0) * 30.48, 15000);     // hundreds of feet
+    if (ring[0].some(([x, y]) => near(x, y))) out.push(feature('Polygon', ring, {i, from, to: Math.max(to, from + 150), hot: n.cat === 'firing' || n.cat === 'warning' || n.cat === 'exercise'}));
+  }));
+  LAYERS.airspace.count = new Set(out.map(f => f.properties.i)).size;
+  return [collection(out.sort((a, b) => b.properties.to - a.properties.to))];
+}
+function seaData() {
+  const list = live?.navtex || [], areas = [], lines = [], points = [];
+  list.forEach((n, i) => {
+    const p = (n.points || []).filter(([lat, lon]) => near(lon, lat));
+    if (!p.length) return;
+    if (n.geom === 'polygon' && n.points.length > 2) areas.push(feature('Polygon', [swap(n.points)], {i}));
+    else if (n.geom === 'line') lines.push(feature('LineString', n.points.map(([lat, lon]) => [lon, lat]), {i}));
+    else p.forEach(([lat, lon]) => points.push(feature('Point', [lon, lat], {i})));
+  });
+  LAYERS.sea.items = list;
+  LAYERS.sea.count = new Set([...areas, ...lines, ...points].map(f => f.properties.i)).size;
+  return [collection([...areas, ...lines]), collection(points)];
+}
+function gnssData() {
+  const list = (live?.gnss?.hexes || []).filter(h => h.sev >= .1 && h.b?.some(([lat, lon]) => near(lon, lat)));
+  LAYERS.gnss.items = list;
+  return [collection(list.map((h, i) => feature('Polygon', [swap(h.b)], {i, sev: h.sev})))];
+}
+const spots = (k, properties) => collection((LAYERS[k].items || []).map((x, i) => feature('Point', [x.lon, x.lat], {i, name: x.name, ...properties(x)})));
+const cameraData = () => [spots('cameras', c => ({icon: c.kind === 'cctv' ? 'cctv' : 'speed-camera'})),
+  collection((LAYERS.cameras.items || []).map((c, i) => feature('Polygon', circle(c.lon, c.lat, .3, 6), {i})))];
+const roadData = () => [spots('roads', r => ({icon: 'road-' + r.type.toLowerCase()}))];
+const airData = () => { LAYERS.air.items = live?.air?.stations || []; LAYERS.air.at = LAYERS.air.items.length ? Math.max(...LAYERS.air.items.map(s => Date.parse(s.at))) : null;
+  return [spots('air', s => ({pm: s.pm10 ?? -1, text: s.pm10 == null ? '–' : String(Math.round(s.pm10))}))]; };
+/* What a station measured less than 90 minutes ago, otherwise what Open-Meteo's model says for now. The Department of Meteorology lists no station in the north. */
+const TOWNS = [['Kyrenia', 33.3195, 35.3385], ['Morphou', 32.991, 35.199], ['Lefka', 32.847, 35.111], ['Famagusta', 33.9405, 35.1245], ['Trikomo', 33.892, 35.286], ['Rizokarpaso', 34.380, 35.599], ['Lefkoniko', 33.729, 35.256], ['Komi Kebir', 34.006, 35.405],
+  ['Nicosia', 33.361, 35.167], ['Limassol', 33.043, 34.675], ['Larnaca', 33.633, 34.917], ['Paphos', 32.424, 34.772], ['Polis', 32.425, 35.036], ['Ayia Napa', 34.000, 34.988], ['Troodos', 32.880, 34.925], ['Lefkara', 33.303, 34.867]].map(([name, lon, lat], i) => ({name, lon, lat, north: i < 8}));
+const MAIN = /^(Nicosia|Limassol|Larnaca Airport|Paphos Airport|Troodos|Polis|Frenaros)$/;      // shown first where there is no room for all
+let model = {};
+const weatherPlaces = () => { const s = live?.weather?.stations || []; return [...s, ...TOWNS.filter(t => t.north || !s.length)]; };
+function weatherData() {
+  const list = weatherPlaces().map(s => { const own = s.t != null && Date.now() - Date.parse(s.at) < 90 * 60000; return {...s, own, now: own || !model[s.name] ? s : model[s.name]}; }).filter(s => s.now.t != null), own = list.filter(s => s.own);
+  Object.assign(LAYERS.weather, {items: list, at: own.length ? Math.max(...own.map(s => Date.parse(s.at))) : null, note: own.length || !list.length ? undefined : 'model values for now'});
+  return [spots('weather', s => ({text: Math.round(s.now.t) + '°', own: s.own, windy: s.now.wind >= 3, rank: s.north || MAIN.test(s.name) ? 0 : 1, way: ((s.now.dir || 0) + 180) % 360}))];
+}
+const SOURCES = {aircraft: [aircraftData, 'aircraft', 'aircraft-stem'], ships: [shipData, 'ships', 'ships-hull'], cameras: [cameraData, 'cameras', 'cameras-pole'], roads: [roadData, 'roads'], weather: [weatherData, 'weather'], air: [airData, 'air'],
+  airspace: [airspaceData, 'airspace'], sea: [seaData, 'sea', 'sea-point'], gnss: [gnssData, 'gnss']};
+function refresh(...which) {
+  for (const k of which.length ? which : Object.keys(SOURCES)) {
+    const [make, ...ids] = SOURCES[k];
+    make().forEach((data, n) => map.getSource(ids[n])?.setData(data));
+  }
+  rows();
+}
+
+function icon(draw, size = 64) {
+  const c = el('canvas', {width: size, height: size}), g = c.getContext('2d');
+  g.translate(size / 2, size / 2); g.lineJoin = 'round'; draw(g);
+  return g.getImageData(0, 0, size, size);
+}
+const plane = fill => icon(g => {
+  const p = new Path2D('M0-27C3-27 4-22 4-17V-8L26 6V11L4 5V17L11 22V26L0 23L-11 26V22L-4 17V5L-26 11V6L-4-8V-17C-4-22-3-27 0-27Z');
+  g.strokeStyle = 'rgba(8,14,22,.85)'; g.lineWidth = 5; g.stroke(p); g.fillStyle = fill; g.fill(p);
+});
+const boat = (fill, moving) => icon(g => {
+  const p = new Path2D(moving ? 'M0-24L11-4V20H-11V-4Z' : 'M0-13A13 13 0 1 1-.01-13Z');
+  g.strokeStyle = 'rgba(8,14,22,.85)'; g.lineWidth = 5; g.stroke(p); g.fillStyle = fill; g.fill(p);
+});
+
+const sign = (fill, mark, ink = '#14100a') => icon(g => {   // a round-cornered plate with a mark on it
+  const p = new Path2D(); p.roundRect(-22, -22, 44, 44, 12); g.strokeStyle = 'rgba(8,14,22,.85)'; g.lineWidth = 6; g.stroke(p); g.fillStyle = fill; g.fill(p);
+  g.fillStyle = g.strokeStyle = ink; g.lineWidth = 6; g.lineCap = 'round'; mark(g);
+});
+const MARKS = {
+  camera: g => { g.beginPath(); g.roundRect(-14, -9, 19, 18, 4); g.moveTo(7, -2); g.lineTo(15, -8); g.lineTo(15, 8); g.lineTo(7, 2); g.fill(); },
+  jam: g => { for (const y of [-10, 0, 10]) { g.beginPath(); g.moveTo(-12, y); g.lineTo(12, y); g.stroke(); } },
+  closed: g => g.fillRect(-14, -5, 28, 10),
+  warning: g => { g.beginPath(); g.moveTo(0, -12); g.lineTo(0, 3); g.moveTo(0, 12); g.lineTo(0, 12.1); g.stroke(); },
+};
+const pill = edge => { const g = el('canvas', {width: 64, height: 40}).getContext('2d'); g.beginPath(); g.roundRect(1.5, 1.5, 61, 37, 14); g.fillStyle = 'rgba(10,17,25,.88)'; g.fill(); g.strokeStyle = edge; g.lineWidth = 2; g.stroke(); return g.getImageData(0, 0, 64, 40); };
+const wind = fill => icon(g => { const p = new Path2D('M0-24L13-6H5V22H-5V-6H-13Z'); g.strokeStyle = 'rgba(8,14,22,.85)'; g.lineWidth = 5; g.stroke(p); g.fillStyle = fill; g.fill(p); });
+
+/* ---------- the miniature ---------- */
+/* Mapbox knows the outline and the height of every building. From these the page builds small houses: a roof, windows in every wall, and a floor as high as the
+   ground under it. Mapbox's building layer looks for a line along each wall to know where windows go, and has no such lines for Cyprus, so each outline is its own line.
+   It leaves out buildings with a courtyard and those that cross the edge of a tile: the plain layer `blocks` below shows them. */
+const HOUSES = {from: 15, most: innerWidth < 720 ? 2500 : 6000, made: '', due: 0}, BUILT = ['==', ['get', 'extrude'], 'true'];
+const any = (n, ...colours) => ['match', ['%', ['to-number', ['id'], 0], n], ...colours.slice(1).flatMap((c, i) => [i, c]), colours[0]];     // a colour by the building's number, so it keeps it
+const GLOW = {day: ['#6f8799', 0, 0], dawn: ['#c9a873', .5, .15], dusk: ['#ffd08a', .8, .3], night: ['#ffd38a', 1, .4]};                      // windows: colour, strength, share that is lit
+function glow() {
+  const [colour, strength, share] = GLOW[preset()];
+  if (!map.getLayer('houses')) return;
+  map.setPaintProperty('houses', 'building-color', ['match', ['get', 'building-part'], 'roof', ['case', ['get', 'tiles'], any(5, '#c4714c', '#cf8158', '#b9643f', '#a9583a', '#c97a55'), any(4, '#d8cfc1', '#cfc6b8', '#e2dacc', '#c9c3ba')],
+    'window', colour, 'door', '#7a5a41', any(7, '#f3e6d6', '#f6ecdb', '#efe0c8', '#f7f3ea', '#ead6b9', '#f1dccb', '#e6dccd')]);
+  map.setPaintProperty('houses', 'building-emissive-strength', ['match', ['get', 'building-part'], 'window', strength, 0]);
+  map.setPaintProperty('houses', 'building-facade-emissive-chance', share);
+}
+function houses() {
+  if (!ready || map.getZoom() < HOUSES.from || map.isZooming() || !map.getSource('houses') || !map.isSourceLoaded('streets') || !map.isSourceLoaded('ground')) return;
+  const mid = map.getCenter(), metre = Math.cos(mid.lat * Math.PI / 180), best = new Map(), found = map.querySourceFeatures('streets', {sourceLayer: 'building', filter: BUILT});
+  let sum = 0;
+  for (const f of found) sum += f.id || 0;
+  const made = [found.length, sum, Math.round(map.queryTerrainElevation(mid) ?? 0), ...(found.length > HOUSES.most ? [mid.lng.toFixed(3), mid.lat.toFixed(3)] : [])].join();
+  if (made === HOUSES.made) return;                                              // nothing new in sight
+  HOUSES.made = made;
+  for (const f of found) {                                                       // a building on the edge of a tile comes in pieces: the largest is kept
+    const outlines = (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates);
+    let w = 180, s = 90, e = -180, n = -90, corners = 0;
+    for (const [ring] of outlines) for (const [x, y] of ring) { corners++; if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; }
+    const box = (e - w) * metre * (n - s) / METRE ** 2, size = box * (1 + corners / 1000);
+    if (!(best.get(f.id)?.size >= size)) best.set(f.id, {f, outlines, box, size, away: Math.hypot(((w + e) / 2 - mid.lng) * metre, (s + n) / 2 - mid.lat)});
+  }
+  const list = best.size > HOUSES.most ? [...best].sort((a, b) => a[1].away - b[1].away).slice(0, HOUSES.most) : [...best], out = [];
+  for (const [id, {f, outlines, box}] of list) {
+    const ground = outlines[0][0].map(c => map.queryTerrainElevation(c) ?? 0), middle = ground.reduce((a, b) => a + b) / ground.length, {height: high, min_height: above = 0} = f.properties;
+    out.push({type: 'Feature', id, geometry: f.geometry, properties: {source_id: id, high, tiles: high < 9 && box < 700 && id % 7 > 0, from: Math.max(0, above ? middle + above : Math.min(...ground) - 1), to: Math.max(1, middle + high)}});
+    for (const [ring] of outlines) out.push({type: 'Feature', id, geometry: {type: 'LineString', coordinates: ring}, properties: {source_id: id, cross_perc: .5, distance_to_road: 5}});
+  }
+  map.getSource('houses').setData(collection(out));
+}
+const housesSoon = () => { clearTimeout(HOUSES.due); HOUSES.due = setTimeout(houses, 250); };
+
+function addLayers() {
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), empty = collection([]), top = {slot: 'top'};
+  const label = zoom => ({'text-field': ['step', ['zoom'], '', zoom, ['get', 'name']], 'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'], 'text-size': 12, 'text-offset': [0, 1.5], 'text-anchor': 'top', 'text-optional': true});
+  const halo = {'text-color': css('--ink'), 'text-halo-color': css('--bg'), 'text-halo-width': 1.2, 'text-emissive-strength': 1};
+  const image = (id, data, more) => map.hasImage(id) || map.addImage(id, data, {pixelRatio: 2, ...more});
+  image('plane', plane(css('--aircraft'))); image('plane-mil', plane('#c9d65a')); image('ship', boat(css('--ships'), true)); image('ship-still', boat(css('--ships'), false)); image('wind', wind(css('--weather')));
+  image('pill', pill(css('--weather')), {stretchX: [[18, 46]], stretchY: [[16, 24]], content: [10, 3, 54, 37]});
+  image('speed-camera', sign(css('--cameras'), MARKS.camera)); image('cctv', sign('#e6d6ff', MARKS.camera)); image('road-jam', sign('#ff8a3c', MARKS.jam)); image('road-accident', sign('#ff5a5a', MARKS.warning));
+  image('road-road_closed', sign('#d8262f', MARKS.closed, '#fff')); image('road-hazard', sign(css('--roads'), MARKS.warning));
+  for (const [, ...ids] of Object.values(SOURCES)) ids.forEach(id => map.getSource(id) || map.addSource(id, {type: 'geojson', data: empty}));
+  // mountains three times their height seen from afar, true to scale in the towns
+  map.getSource('ground') || map.addSource('ground', {type: 'raster-dem', url: 'mapbox://mapbox.mapbox-terrain-dem-v1', tileSize: 512, maxzoom: 14});
+  map.setTerrain({source: 'ground', exaggeration: ['interpolate', ['linear'], ['zoom'], 8.5, 3, 11.5, 1.5, 14, 1]});
+  const add = l => { const {slot, ...rest} = {...top, ...l}; return map.getLayer(l.id) || map.addLayer(slot ? {slot, ...rest} : rest); };     // slot: null puts a layer above the names of the towns too
+  map.getSource('streets') || map.addSource('streets', {type: 'vector', url: 'mapbox://mapbox.mapbox-streets-v8'});
+  map.getSource('houses') || map.addSource('houses', {type: 'geojson', data: empty, maxzoom: 14, buffer: 64, tolerance: .1});      // large tiles, so that few houses cross an edge; a layer that starts above zoom 14 would never get them
+  add({id: 'blocks', slot: 'middle', type: 'fill-extrusion', source: 'streets', 'source-layer': 'building', minzoom: 14, filter: BUILT, paint: {'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-base': ['get', 'min_height'],
+    'fill-extrusion-color': ['case', ['<', ['get', 'height'], 9], any(3, '#dcae92', '#e2bb9f', '#e9dccb'), any(3, '#ece1d0', '#e6dac6', '#f0e8da')], 'fill-extrusion-ambient-occlusion-intensity': .4, 'fill-extrusion-cast-shadows': false}});
+  add({id: 'houses', slot: 'middle', type: 'building', source: 'houses', minzoom: 14, layout: {'building-base': ['get', 'from'], 'building-height': ['get', 'to'], 'building-roof-shape': ['case', ['get', 'tiles'], ['match', ['%', ['to-number', ['id'], 0], 3], 0, 'gabled', 'hipped'], 'parapet'],
+    'building-facade': true, 'building-facade-floors': ['max', 1, ['round', ['/', ['get', 'high'], 3.3]]], 'building-facade-unit-width': 3.2, 'building-facade-window': ['case', ['>', ['get', 'high'], 32], ['literal', [.8, .65]], ['literal', [.45, .5]]]},
+    paint: {'building-ambient-occlusion-intensity': .6, 'building-cast-shadows': true}});
+  HOUSES.made = ''; glow(); housesSoon();
+  map.getSource('traffic') || map.addSource('traffic', {type: 'vector', url: 'mapbox://mapbox.mapbox-traffic-v1'});
+  const slow = (low, moderate, heavy, severe) => ['match', ['get', 'congestion'], 'moderate', moderate, 'heavy', heavy, 'severe', severe, low];
+  add({id: 'traffic', slot: 'middle', type: 'line', source: 'traffic', 'source-layer': 'traffic', minzoom: 8.5, filter: ['!=', ['get', 'congestion'], 'unknown'], layout: {'line-cap': 'round', 'line-sort-key': slow(0, 1, 2, 3)},
+    paint: {'line-color': slow(css('--traffic'), '#f2b01e', '#ff6d3a', '#d8262f'), 'line-width': ['interpolate', ['linear'], ['zoom'], 9, slow(.6, 1.4, 2, 2.4), 13, slow(1.6, 3, 4, 4), 17, slow(3, 5, 6, 6)], 'line-opacity': slow(.6, .95, 1, 1),
+      'line-offset': ['interpolate', ['linear'], ['zoom'], 13.5, 0, 17, -7], 'line-emissive-strength': .9}});      // minus: people drive on the left here
+  add({id: 'gnss', type: 'fill', source: 'gnss', paint: {'fill-color': css('--gnss'), 'fill-opacity': ['interpolate', ['linear'], ['get', 'sev'], .1, .12, 1, .5], 'fill-emissive-strength': 1}});
+  add({id: 'gnss-line', type: 'line', source: 'gnss', paint: {'line-color': css('--gnss'), 'line-width': 1, 'line-opacity': .6, 'line-emissive-strength': 1}});
+  add({id: 'sea-area', type: 'fill', source: 'sea', filter: ['==', ['geometry-type'], 'Polygon'], paint: {'fill-color': css('--sea'), 'fill-opacity': .2, 'fill-emissive-strength': 1}});
+  add({id: 'sea-line', type: 'line', source: 'sea', paint: {'line-color': css('--sea'), 'line-width': 2, 'line-dasharray': [3, 2], 'line-emissive-strength': 1}});
+  add({id: 'sea-point', type: 'circle', source: 'sea-point', paint: {'circle-color': css('--sea'), 'circle-radius': 6, 'circle-stroke-color': css('--bg'), 'circle-stroke-width': 2, 'circle-emissive-strength': 1}});
+  add({id: 'air', type: 'circle', source: 'air', paint: {'circle-color': ['step', ['get', 'pm'], '#9fb0c0', 0, css('--air'), 50, '#f2c14e', 100, '#f0743c', 200, css('--gnss')], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 4, 10, 10, 13, 13],
+    'circle-stroke-color': css('--bg'), 'circle-stroke-width': 1.5, 'circle-emissive-strength': 1}});
+  add({id: 'air-text', type: 'symbol', source: 'air', minzoom: 9.5, layout: {'text-field': ['get', 'text'], 'text-size': ['interpolate', ['linear'], ['zoom'], 10, 10, 13, 13], 'text-allow-overlap': true, 'text-ignore-placement': true}, paint: {'text-color': '#14100a', 'text-emissive-strength': 1}});
+  add({id: 'weather-wind', type: 'symbol', source: 'weather', minzoom: 9.5, filter: ['get', 'windy'], layout: {'icon-image': 'wind', 'icon-size': .42, 'icon-rotate': ['get', 'way'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true}, paint: {'icon-emissive-strength': 1}});
+  add({id: 'weather', slot: null, type: 'symbol', source: 'weather', filter: ['any', ['==', ['get', 'rank'], 0], ['>=', ['zoom'], 9.3]], layout: {'symbol-sort-key': ['get', 'rank'], 'icon-image': 'pill', 'icon-text-fit': 'both', 'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'], 'text-field': ['step', ['zoom'], ['get', 'text'], 11, ['concat', ['get', 'name'], ' ', ['get', 'text']]], 'text-size': 12.5, 'text-offset': [0, -2.3]},
+    paint: {'text-color': ['case', ['get', 'own'], css('--ink'), css('--dim')], 'text-emissive-strength': 1, 'icon-emissive-strength': 1}});
+  add({id: 'cameras-dot', type: 'circle', source: 'cameras', maxzoom: 11, paint: {'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 1.6, 11, 4], 'circle-color': css('--cameras'), 'circle-stroke-color': css('--bg'), 'circle-stroke-width': .8, 'circle-emissive-strength': 1}});
+  add({id: 'cameras-pole', type: 'fill-extrusion', source: 'cameras-pole', minzoom: 15, paint: {'fill-extrusion-color': css('--cameras'), 'fill-extrusion-height': 8, 'fill-extrusion-emissive-strength': .6}});
+  add({id: 'cameras', type: 'symbol', source: 'cameras', minzoom: 11, layout: {'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, .4, 15, .8], 'icon-allow-overlap': true, 'icon-ignore-placement': true, ...label(15.5)},
+    paint: {'symbol-z-offset': ['step', ['zoom'], 0, 15, 11], ...halo}});
+  add({id: 'roads', type: 'symbol', source: 'roads', layout: {'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 8, .28, 11, .5, 15, .85], 'icon-allow-overlap': true, 'icon-ignore-placement': true}, paint: {'icon-emissive-strength': 1}});
+  add({id: 'ships', type: 'symbol', source: 'ships', layout: {'icon-image': ['case', ['get', 'moving'], 'ship', 'ship-still'], 'icon-rotate': ['get', 'way'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map',
+    'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 7, .5, 12, .9], ...label(11.5)}, paint: {'icon-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 1, 15.5, .25], ...halo}});
+  add({id: 'ships-hull', type: 'fill-extrusion', source: 'ships-hull', minzoom: 13, paint: {'fill-extrusion-color': css('--ships'), 'fill-extrusion-height': ['get', 'high'], 'fill-extrusion-emissive-strength': .35}});
+  add({id: 'airspace', type: 'fill-extrusion', source: 'airspace', paint: {'fill-extrusion-color': ['case', ['get', 'hot'], css('--gnss'), css('--airspace')], 'fill-extrusion-base': ['get', 'from'], 'fill-extrusion-height': ['get', 'to'],
+    'fill-extrusion-opacity': .22, 'fill-extrusion-emissive-strength': 1}});
+  add({id: 'airspace-line', type: 'line', source: 'airspace', paint: {'line-color': ['case', ['get', 'hot'], css('--gnss'), css('--airspace')], 'line-width': 1.5, 'line-emissive-strength': 1}});
+  add({id: 'aircraft-stem', type: 'fill-extrusion', source: 'aircraft-stem', paint: {'fill-extrusion-color': ['case', ['get', 'mil'], '#c9d65a', css('--aircraft')], 'fill-extrusion-height': ['get', 'high'], 'fill-extrusion-opacity': .45, 'fill-extrusion-emissive-strength': 1}});
+  add({id: 'aircraft', type: 'symbol', source: 'aircraft', layout: {'icon-image': ['get', 'icon'], 'icon-rotate': ['get', 'track'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true,
+    'icon-ignore-placement': true, 'symbol-elevation-reference': 'sea', 'icon-size': ['interpolate', ['linear'], ['zoom'], 7, .7, 12, 1.1], ...label(8.8)}, paint: {'symbol-z-offset': ['get', 'high'], 'icon-occlusion-opacity': .35, ...halo}});
+  EXTRAS.forEach(f => f(add, css));
+  show();
+}
+const show = () => { for (const l of Object.values(LAYERS)) l.ids.forEach(id => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', l.on ? 'visible' : 'none')); };
+
+/* ---------- data ---------- */
+async function get(url, as = 'json') {
+  const r = await fetch(url, {cache: 'no-store', signal: AbortSignal.timeout(20000)});
+  if (!r.ok) throw Error(r.status);
+  return r[as]();
+}
+async function loadLive() {
+  try { live = await get(DATA); LAYERS.aircraft.lost = false; } catch { LAYERS.aircraft.lost = !live; }
+  LAYERS.air.lost = !live?.air?.stations?.length;
+  refresh(); loadWeather();
+  if (LAYERS.cameras.lost) loadCameras();
+  if (LAYERS.roads.lost) loadRoads();
+}
+async function loadShips() {                      // straight from Open Waters, which web pages may read without an account
+  try {
+    ships = (await get(SHIPS)).features.map(({geometry: {coordinates: [lon, lat]}, properties: p}) => ({lon, lat, name: p.name, mmsi: p.mmsi, type: p.type, sog: p.sog, cog: p.cog, heading: p.heading, length: p.length, beam: p.beam,
+      destination: p.destination, flag: p.flag, age: (Date.now() - Date.parse(p.seen)) / 60000, source: p.source}));
+    LAYERS.ships.at = Date.now();
+  } catch { if (LAYERS.ships.at < Date.now() - 20 * 60000) ships = null; }      // too old to show: back to the dashboard's ships
+  refresh('ships');
+}
+
+/* The National Access Point answers in DATEX II, the European XML format for traffic data. Web pages may read it directly. */
+const parts = (node, tag) => [...node.getElementsByTagNameNS('*', tag)], word = (node, tag) => parts(node, tag)[0]?.textContent.trim() || '';
+async function nap(path, tag, make) {
+  const doc = new DOMParser().parseFromString(await get(NAP + path, 'text'), 'application/xml');
+  return parts(doc, tag).map(n => ({lat: num(word(n, 'latitude')), lon: num(word(n, 'longitude')), ...make(n, doc)})).filter(x => x.lat != null && x.lon != null && near(x.lon, x.lat));
+}
+async function loadCameras() {                    // where the cameras stand. Their pictures are not public.
+  const english = n => word(parts(n, 'equipmentName').find(x => word(x, 'lang') === 'en') || n, 'value');
+  const [speed, cctv] = await Promise.allSettled([nap('traffic_enforcement_cameras/', 'trafficEquipment', n => ({kind: 'speed', name: english(n).replace(/^\d+\s*[-\u2013]\s*/, ''), town: word(parts(n, 'addressLineText')[0] || n, 'value'), number: /^\d+/.exec(english(n))?.[0]})),
+    nap('its_sensors/CCTV/', 'measurementSiteRecord', n => ({kind: 'cctv', name: word(n, 'value')}))]);
+  const list = [...(speed.value || []), ...(cctv.value || [])];
+  Object.assign(LAYERS.cameras, list.length ? {items: list, at: Date.now(), lost: false} : LAYERS.cameras.items ? {} : live?.cameras?.length ? {items: live.cameras, at: Date.parse(live.generated)} : {lost: true});
+  refresh('cameras');
+}
+const REPORTS = {JAM: ['Traffic jam', 3], ACCIDENT: ['Crash', 3], HAZARD: ['Hazard on the road', 3], ROAD_CLOSED: ['Road closed', 24]};       // what drivers report, and for how many hours it is shown
+async function loadRoads() {
+  try {
+    const all = await nap('waze_alerts/', 'trafficElement', (n, doc) => {
+      const c = Object.fromEntries(parts(n, 'comment').map(x => [word(x, 'commentType'), word(x, 'value')])), zone = /[+-]\d\d:\d\d$/.exec(word(doc, 'publicationTime'))?.[0] || '+02:00';
+      return {type: c.type, sub: c.subtype || '', name: (c.street || '').trim(), at: Date.parse((c.report_time || '').replace(' ', 'T') + zone)};
+    });
+    LAYERS.roads.items = all.filter(r => REPORTS[r.type] && !/POT_HOLE/.test(r.sub) && Date.now() - r.at < REPORTS[r.type][1] * 36e5).sort((a, b) => a.at - b.at);
+    Object.assign(LAYERS.roads, {at: Date.now(), lost: false});
+  } catch { if (!LAYERS.roads.items && live?.roads) Object.assign(LAYERS.roads, {items: live.roads.filter(r => REPORTS[r.type]).map(r => ({...r, at: Date.parse(r.at)})), at: Date.parse(live.generated)}); LAYERS.roads.lost = !LAYERS.roads.items; }
+  refresh('roads');
+}
+async function loadWeather() {
+  const ask = weatherPlaces().filter(s => s.t == null || Date.now() - Date.parse(s.at) > 60 * 60000);
+  try {
+    const r = [await get(`${METEO}&latitude=${ask.map(s => s.lat.toFixed(3))}&longitude=${ask.map(s => s.lon.toFixed(3))}`)].flat();
+    model = Object.fromEntries(r.map(({current: c}, i) => [ask[i].name, {t: c.temperature_2m, rh: c.relative_humidity_2m, rain: c.precipitation, wind: c.wind_speed_10m, dir: c.wind_direction_10m, at: c.time * 1000}]));
+  } catch { /* the stations alone */ }
+  refresh('weather'); LAYERS.weather.lost = !LAYERS.weather.items.length; rows(); wet();
+}
+/* rain on the map where it rains now */
+const RAIN = {density: ['interpolate', ['linear'], ['zoom'], 11, 0, 13, .5], intensity: 1, color: '#a8b4c4', opacity: .6, vignette: ['interpolate', ['linear'], ['zoom'], 11, 0, 13, .4], direction: [0, 80], 'droplet-size': [2.2, 16], 'distortion-strength': .5, 'center-thinning': .5};
+let raining = false;
+function wet() {
+  const c = map.getCenter(), away = s => Math.hypot((s.lon - c.lng) * .82, s.lat - c.lat), s = [...(LAYERS.weather.items || [])].sort((a, b) => away(a) - away(b))[0], now = !!s && LAYERS.weather.on && chosenLight === 'now' && s.now.rain > .1 && away(s) < .25;
+  if (ready && now !== raining) { raining = now; map.setRain(now ? RAIN : null); }
+}
+
+/* ---------- controls ---------- */
+const ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'now' : m < 90 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
+function rows() {
+  const at = {aircraft: Date.parse(live?.generated), ships: ships ? LAYERS.ships.at : Date.parse(live?.generated), gnss: Date.parse(live?.gnss?.updated?.replace(' ', 'T')), airspace: Date.parse(live?.generated), sea: Date.parse(live?.generated)};
+  const held = [...document.querySelectorAll('.layer')].indexOf(document.activeElement);
+  $('.layers').replaceChildren(...Object.entries(LAYERS).map(([k, l]) => {
+    const own = !(k in at), when = own ? l.at : at[k], none = own ? l.lost : live || l.lost || LAYERS.aircraft.lost, n = l.count ?? l.items?.length;
+    const b = el('button', {className: 'layer'}, el('i'), el('span', {}, el('b', {textContent: l.name}), el('small', {textContent: l.note ?? (when ? ago(when) : none ? 'not available' : 'loading')})), el('output', {textContent: when || l.note ? n ?? '' : ''}));
+    b.style.setProperty('--c', l.colour); b.ariaPressed = String(l.on);
+    b.onclick = () => { l.on = !l.on; if (l.on) l.start?.(); show(); rows(); };
+    return b;
+  }));
+  if (held >= 0) document.querySelectorAll('.layer')[held].focus();
+  const c = $('#credit'), a = (href, t) => el('a', {href, target: '_blank', rel: 'noopener', textContent: t});
+  c.hidden = !(LAYERS.ships.on && LAYERS.ships.items?.length);
+  c.replaceChildren(...(ships ? ['Ships: ', a('https://openwaters.io/ais/', 'Open Waters AIS'), ' · Data: ', a('https://www.aishub.net', 'AISHub contributors')] : ['Ships: Data Docked']));
+}
+
+/* the sun over Cyprus, good to about a degree */
+function sunHeight(date = new Date()) {
+  const d = date / 864e5 - 10957.5, r = Math.PI / 180, g = (357.529 + .98560028 * d) * r, q = 280.459 + .98564736 * d, l = (q + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * r, e = 23.439 * r;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)), dec = Math.asin(Math.sin(e) * Math.sin(l)), h = ((18.697374558 + 24.06570982441908 * d) * 15 + 33.2) * r - ra;
+  return Math.asin(Math.sin(35 * r) * Math.sin(dec) + Math.cos(35 * r) * Math.cos(dec) * Math.cos(h)) / r;
+}
+function lightNow() {
+  const h = sunHeight(), later = sunHeight(new Date(Date.now() + 6e5));
+  return h > 8 ? 'day' : h < -6 ? 'night' : later > h ? 'dawn' : 'dusk';
+}
+const preset = () => chosenLight === 'now' ? lightNow() : chosenLight;
+const options = (box, keys, chosen, choose) => $(box).replaceChildren(...keys.map(k => { const b = el('button', {textContent: k[0].toUpperCase() + k.slice(1), onclick: () => choose(k)}); b.ariaPressed = String(k === chosen); return b; }));
+const refocus = (box, draw) => { const held = [...$(box).children].indexOf(document.activeElement); draw(); if (held >= 0) $(box).children[held].focus(); };
+function light(which = chosenLight) {
+  chosenLight = which;
+  refocus('#light', () => options('#light', ['now', 'dawn', 'day', 'dusk', 'night'], which, light));
+  if (ready) { map.setConfigProperty('basemap', 'lightPreset', preset()); glow(); wet(); }
+}
+function look(which = chosenLook) {
+  const change = which !== chosenLook;
+  chosenLook = which;
+  refocus('#look', () => options('#look', Object.keys(LOOKS), which, look));
+  if (map && change) { ready = false; raining = false; map.setStyle(LOOKS[which][0], {config: settings()}); }
+}
+const settings = () => ({basemap: {...LOOKS[chosenLook][1], lightPreset: preset()}});
+
+/* the whole island: across a wide screen, or stretching away from you on a tall one */
+function island() {
+  const room = innerWidth - (innerWidth > 1000 ? 280 : 0);
+  return innerWidth > innerHeight * .9 ? [, 33.36, 35.0, Math.min(9.3, Math.log2(Math.min(room, innerHeight * 2.1) * .27)), 62, -14] : [, 33.3, 35.03, Math.log2(Math.min(innerWidth * 2.1, innerHeight) * .27), 56, 62];
+}
+const camera = place => {
+  const [, lon, lat, zoom, pitch, bearing] = place.length > 1 ? place : island();
+  return {center: [lon, lat], zoom, pitch, bearing, padding: {left: innerWidth > 1000 ? 280 : 0, right: 0, top: 0, bottom: 60}};
+};
+function go(i, ms = 5000) {
+  [...$('#places').children].forEach((b, n) => { b.ariaPressed = String(n === i); });
+  if (i < 0) return;
+  const c = camera(PLACES[i]);
+  if (calm || !ms) { map.jumpTo(c); if (i) map.once('idle', () => map.jumpTo(c)); } else      // twice: only then the height of the ground there is known
+    map.flyTo({...c, duration: ms, essential: true});
+}
+async function tour() {
+  const mine = ++touring, wait = ms => new Promise(r => setTimeout(r, ms)), order = [2, 4, 8, 7, 6, 1, 9, 5, 3, 0], b = $('#places').lastChild;
+  b.textContent = 'Stop';
+  for (const i of order) {
+    go(i, 6500); await wait(calm ? 4000 : 6600);
+    if (mine !== touring) break;
+    if (i && !calm) { map.easeTo({bearing: map.getBearing() + 50, duration: 7000, easing: t => t, essential: true}); await wait(7000); }
+    if (mine !== touring) break;
+  }
+  if (mine === touring || !touring) stopTour();
+}
+function stopTour() { touring++; const b = $('#places').lastChild; if (b.textContent === 'Stop') { b.textContent = 'Tour'; map.stop(); } }
+
+function card(title, kind, facts, text) {
+  $('#card').replaceChildren(el('button', {className: 'close', textContent: '×', ariaLabel: 'Close', onclick: () => { $('#card').hidden = true; }}), el('h2', {textContent: title}), el('p', {className: 'kind', textContent: kind}),
+    el('dl', {}, ...facts.filter(([, v]) => v != null && v !== '').flatMap(([k, v]) => [el('dt', {textContent: k}), el('dd', {textContent: v})])), ...(text ? [el('pre', {textContent: text})] : []));
+  $('#card').hidden = false; $('#card').scrollTop = 0;
+}
+const compass = d => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(d / 45) % 8];
+const utc = t => { const d = new Date(t); return isNaN(d) ? t : d.toLocaleString('en-GB', {timeZone: 'Asia/Nicosia', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); };
+const CARDS = {
+  aircraft: f => card(f.callsign || f.reg || f.hex, [f.mil ? 'Military aircraft' : 'Aircraft', f.type].filter(Boolean).join(', '), [
+    ['Route', f.route?.orig && f.route?.dest ? `${f.route.orig_iata || f.route.orig} to ${f.route.dest_iata || f.route.dest}` : null], ['Altitude', f.gnd ? 'on the ground' : num(f.alt) != null ? `${Math.round(f.alt).toLocaleString('en')} ft (${Math.round(f.alt * .3048).toLocaleString('en')} m)` : null],
+    ['Speed', f.spd != null ? `${Math.round(f.spd)} knots` : null], ['Registration', f.reg], ['Seen', ago(Date.parse(live.generated))], ['Source', f.src]]),
+  ships: v => card((v.name || 'Unnamed ship').replaceAll('_', ' '), typeof v.type === 'number' ? shipType(v.type) : v.type || 'Ship', [
+    ['Speed', v.sog != null ? v.sog > .5 ? `${v.sog.toFixed(1)} knots` : 'not moving' : null], ['Length', v.length ? `${v.length} m` : null], ['Destination', v.destination], ['Flag', v.flag], ['MMSI', v.mmsi], ['Seen', v.age != null ? ago(Date.now() - v.age * 60000) : null]]),
+  cameras: c => card(c.name || 'Traffic camera', c.kind === 'cctv' ? 'CCTV camera of the Public Works Department' : 'Speed and red-light camera', [['Town', c.town], ['Camera', c.number], ['Source', 'National Access Point, CC BY 4.0']], 'Only the place is public. The pictures are not.'),
+  roads: r => card(r.name || REPORTS[r.type][0], r.sub === 'HAZARD_ON_SHOULDER_CAR_STOPPED' ? 'Car stopped on the shoulder' : REPORTS[r.type][0], [['Reported', `${ago(r.at)} (${utc(r.at)})`], ['Source', 'Waze drivers, through the National Access Point']]),
+  weather: s => { const f = (x, unit) => x == null ? null : x + unit, wind = x => x.wind == null ? null : `${Math.round(x.wind)} knots${x.wind >= 1 && x.dir != null ? ' from ' + compass(x.dir) : ''}`, x = s.now;
+    card(s.name, s.own ? 'Weather station' : 'Estimate from a weather model', [['Temperature', f(x.t, ' °C')], ['Today', s.own && s.tmin != null && s.tmax != null ? `${s.tmin} to ${s.tmax} °C` : null], ['Wind', wind(x)], ['Humidity', f(x.rh, ' %')], ['Rain, last 10 min', s.own ? f(s.rain, ' mm') : null], ['Rain now', s.own ? null : f(x.rain, ' mm')],
+      ['Snow', s.own && s.snow ? f(s.snow, ' cm') : null], ['Pressure', s.own ? f(s.hpa, ' hPa') : null], [s.own ? 'Measured' : 'For', s.own ? ago(Date.parse(s.at)) : utc(x.at)], ['Last measured', !s.own && s.t != null ? `${s.t} °C, ${ago(Date.parse(s.at))}` : null],
+      ['Source', s.own ? 'Department of Meteorology, CC BY 4.0' : 'Open-Meteo, CC BY 4.0']]); },
+  air: s => { const f = x => x == null ? null : `${x < 10 ? x.toFixed(1) : Math.round(x)} µg/m³`; card(s.name, 'Air quality station' + (s.kind ? ', ' + s.kind.toLowerCase() : ''), [['Dust (PM10)', f(s.pm10)], ['Fine dust (PM2.5)', f(s.pm25)], ['Nitrogen dioxide', f(s.no2)], ['Ozone', f(s.o3)], ['Sulphur dioxide', f(s.so2)], ['Measured', ago(Date.parse(s.at))],
+      ['Source', 'Department of Labour Inspection, CC BY-SA 4.0']], s.pm10 != null ? 'The legal limit for PM10 is 50 µg/m³ on average over a day. This is one hour.' : ''); },
+  airspace: n => card(n.number, ['Airspace notice', n.qtext].filter(Boolean).join(': '), [['Height', n.limits_text || `FL${n.lower} to FL${n.upper}`], ['From', utc(n.from)], ['To', n.to === 'PERM' ? 'permanent' : utc(n.to)], ['Region', n.fir], ['Source', n.env && n.env !== 'prod' ? `${n.src} (${n.env} feed)` : n.src]], n.text),
+  sea: n => card(n.number || 'Sea warning', n.station || n.source, [['Issued', utc(n.issued)], ['Ends', n.valid_to ? utc(n.valid_to) : null]], n.text),
+  gnss: h => card('GNSS interference', 'What passing aircraft reported about their position accuracy', [['Aircraft', h.aircraft], ['Accuracy (NACp)', h.np], ['Period', `last ${live.gnss.window_h} h`], ['Source', live.gnss.src]], 'Low accuracy fits jamming or spoofing, but does not prove it.'),
+};
+const SHIP = {30: 'Fishing vessel', 31: 'Towing vessel', 32: 'Towing vessel', 35: 'Military vessel', 36: 'Sailing vessel', 37: 'Pleasure craft', 50: 'Pilot vessel', 51: 'Search and rescue vessel', 52: 'Tug', 55: 'Law enforcement vessel'};
+const SHIPS_BY_TENS = {3: 'Special craft', 4: 'High-speed craft', 5: 'Special craft', 6: 'Passenger ship', 7: 'Cargo ship', 8: 'Tanker'};
+const shipType = t => SHIP[t] || SHIPS_BY_TENS[Math.floor(t / 10)] || 'Ship';
+
+function clicks() {
+  const areas = ['sea', 'airspace', 'gnss'], hit = p => {
+    const order = [...Object.keys(CARDS).filter(k => !areas.includes(k)), ...areas];         // small things first, areas last
+    const box = [[p.x - 6, p.y - 6], [p.x + 6, p.y + 6]], ids = order.flatMap(k => LAYERS[k].on ? LAYERS[k].ids : []).filter(id => map.getLayer(id));
+    const found = ids.length ? map.queryRenderedFeatures(box, {layers: ids}) : [];
+    for (const k of order) { const f = found.find(f => LAYERS[k].ids.includes(f.layer.id)); if (f) return [k, f.properties.i]; }
+  };
+  map.on('click', e => { const h = hit(e.point); if (h) CARDS[h[0]](LAYERS[h[0]].items[h[1]]); else $('#card').hidden = true; });
+  let due = 0;
+  map.on('mousemove', e => { if (performance.now() < due) return; due = performance.now() + 80; map.getCanvas().style.cursor = hit(e.point) ? 'pointer' : ''; });
+}
+
+/* ---------- start ---------- */
+const saved = {get: () => { try { return localStorage.getItem('mapbox-token') || ''; } catch { return ''; } }, set: v => { try { v ? localStorage.setItem('mapbox-token', v) : localStorage.removeItem('mapbox-token'); } catch { /* private window: asked again next time */ } }};
+function ask(problem) {
+  const p = $('#ask .problem'); p.hidden = !problem; p.textContent = problem || '';
+  $('#ask').showModal();
+  $('#ask form').onsubmit = e => {
+    const t = $('#token').value.trim();
+    const wrong = /^sk\./.test(t) ? 'That is a secret token. Never put it in a web page. Use the one that starts with pk.' : /^pk\.[\w-]+\.[\w-]+$/.test(t) ? '' : 'That does not look like a Mapbox token. It starts with pk. and has two dots.';
+    if (wrong) { e.preventDefault(); p.hidden = false; p.textContent = wrong; return; }
+    saved.set(t); location.reload();
+  };
+}
+function begin(token) {
+  mapboxgl.accessToken = token;
+  const {padding, ...first} = camera(PLACES[0]);
+  map = new mapboxgl.Map({container: 'map', style: LOOKS[chosenLook][0], config: settings(), ...first, maxBounds: BOUNDS, minZoom: 6, maxPitch: 80,
+    projection: 'mercator', hash: true, antialias: true, customAttribution: 'Aircraft: adsb.lol. GNSS: Wingbits. Notices: FAA. Sea warnings: SeaLagom. Cameras and roads: <a href="https://www.traffic4cyprus.org.cy/en/" target="_blank" rel="noopener">CyNAP</a>, Waze. Weather: Department of Meteorology, <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Air: <a href="https://www.airquality.dli.mlsi.gov.cy/" target="_blank" rel="noopener">Department of Labour Inspection</a>'});
+  map.setPadding(padding);
+  map.addControl(new mapboxgl.NavigationControl({visualizePitch: true}), 'top-right');
+  map.on('error', e => { if (![401, 403].includes(e.error?.status)) return console.warn('Map:', e.error);
+    if ($('#ask').open) return;
+    if (MAPBOX_TOKEN) $('#trouble').hidden = false;
+    else { saved.set(''); ask('Mapbox did not accept this token. Copy it again, or check that it is allowed for this address.'); }
+  });
+  wire();
+}
+function wire() {
+  map.on('style.load', () => { ready = true; light(); addLayers(); refresh(); if (fresh) { fresh = false; go(0, 0); } });
+  let drawn = map.getZoom();
+  map.on('zoom', () => { if (Math.abs(map.getZoom() - drawn) > .25 && LAYERS.aircraft.on) { drawn = map.getZoom(); map.getSource('aircraft-stem')?.setData(aircraftData()[1]); } });
+  for (const type of ['mousedown', 'touchstart', 'wheel']) map.on(type, () => { if ($('#places').lastChild.textContent === 'Stop') stopTour(); go(-1); });
+  for (const type of ['idle', 'moveend']) map.on(type, housesSoon);
+  map.on('sourcedata', e => { if (e.sourceId === 'streets' && e.tile) housesSoon(); });
+  map.on('moveend', wet);
+  clicks(); loadLive(); loadShips(); loadCameras(); loadRoads();
+  setInterval(() => { if (!document.hidden) loadShips(); }, 120000);
+  setInterval(() => { if (!document.hidden) loadRoads(); }, 180000);
+  setInterval(() => { if (!document.hidden) loadLive(); }, 300000);
+  setInterval(() => { rows(); if (chosenLight === 'now') light(); }, 60000);
+}
+$('#places').append(...PLACES.map(([name], i) => el('button', {textContent: name, onclick: () => { stopTour(); go(i); }})), el('button', {textContent: 'Tour', onclick: e => e.target.textContent === 'Stop' ? stopTour() : tour()}));
+$('#fold').onclick = () => { const c = $('#side').classList.toggle('closed'); $('#fold').ariaExpanded = String(!c); $('#fold').textContent = c ? 'Layers' : 'Close'; };
+look(); light(); rows();
+if (!window.mapboxgl) $('#map').textContent = 'The map library did not load. Check your connection, then reload the page.';
+else if (!mapboxgl.supported()) $('#map').textContent = 'This browser cannot draw 3D maps, because WebGL 2 is switched off.';
+else if (MAPBOX_TOKEN || saved.get()) begin(MAPBOX_TOKEN || saved.get());
+else ask();
+</script>
+<!-- features: one <script src="3d/name.js"></script> for each, here -->
+</body>
+</html>

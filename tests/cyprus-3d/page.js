@@ -1,0 +1,54 @@
+// Opens the 3D page in a test browser with made-up data (sample.js) and a stand-in for Mapbox: right behaviour, but an empty map.
+// Nothing reaches the internet, unless `real` holds a Mapbox token: then it is the real map with the real data (look.js).
+const fs = require('fs'), path = require('path'), {chromium} = require('playwright'), sample = require('./sample.js');
+const ROOT = path.resolve(__dirname, '../..'), LIBRARY = path.dirname(require.resolve('mapbox-gl'));
+const HERE = 'http://page.test/', SITE = 'https://themurdoc.github.io/levantine-watch/';
+const KIND = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary'};
+const open = {'access-control-allow-origin': '*'};
+const tiles = u => ({tilejson: '2.2.0', name: 'stand-in', minzoom: 0, maxzoom: 14, bounds: [-180, -85, 180, 85], vector_layers: ['building', 'traffic'].map(id => ({id, fields: {}})),
+  tiles: ['https://api.mapbox.com/v4/' + u.match(/v4\/([\w.-]+)\.json/)[1] + '/{z}/{x}/{y}.' + (u.includes('terrain') ? 'webp' : 'vector.pbf')]});
+
+/* o: size, touch, calm (reduced motion), url, edit (changes the page's text), token (null = none saved), badToken, noLive, noShips, noRoads, noMeteo, wait, real,
+   files: {'data/x.json': object or text} served as if they were on the site */
+exports.open = async (o = {}) => {
+  const browser = await chromium.launch({args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
+  const context = await browser.newContext({viewport: o.size || {width: 1280, height: 800}, hasTouch: !!o.touch, reducedMotion: o.calm ? 'reduce' : 'no-preference'});
+  const page = await context.newPage(), log = {errors: [], asked: []};
+  page.on('pageerror', e => log.errors.push(e.message));
+  page.on('console', m => (m.type() === 'error' || m.text().startsWith('Map:')) && log.errors.push(m.text()));
+  await context.route('**/*', r => {
+    const u = r.request().url(), json = (x, status = 200) => r.fulfill({status, contentType: 'application/json', headers: open, body: typeof x === 'string' ? x : JSON.stringify(x)});
+    log.asked.push(u.split('?')[0]);
+    const base = [HERE, ...(o.real ? [] : [SITE])].find(b => u.startsWith(b));
+    if (base) {
+      const name = decodeURIComponent(u.slice(base.length).split(/[?#]/)[0]), file = path.join(ROOT, name);
+      if (o.files?.[name]) return json(o.files[name]);
+      if (name === 'data/live.json') return o.noLive ? r.abort() : json(sample.live);
+      if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return r.fulfill({status: 404, headers: open, body: 'not found'});
+      const body = fs.readFileSync(file);
+      return r.fulfill({contentType: KIND[path.extname(file)] || 'application/octet-stream', headers: open, body: name === 'cyprus-3d.html' && o.edit ? o.edit(body.toString()) : body});
+    }
+    if (o.real) return r.continue();
+    if (u.includes('/mapbox-gl-js/')) {           // the parts that are not in the npm package, such as the engine that builds the houses, are missing here
+      const file = path.join(LIBRARY, path.basename(new URL(u).pathname));
+      return fs.existsSync(file) ? r.fulfill({contentType: u.endsWith('.css') ? 'text/css' : 'text/javascript', headers: open, body: fs.readFileSync(file)}) : r.fulfill({status: 404, headers: open, body: ''});
+    }
+    if (u.includes('/styles/v1/')) return o.badToken ? json({message: 'Not Authorized - Invalid Token'}, 401) : json(sample.style);
+    if (/\/v4\/mapbox\.mapbox-[\w-]+\.json/.test(u)) return json(tiles(u));
+    if (/\/\d+\/\d+\/\d+(@2x)?\.(webp|png|pngraw)/.test(u)) return r.fulfill({contentType: 'image/png', headers: open, body: fs.readFileSync(path.join(__dirname, 'ground.png'))});
+    if (/\.pbf/.test(u)) return r.fulfill({status: 204, headers: open});
+    if (u.includes('mapbox.com')) return json({});
+    if (u.includes('ais.openwaters.io')) return o.noShips ? r.abort() : json(sample.ships);
+    const nap = Object.keys(sample.nap).find(k => u.includes('fixcyprus.cy/gnosis/open/api/nap/datasets/' + k));
+    if (nap) return o.noRoads ? r.abort() : r.fulfill({contentType: 'application/xml', headers: open, body: sample.nap[nap]});
+    if (u.includes('api.open-meteo.com')) return o.noMeteo ? r.abort() : json(sample.meteo(new URL(u).searchParams));
+    return r.abort();
+  });
+  const token = o.real || (o.token === undefined ? 'pk.test.test' : o.token);
+  if (token) await context.addInitScript(t => { try { if (!sessionStorage.getItem('once')) { localStorage.setItem('mapbox-token', t); sessionStorage.setItem('once', '1'); } } catch {} }, token);
+  await page.goto(o.url || HERE + 'cyprus-3d.html', {waitUntil: 'load'});
+  if (token && !o.badToken) await page.waitForFunction(() => !window.mapboxgl || document.querySelector('#ask').open || (map && ready && map.getLayer('aircraft') && map.isStyleLoaded()), null, {timeout: o.real ? 120000 : 30000})
+    .catch(e => log.errors.push('the map was never ready: ' + e.message.split('\n')[0]));
+  await page.waitForTimeout(o.wait || 1500);
+  return {browser, page, log};
+};

@@ -17,6 +17,10 @@ Near-live open-source intelligence dashboard for Cyprus, the Levant and the East
 | Wi-Fi access points | WiGLE (names withheld) | WiGLE map | OSM, Google satellite |
 | Places | TomTom / Mapbox Search | OpenStreetMap | Google Maps, Apple Maps |
 | Natural hazards (live) | GDACS | GDACS event report | EMSC, USGS, NASA FIRMS (wildfires), Copernicus EMS |
+| Weather (Cyprus) | Department of Meteorology, about 55 automatic stations | Cyprus in 3D at that station | Department of Meteorology |
+| Air quality (Cyprus) | Department of Labour Inspection, 11 stations | Cyprus in 3D at that station | Air Quality in Cyprus |
+| Traffic cameras (Cyprus) | National Access Point (CyNAP): speed and red-light cameras, CCTV cameras. Places only: no source publishes their pictures | Cyprus in 3D at that camera | OSM, Google satellite |
+| Road reports (Cyprus) | Waze drivers, through the National Access Point | Cyprus in 3D at that spot | Waze live map, OSM |
 | NAVTEX / navigational warnings | SeaLagom warning feed (Cyprus, Antalya, Izmir and Hellenic coastal stations, NAVAREA III) and the repository inbox (issues labelled `navtex`) | The SeaLagom message page, or the source link in a pasted message | OSM at the first point, VesselFinder / MarineTraffic for named survey and cable ships |
 | Airspace NOTAMs (restricted / danger areas, firing, exercises, GNSS, drones) | FAA NOTAM Management Service (NMS-API) | FAA NOTAM Search | OSM at the centre, GPSJam for GNSS NOTAMs |
 | Anything on Cyprus, or any point clicked on the island | Department of Lands and Surveys (DLS), live | DLS parcel / topographic / marine map at that spot | DLS cadastral portal, Company registry (DRCOR), CyLaw, CYTA Yellow Pages |
@@ -40,6 +44,10 @@ A scheduled GitHub Actions job (`.github/workflows/live.yml`) runs `collector/co
 | Thermal hotspots | NASA FIRMS (VIIRS SNPP/NOAA-20/NOAA-21 + MODIS, 24 h) | `FIRMS_MAP_KEY` | every run, 4 requests |
 | Internet outages | Cloudflare Radar outage annotations, 14 days | `CLOUDFLARE_API_TOKEN` | hourly |
 | Natural hazards | GDACS (earthquakes, floods, wildfires, cyclones, volcanoes, droughts), last 30 days, per country: Cyprus, Türkiye, Syria, Lebanon, Israel, Palestine, Jordan, Egypt | none | hourly, about 8 requests |
+| Weather stations, Cyprus | Department of Meteorology, `CyDoM.xml` (CC BY 4.0): temperature, wind, humidity, rain, pressure, snow. No station in the north | none | every run, 1 request; kept up to a day, each reading with its own time |
+| Air quality, Cyprus | Department of Labour Inspection (CC BY-SA 4.0): PM10, PM2.5, NO2, O3, SO2, CO | none | every run, 1 request; the source changes once an hour |
+| Traffic cameras, Cyprus | National Access Point `traffic_enforcement_cameras` and `its_sensors/CCTV` (DATEX II, CC BY 4.0) | none | once a day, 2 requests |
+| Road reports, Cyprus | National Access Point `waze_alerts` (DATEX II, CC BY 4.0). Jams, crashes and hazards up to 3 h old, closures up to 24 h; pot holes are left out | none | every run, 1 request; the pages also ask for it themselves when opened |
 | GNSS spoofing indicators | Own layer from the free crowd-sourced ADS-B networks (no paid API), modelled on Wingbits' spoofing map: per airborne aircraft above 2,000 ft, GNSS vs barometric altitude gap of 2,500 ft or more (`SPOOF_ALT_FT`), a second network placing it 50 km or more away, ADS-B-equipped but located only by MLAT, or 3+ aircraft broadcasting the same spot. Counted per H3 hexagon over the GNSS window, shown when 2+ distinct aircraft; flagged aircraft carry the reason in their panel. See `collector/spoof.py` | none (`SPOOF_INDICATORS=0` turns it off) | every run, 5 extra requests to a second network |
 | Humanitarian context | HDX HAPI: INFORM national risk, IOM DTM displacement, IPC food insecurity, OCHA FTS appeal funding | `HAPI_APP_IDENTIFIER` | every 12 h, 10 requests |
 | NAVTEX warnings (station feeds) | SeaLagom open JSON feeds of the warnings in force for Irakleio NAVTEX (Crete), Antalya NAVTEX, Izmir NAVTEX, Cyprus (JRCC Larnaca), the Hellenic NAVWARN service and NAVAREA III. Irakleio is only published this way. Number, validity, coordinates and shape are parsed here with the same parser as the inbox; warnings outside 29–37.3 N, 23–40.2 E are dropped | none | every hour (`SEALAGOM_FEED_EVERY_MIN`), one request per station; change the list with `SEALAGOM_FEEDS` |
@@ -86,6 +94,17 @@ Nothing from these registries is stored in this repository or in `data/`; the br
 ## Cable corridor (GSI) view
 
 The map now reaches west to Crete so the Great Sea Interconnector (Crete–Cyprus cable) survey area fits. The **GSI** map button (or `G`) frames the corridor: every mapped cable or survey warning, widened to take in western Cyprus. AIS listens to that corridor as well, so survey and support ships show up there. The survey ships the collector watches for are in `WATCH_VESSELS` in `collector/navtex.py`; only *Abeille Marengo* (MMSI 228505700, IMO 9388613, AIS name "VB ABEILLE MARENGO") has been checked against public vessel registers, so verify the others before relying on them.
+
+## Cyprus in 3D
+`cyprus-3d.html` shows the whole island as a miniature on Mapbox: every town and village with small houses, tiled roofs and windows that light up at night, on the real mountains. On top of it: aircraft, ships, traffic, traffic cameras, jams and closures, weather, air quality, airspace notices, sea warnings and GNSS cells.
+
+- **Token.** The page needs a Mapbox public token (`pk.`). Make a new one in your Mapbox account, limit it to the URL `https://themurdoc.github.io`, and store it as the repository secret `MAPBOX_TOKEN`. The workflow puts it into the published page. Never use a secret token (`sk.`): the workflow refuses it.
+- **Without the secret,** or when you open the file on your own computer, the page asks for a token and keeps it in that browser.
+- **Houses.** Mapbox has the outline and height of each building. The page adds the roofs and windows itself, from zoom 15, for the 6,000 buildings nearest to the middle of the view (2,500 on a phone). Nothing is stored. Buildings with a courtyard, and the few that cross the edge of a map tile, stay plain blocks.
+- **What is live.** Traffic is Mapbox's own live layer and covers the whole island. Ships come straight from Open Waters AIS every two minutes, road reports from the National Access Point every three. Weather, air quality, aircraft and the notices come from `data/live.json`, so they are as old as the last run of the workflow: every row says how old. Where a weather reading is older than 90 minutes, and in the north, the page shows Open-Meteo's model value for now, in grey, and says so.
+- **Your own features.** Put a plain script into `3d/` and load it at the end of the page: see the note above `EXTRAS`.
+- **Tests.** `tests/cyprus-3d/run.sh` runs the page in a test browser with made-up data.
+- **Cost.** 50,000 map loads a month are free. Mapbox does not allow copying its building heights into another map.
 
 ## AirNav Radar (flight routes, optional aircraft source)
 

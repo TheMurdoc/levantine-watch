@@ -98,7 +98,16 @@ jobs:
           PY
 
       - name: Assemble site
-        run: cp index.html README.md _site/ && touch _site/.nojekyll
+        env:
+          MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}   # public Mapbox token (pk.) for the 3D page; without it the page asks each visitor for one
+        run: |
+          if [[ -n "$MAPBOX_TOKEN" && ! "$MAPBOX_TOKEN" =~ ^pk\.[A-Za-z0-9_.-]+$ ]]; then
+            echo "::error::MAPBOX_TOKEN must be a public Mapbox token. It starts with pk. and has no spaces."
+            exit 1
+          fi
+          cp index.html README.md _site/ && touch _site/.nojekyll
+          [ ! -d 3d ] || cp -r 3d _site/        # features and data of the 3D page
+          sed "s|^const MAPBOX_TOKEN = '';|const MAPBOX_TOKEN = '$MAPBOX_TOKEN';|" cyprus-3d.html > _site/cyprus-3d.html
 
       - uses: actions/upload-pages-artifact@v3
         with:

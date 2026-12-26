@@ -38,6 +38,7 @@ from pathlib import Path
 import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cyprus  # noqa: E402
 import extra  # noqa: E402
 import navtex  # noqa: E402
 import nms  # noqa: E402
@@ -499,7 +500,8 @@ def main() -> int:
 
     for key, fn in (("hotspots", extra.fetch_firms), ("outages", extra.fetch_outages),
                     ("hazards", extra.fetch_gdacs), ("humanitarian", extra.fetch_hapi_context), ("navtex", navtex.fetch_navtex),
-                    ("notams", nms.fetch_notams)):
+                    ("notams", nms.fetch_notams), ("weather", cyprus.fetch_weather), ("air", cyprus.fetch_air),
+                    ("cameras", cyprus.fetch_cameras), ("roads", cyprus.fetch_roads)):
         try:
             data_, st_ = fn(state)
         except Exception as e:  # never let one source break the run
@@ -514,7 +516,8 @@ def main() -> int:
     (out / "state.json").write_text(json.dumps(state, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     log("wrote", out / "live.json", f"flights={len(flights)} vessels={len(vessels or [])} hexes={len((live.get('gnss') or {}).get('hexes', []))} news={len(news or [])} "
         f"events={len(live.get('events', []))} hotspots={len(live.get('hotspots') or [])} outages={len(live.get('outages') or [])} "
-        f"hazards={len(live.get('hazards') or [])} humanitarian={len((live.get('humanitarian') or {}).get('countries', []))} navtex={len(live.get('navtex') or [])} notams={len(live.get('notams') or [])}")
+        f"hazards={len(live.get('hazards') or [])} humanitarian={len((live.get('humanitarian') or {}).get('countries', []))} navtex={len(live.get('navtex') or [])} notams={len(live.get('notams') or [])} "
+        f"weather={len((live.get('weather') or {}).get('stations', []))} air={len((live.get('air') or {}).get('stations', []))} cameras={len(live.get('cameras') or [])} roads={len(live.get('roads') or [])}")
     for s_ in live["sources"]:
         log(f"  {'OK ' if s_.get('ok') else '-- '} {s_['name']}: {s_['note']}")
     return 0

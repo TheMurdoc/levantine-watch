@@ -48,6 +48,8 @@ button{font:inherit}
 .badge.fresh{cursor:pointer;color:var(--ink);border-color:var(--accent);background:rgba(217,201,168,.14)}
 @keyframes lwpulse{0%{box-shadow:0 0 0 0 rgba(63,209,63,.55)}70%{box-shadow:0 0 0 6px rgba(63,209,63,0)}100%{box-shadow:0 0 0 0 rgba(63,209,63,0)}}
 .badge{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:var(--ink-dim);background:var(--surface)}
+a.badge{color:var(--accent);text-decoration:none}
+a.badge:hover{border-color:var(--accent)}
 
 /* KPI row */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
@@ -289,7 +291,9 @@ a.tbtn{text-decoration:none;font-size:9.5px;letter-spacing:.04em}
 
 .foot{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink-faint);line-height:1.65;max-width:900px}
 .foot strong{color:var(--ink-dim)}
-.m-hazard>*,.m-hapi>*{transform:scale(var(--zs,1))}
+.m-hazard>*,.m-hapi>*,.m-cam>*,.m-weather>*,.m-air>*,.m-road>*{transform:scale(var(--zs,1))}
+.m-cam path,.m-road path,.m-weather circle,.m-air circle{stroke:#0a1119;stroke-width:.6;vector-effect:non-scaling-stroke}
+.m-weather text,.m-air text{font:600 4.2px var(--mono);text-anchor:middle;dominant-baseline:central;fill:#0a1119;pointer-events:none}
 .m-hazard path.hz{stroke:#0a1119;stroke-width:.5;vector-effect:non-scaling-stroke}
 .m-hazard path.gl{fill:none;stroke:#0a1119;stroke-width:.6;stroke-linecap:round;stroke-linejoin:round}
 .m-hazard.past{opacity:.55}
@@ -368,6 +372,7 @@ a.tbtn{text-decoration:none;font-size:9.5px;letter-spacing:.04em}
   <div class="meta">
     <span>Snapshot<b id="snap-date">—</b></span>
     <span><span id="hex-lab">GNSS grid hour</span><b id="hex-time">—</b></span>
+    <a class="badge" href="cyprus-3d.html">Cyprus in 3D</a>
     <button class="badge" id="live-badge" type="button" disabled>Static snapshot</button>
   </div>
 </header>
@@ -409,6 +414,10 @@ a.tbtn{text-decoration:none;font-size:9.5px;letter-spacing:.04em}
         <g id="layer-conflict"></g>
         <g id="layer-fires"></g>
         <g id="layer-hazards"></g>
+        <g id="layer-cams"></g>
+        <g id="layer-weather"></g>
+        <g id="layer-air"></g>
+        <g id="layer-roads"></g>
         <g id="layer-events"></g>
         <g id="layer-vessels"></g>
         <g id="layer-flights"></g>
@@ -592,8 +601,23 @@ async function lwFetchLive(timeoutMs) {
     return j && j.generated ? j : null;
   } catch (e) { return null; }
 }
+/* Road reports change by the minute and the collector can run hours apart, so the page asks the National Access Point itself (it allows that; the weather and air servers do not). */
+const LW_ROAD_HOURS = {JAM: 3, ACCIDENT: 3, HAZARD: 3, ROAD_CLOSED: 24};
+async function lwFetchRoads(timeoutMs) {
+  try {
+    const r = await fetch('https://fixcyprus.cy/gnosis/open/api/nap/datasets/waze_alerts/', {cache: 'no-store', signal: AbortSignal.timeout(timeoutMs)});
+    if (!r.ok) return null;
+    const doc = new DOMParser().parseFromString(await r.text(), 'application/xml'), parts = (n, t) => [...n.getElementsByTagNameNS('*', t)], word = (n, t) => (parts(n, t)[0] ? parts(n, t)[0].textContent.trim() : '');
+    if (!parts(doc, 'trafficElement').length) return null;
+    const zone = (/[+-]\d\d:\d\d$/.exec(word(doc, 'publicationTime')) || ['+02:00'])[0];   /* the reports have no zone: the file's own time names it */
+    return parts(doc, 'trafficElement').map(n => {
+      const c = Object.fromEntries(parts(n, 'comment').map(x => [word(x, 'commentType'), word(x, 'value')])), t = Date.parse((c.report_time || '').replace(' ', 'T') + zone);
+      return {type: c.type, sub: c.subtype || '', name: (c.street || '').trim(), lat: parseFloat(word(n, 'latitude')), lon: parseFloat(word(n, 'longitude')), at: Number.isFinite(t) ? new Date(t).toISOString() : ''};
+    }).filter(r => LW_ROAD_HOURS[r.type] && !/POT_HOLE/.test(r.sub) && Number.isFinite(r.lat) && Number.isFinite(r.lon) && Date.now() - Date.parse(r.at) < LW_ROAD_HOURS[r.type] * 36e5);
+  } catch (e) { return null; }
+}
 async function lwMergeLive(data) {
-  const j = await lwFetchLive(5000);
+  const [j, roads] = await Promise.all([lwFetchLive(5000), lwFetchRoads(4000)]);
   if (!j) return null;
   const X = lon => data.grid_lon_px[0] + (lon - data.grid_lon[0]) * (data.grid_lon_px[1] - data.grid_lon_px[0]) / (data.grid_lon[1] - data.grid_lon[0]);
   const Y = lat => data.grid_lat_px[0] + (lat - data.grid_lat[0]) * (data.grid_lat_px[1] - data.grid_lat_px[0]) / (data.grid_lat[1] - data.grid_lat[0]);
@@ -616,6 +640,10 @@ async function lwMergeLive(data) {
   for (const k of ['events', 'hotspots', 'conflict', 'hazards']) if (Array.isArray(j[k])) { data[k] = j[k].map(put); got[k] = true; }
   if (j.hapi_conflict && Array.isArray(j.hapi_conflict.areas)) { j.hapi_conflict.areas.forEach(put); data.hapi_conflict = j.hapi_conflict; got.hapi = true; }
   if (j.humanitarian && Array.isArray(j.humanitarian.countries)) { data.humanitarian = j.humanitarian; got.humanitarian = true; }
+  if (j.weather && Array.isArray(j.weather.stations)) data.weather = j.weather.stations.map(put);
+  if (j.air && Array.isArray(j.air.stations)) data.air = j.air.stations.map(put);
+  if (Array.isArray(j.cameras)) data.cameras = j.cameras.map(put);
+  data.roads = (roads || (j.roads || []).filter(r => Date.now() - Date.parse(r.at) < (LW_ROAD_HOURS[r.type] || 0) * 36e5)).map(put);
   if (j.private) { data.private = j.private; got.private = true; }
   if (Array.isArray(j.outages)) { data.outages = j.outages; got.outages = true; }
   if (Array.isArray(j.navtex)) { data.navtex = j.navtex; got.navtex = true; }
@@ -1321,6 +1349,28 @@ data.hazards.forEach((e, i) => {
   });
 })();
 
+/* ---------- everyday Cyprus: weather stations, air quality, traffic cameras, road reports ---------- */
+data.weather = data.weather || []; data.air = data.air || []; data.cameras = data.cameras || []; data.roads = data.roads || [];
+const local = t => { const d = new Date(t); return isNaN(d) ? '\u2014' : d.toLocaleString('en-GB', {timeZone: 'Asia/Nicosia', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) + ' Cyprus time'; };
+const compassOf = d => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(d / 45) % 8];
+const in3d = (o, zoom = 16.5) => ({...lk('Cyprus in 3D', `cyprus-3d.html#${zoom}/${o.lat}/${o.lon}/0/62`, true), full: 'See it in 3D'});
+const WARM = t => t < 5 ? '#7aa7ff' : t < 12 ? '#8fe3ee' : t < 20 ? '#b9e08a' : t < 28 ? '#ffd23f' : t < 35 ? '#ff9f43' : '#ff5d5d';
+const DUST = v => v == null ? '#9fb0c0' : v < 50 ? '#8fcf7c' : v < 100 ? '#f2c14e' : v < 200 ? '#f0743c' : '#ff5a5a';
+const RD_NAME = {JAM: 'Traffic jam', ACCIDENT: 'Crash', HAZARD: 'Hazard on the road', ROAD_CLOSED: 'Road closed'}, RD_COL = {JAM: '#ff8a3c', ACCIDENT: '#ff5a5a', HAZARD: '#ffd23f', ROAD_CLOSED: '#d8262f'};
+const disc = (r, fill, text) => { const g = el('g', {}); g.appendChild(el('circle', {r, fill})); if (text != null) { const t = el('text', {y: .2}); t.textContent = text; g.appendChild(t); } return g; };
+data.cameras.forEach(c => {
+  const cctv = c.kind === 'cctv', kind = cctv ? 'CCTV camera of the Public Works Department' : 'Speed and red-light camera';
+  marker('layer-cams', 'm-cam', c.x, c.y, el('path', {d: 'M-3,-2 H1.4 V-.6 L3.2,-1.9 V1.9 L1.4,.6 V2 H-3 Z', fill: cctv ? '#e6d6ff' : '#c58bff'}), c.name || kind, kind, g => select({marker: g, kind: 'Traffic camera', title: c.name || kind, lines: [kind, [c.town, c.number ? 'camera ' + c.number : ''].filter(Boolean).join(' \u00b7 '), coord(c.lat, c.lon)].filter(Boolean),
+    links: [in3d(c), lk('National Access Point', 'https://www.traffic4cyprus.org.cy/en/'), LINK.osm(c.x, c.y, 18), LINK.gsat(c.x, c.y)], source: 'National Access Point of Cyprus (CyNAP), CC BY 4.0', note: 'Only the places of the cameras are public. Their pictures are not.'}));
+});
+data.weather.filter(s => s.t != null).forEach(s => marker('layer-weather', 'm-weather', s.x, s.y, disc(3.9, WARM(s.t), Math.round(s.t) + '\u00b0'), `${s.name} ${s.t} \u00b0C`, 'measured ' + local(s.at), g => select({marker: g, kind: 'Weather station', title: `${s.name}: ${s.t} \u00b0C`,
+  lines: [s.tmin != null && s.tmax != null ? `today ${s.tmin} to ${s.tmax} \u00b0C` : null, [s.wind != null ? `wind ${Math.round(s.wind)} knots${s.wind >= 1 && s.dir != null ? ' from ' + compassOf(s.dir) : ''}` : null, s.rh != null ? `humidity ${s.rh} %` : null].filter(Boolean).join(' \u00b7 '), s.rain != null ? `rain in the last 10 minutes ${s.rain} mm` : null, s.snow ? `snow ${s.snow} cm` : null, 'measured ' + local(s.at), coord(s.lat, s.lon)].filter(Boolean),
+  links: [in3d(s, 14.5), lk('Department of Meteorology', 'https://www.dom.org.cy/')], source: 'Department of Meteorology, Cyprus, CC BY 4.0', note: 'The reading is as old as the time above says.'})));
+data.air.forEach(s => marker('layer-air', 'm-air', s.x, s.y, disc(4.4, DUST(s.pm10), s.pm10 != null ? Math.round(s.pm10) : '\u2013'), s.name, s.pm10 != null ? `PM10 ${s.pm10} \u00b5g/m\u00b3` : 'no dust reading', g => select({marker: g, kind: 'Air quality station', title: s.name,
+  lines: [['PM10', s.pm10], ['PM2.5', s.pm25], ['NO\u2082', s.no2], ['O\u2083', s.o3], ['SO\u2082', s.so2]].filter(([, v]) => v != null).map(([k, v]) => `${k} ${v} \u00b5g/m\u00b3`).concat('measured ' + local(s.at)), links: [in3d(s, 15), lk('Air Quality in Cyprus', 'https://www.airquality.dli.mlsi.gov.cy/')], source: 'Department of Labour Inspection, Cyprus, CC BY-SA 4.0', note: 'One-hour values. The legal limit for PM10 is 50 \u00b5g/m\u00b3 on average over a day.'})));
+data.roads.forEach(r => marker('layer-roads', 'm-road', r.x, r.y, el('path', {d: r.type === 'ROAD_CLOSED' ? 'M-3,-1.1 H3 V1.1 H-3 Z' : 'M0,-3.4 L3.2,2.4 H-3.2 Z', fill: RD_COL[r.type]}), r.name || RD_NAME[r.type], `${RD_NAME[r.type]} \u00b7 reported ${local(r.at)}`, g => select({marker: g, kind: 'Road report', title: r.name || RD_NAME[r.type],
+  lines: [r.sub === 'HAZARD_ON_SHOULDER_CAR_STOPPED' ? 'Car stopped on the shoulder' : RD_NAME[r.type], 'reported ' + local(r.at), coord(r.lat, r.lon)], links: [in3d(r), lk('Waze live map', `https://www.waze.com/live-map/directions?latlng=${r.lat}%2C${r.lon}`), LINK.osm(r.x, r.y, 17)], source: 'Waze drivers, through the National Access Point of Cyprus, CC BY 4.0', note: 'What drivers reported. Nobody has checked it.'})));
+
 /* ---------- humanitarian context (HDX HAPI) ---------- */
 (function () {
   const hm = data.humanitarian, st = data.sources.find(s => s.name === 'HDX HAPI');
@@ -1736,6 +1786,10 @@ const layers = [
   ...(data.sources.some(s => s.name === 'GDACS') ? [{key: 'hazards', label: 'Hazards', node: 'layer-hazards', color: '#ff9f1a', count: data.hazards.filter(e => e.inMap).length, shape: 'diamond', sub: `${data.hazards.filter(e => e.alert !== 'Green').length} orange / red · 30 d`}] : []),
   ...(data.notams.length ? [{key: 'notam', label: 'NOTAMs', node: 'layer-notam', color: '#ff6b8a', count: data.notams.length, shape: 'square', sub: `${data.notams.filter(m => m.cat === 'gnss').length} GNSS · ${data.notams.filter(m => ['restriction', 'firing', 'exercise'].includes(m.cat)).length} restricted / firing`}] : []),
   ...(data.navtex.length ? [{key: 'navtex', label: 'NAVTEX', node: 'layer-navtex', color: '#ffb84d', count: data.navtex.length, shape: 'zig', sub: `${data.navtex.filter(m => m.points && m.points.length).length} mapped · ${data.navtex.filter(m => (m.tags || []).includes('cable')).length} cable`}] : []),
+  ...(data.weather.some(s => s.t != null) ? [{key: 'weather', label: 'Weather', node: 'layer-weather', color: '#8fe3ee', count: data.weather.filter(s => s.t != null).length, shape: 'dot', sub: (t => `${Math.min(...t)}\u00b0 to ${Math.max(...t)}\u00b0 \u00b7 Cyprus`)(data.weather.filter(s => s.t != null).map(s => s.t))}] : []),
+  ...(data.air.length ? [{key: 'air', label: 'Air quality', node: 'layer-air', color: '#8fcf7c', count: data.air.length, shape: 'dot', sub: data.air.some(s => s.pm10 != null) ? `PM10 up to ${Math.round(Math.max(...data.air.map(s => s.pm10 || 0)))} \u00b5g/m\u00b3` : 'stations'}] : []),
+  ...(data.cameras.length ? [{key: 'cams', label: 'Traffic cameras', node: 'layer-cams', color: '#c58bff', count: data.cameras.length, shape: 'square', sub: `${data.cameras.filter(c => c.kind !== 'cctv').length} speed \u00b7 ${data.cameras.filter(c => c.kind === 'cctv').length} CCTV`}] : []),
+  ...(data.roads.length ? [{key: 'roads', label: 'Road reports', node: 'layer-roads', color: '#ffd23f', count: data.roads.length, shape: 'tri', sub: `${data.roads.filter(r => r.type === 'ROAD_CLOSED').length} closures \u00b7 ${data.roads.filter(r => r.type === 'JAM').length} jams`}] : []),
   {key: 'infra',     label: 'Infrastructure', node: 'layer-infra',     color: 'var(--c-infra)',     count: data.infra.length,     shape: 'square'},
   {key: 'places',    label: 'Places',         node: 'layer-places',    color: 'var(--c-places)',    count: data.places.length,    shape: 'dot'},
   {key: 'celltower', label: 'Cell towers',    node: 'layer-celltower', color: 'var(--c-celltower)', count: data.celltower.length, shape: 'tri'},
@@ -2057,7 +2111,7 @@ if (LIVE) {
   if (LIVE.got.gnss) { document.getElementById('hex-lab').textContent = 'GNSS window'; document.getElementById('hex-time').textContent = `last ${LIVE.got.gnss} h to ${data.hex_updated.slice(11, 16)} UTC`; }
   document.querySelector('#flight-table').closest('.card').querySelector('h2').firstChild.textContent = 'Flights now ';
   if (LIVE.got.vessels) document.querySelector('#vessel-table').closest('.card').querySelector('h2').firstChild.textContent = 'Vessels now ';
-  document.getElementById('foot').innerHTML = '<strong>Near-live feed.</strong> Aircraft, vessels' + (LIVE.got.vessels ? '' : ' (snapshot until an AIS key is configured)') + ', GNSS accuracy, headlines, news events, thermal hotspots, internet outages, natural hazards (GDACS), humanitarian context (HDX HAPI), airspace NOTAMs (FAA NMS) and NAVTEX warnings from the repository inbox' + (data.private ? ', plus ACLED conflict layers in this private build' : '') + ' (whichever sources are configured) are collected about every 10 minutes by a scheduled job and reloaded automatically; infrastructure, places, cell and Wi-Fi layers are a 28 Sep 2026 snapshot. GNSS hexes show aircraft-reported accuracy (NACp), which is consistent with jamming or spoofing but does not prove either. Positions can be minutes old. Cross-check every item before treating it as ground truth.' + (data.private ? ' <strong>Private build:</strong> ACLED data shown here is licensed for internal research use only; source: ACLED (Armed Conflict Location &amp; Event Data), www.acleddata.com.' : '');
+  document.getElementById('foot').innerHTML = '<strong>Near-live feed.</strong> Aircraft, vessels' + (LIVE.got.vessels ? '' : ' (snapshot until an AIS key is configured)') + ', GNSS accuracy, headlines, news events, thermal hotspots, internet outages, natural hazards (GDACS), humanitarian context (HDX HAPI), airspace NOTAMs (FAA NMS), NAVTEX warnings from the repository inbox, weather stations (Department of Meteorology), air quality (Department of Labour Inspection), traffic cameras and road reports (National Access Point, Waze)' + (data.private ? ', plus ACLED conflict layers in this private build' : '') + ' (whichever sources are configured) are collected about every 10 minutes by a scheduled job and reloaded automatically; infrastructure, places, cell and Wi-Fi layers are a 28 Sep 2026 snapshot. GNSS hexes show aircraft-reported accuracy (NACp), which is consistent with jamming or spoofing but does not prove either. Positions can be minutes old. Cross-check every item before treating it as ground truth.' + (data.private ? ' <strong>Private build:</strong> ACLED data shown here is licensed for internal research use only; source: ACLED (Armed Conflict Location &amp; Event Data), www.acleddata.com.' : '');
   let fresh = false;
   const paint = () => {
     const mins = Math.round((Date.now() - gen.getTime()) / 60000);
