@@ -51,7 +51,8 @@
       #find{display:block;min-height:40px;padding:0 6px;border:0;background:none;color:var(--accent);font-weight:500}
       #search{display:none;margin:8px 0 2px}
       #side.finding #search{display:block}
-      #side.finding{max-height:calc(100vh - 132px - env(safe-area-inset-bottom))}
+      /* Leave room for the dock including two lines of ship credit at 320px. */
+      #side.finding{max-height:calc(100vh - 148px - env(safe-area-inset-bottom))}
       #side.finding~#top{display:none}
       #search input{min-height:44px;font-size:16px}
     }`}));
