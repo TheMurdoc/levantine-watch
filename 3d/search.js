@@ -24,6 +24,7 @@
   const fit = (key, q, words) => key === q ? 0 : key.startsWith(q) ? 1 : key.includes(' ' + q) ? 2 : words.length > 1 && words.every(w => key.startsWith(w) || key.includes(' ' + w)) ? 3 : q.length > 2 && key.includes(q) ? 4 : 9;
 
   let places = [], asked = false, lost = false, found = [], active = 0, open = false, pin = null, due = 0;
+  let loading = false, searching = false, pending = false, moved = false;
   const phone = () => matchMedia('(max-width:720px)').matches;
   const input = el('input', {id: 'q', type: 'text', role: 'combobox', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go', placeholder: 'Place, ship or aircraft'});
   const list = el('ul', {id: 'found', role: 'listbox', ariaLabel: 'What was found', hidden: true}), note = el('p', {className: 'tell quiet', role: 'status'});
@@ -50,6 +51,7 @@
       #find{display:block;min-height:40px;padding:0 6px;border:0;background:none;color:var(--accent);font-weight:500}
       #search{display:none;margin:8px 0 2px}
       #side.finding #search{display:block}
+      #side.finding{max-height:calc(100vh - 132px - env(safe-area-inset-bottom))}
       #side.finding~#top{display:none}
       #search input{min-height:44px;font-size:16px}
     }`}));
@@ -57,23 +59,34 @@
 
   async function load() {                           // the places come when somebody first wants to search, not with the page
     if (asked) return;
-    asked = true; lost = false;
+    asked = loading = true; lost = false;
     try { places = (await get('3d/places.json')).map(p => ({place: p, name: p.n.en || p.n.el || p.n.tr, keys: keys(Object.values(p.n)), order: ORDER.indexOf(p.k)})).filter(p => p.order >= 0); }
     catch { lost = true; asked = false; }
-    if (input.value.trim()) search();
+    loading = false;
+    update();
   }
+  function cancel() { searching = pending = moved = false; }
+  function update() {
+    if (!searching || document.activeElement !== input) return;
+    const selected = moved && found[active];
+    search(selected);
+    if (pending && !loading) { pending = false; if (open) choose(found[active]); }
+  }
+  document.addEventListener('layers-refreshed', update);
   function everything() {                           // what the layers hold right now
     return Object.entries(FINDS).flatMap(([k, f], n) => (f.items?.() || LAYERS[k]?.items || []).flatMap(item => {
       const names = [f.names(item)].flat().filter(x => x != null && x !== '').map(String);
       return names.length && Number.isFinite(item.lon) && Number.isFinite(item.lat) ? [{layer: k, item, name: names[0], keys: keys(names), order: 100 + (f.order ?? n)}] : [];
     }));
   }
-  function search() {
+  function search(selected) {
     const q = fold(input.value), words = q.split(' ');
+    searching = !!q;
     found = !q ? [] : [...places, ...everything()].map(x => ({...x, fit: Math.min(...x.keys.map(k => fit(k, q, words)))})).filter(x => x.fit < 9)
       .sort((a, b) => a.fit - b.fit || a.order - b.order || a.name.length - b.name.length || a.name.localeCompare(b.name)).slice(0, MOST);
-    active = 0; draw(found.length > 0);
-    note.textContent = !q ? '' : !asked || places.length || lost ? [found.length ? `${found.length} found` : 'Nothing found', lost ? 'The names of places could not be loaded.' : ''].filter(Boolean).join('. ') : found.length ? `${found.length} found` : 'Loading the names of places';
+    active = selected ? Math.max(0, found.findIndex(x => x.layer === selected.layer && x.name === selected.name && x.place === selected.place)) : 0;
+    draw(found.length > 0);
+    note.textContent = !q ? '' : loading && !found.length ? 'Loading the names of places' : [found.length ? `${found.length} found` : 'Nothing found', lost ? 'The names of places could not be loaded.' : ''].filter(Boolean).join('. ');
     note.classList.toggle('quiet', found.length > 0 && !lost);
   }
   const words = x => x.place ? [KINDS[x.place.k][0], ...Object.values(x.place.n).filter(n => n !== x.name)].join(' · ') : [FINDS[x.layer].kind].flat().map(k => typeof k === 'function' ? k(x.item) : k).join('');
@@ -94,6 +107,7 @@
   }
   function choose(x) {
     if (!map) return;
+    cancel();
     input.value = x.name; draw(false); pin?.remove(); pin = null;
     if (x.place) {
       const {n, k, c} = x.place;
@@ -110,21 +124,27 @@
     if (phone()) shut();
   }
   function begin() {                                // on a phone the box waits behind its button
+    if (phone()) $('#card').hidden = true;
     if (phone() && !$('#side').classList.contains('closed')) $('#fold').click();
     $('#side').classList.add('finding'); button.ariaExpanded = 'true';
     input.focus(); input.select();
   }
-  function shut() { $('#side').classList.remove('finding'); button.ariaExpanded = 'false'; draw(false); if (document.activeElement === input && phone()) button.focus(); }
-  button.ariaExpanded = 'false';
+  function shut() { cancel(); $('#side').classList.remove('finding'); button.ariaExpanded = 'false'; draw(false); if (document.activeElement === input && phone()) button.focus(); }
+  input.ariaExpanded = button.ariaExpanded = 'false';
   $('#fold').addEventListener('click', () => { if (!$('#side').classList.contains('closed')) shut(); });
   input.onfocus = load;
-  input.oninput = search;
-  input.onblur = () => { clearTimeout(due); due = setTimeout(() => { if (document.activeElement !== input) draw(false); }, 200); };
+  input.oninput = () => { cancel(); search(); };
+  input.onblur = () => { cancel(); clearTimeout(due); due = setTimeout(() => { if (document.activeElement !== input) draw(false); }, 200); };
   input.onkeydown = e => {
     const n = found.length;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!n) return; if (open) active = (active + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; draw(true); }
-    else if (e.key === 'Enter') { e.preventDefault(); if (open) choose(found[active]); else if (input.value.trim()) search(); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); pending = false; if (!open) search(); else active = (active + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; moved = open; draw(true); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (loading && !moved && fold(input.value)) { searching = pending = true; }
+      else if (open) choose(found[active]); else if (input.value.trim()) search();
+    }
     else if (e.key === 'Escape') {                  // first the list, then what was typed, then on a phone the box itself
+      cancel();
       if (open) draw(false);
       else if (input.value) { input.value = ''; search(); pin?.remove(); pin = null; }
       else if (phone()) shut();

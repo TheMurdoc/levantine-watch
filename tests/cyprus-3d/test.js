@@ -191,6 +191,7 @@ T('search: nothing found says so, and so does a list of places that did not come
   await page.fill('#q', ''); assert.equal(await page.evaluate(() => document.querySelector('#search [role=status]').textContent), '');
 });
 T('search: the keyboard, and what a screen reader is told', {}, async page => {
+  assert.equal(await page.getAttribute('#q', 'aria-expanded'), 'false', 'combobox starts collapsed');
   const state = () => page.evaluate(() => { const q = document.querySelector('#q'); return [q.ariaExpanded, q.getAttribute('aria-activedescendant'), [...document.querySelectorAll('#found [aria-selected=true]')].map(o => o.id).join()]; });
   assert.notEqual(await page.evaluate(() => document.activeElement.id), 'q'); await page.keyboard.press('/'); assert.equal(await page.evaluate(() => document.activeElement.id), 'q'); await loaded(page);
   assert.deepEqual(await page.evaluate(() => { const q = document.querySelector('#q'), l = document.getElementById(q.getAttribute('aria-controls')); return [q.getAttribute('role'), q.getAttribute('aria-autocomplete'), l.getAttribute('role'), !!l.ariaLabel, document.querySelector('label[for=q]').textContent, document.querySelector('#search').getAttribute('role'), document.querySelector('#search [role=status]').getAttribute('role')]; }),
@@ -222,11 +223,49 @@ T('search on a phone: behind a button, fits the screen, and the credits stay in 
     await page.tap('.mapboxgl-ctrl-attrib-button'); assert.equal(await page.locator('.mapboxgl-ctrl-attrib-inner').isVisible(), false);
     await ask(page, 'old fort'); await page.tap('#found li'); await page.waitForTimeout(600); assert(close(await view(page), 33.2, 35.3, 16.6), String(await view(page)));
     assert.equal(await page.isVisible('#q'), false, 'the box goes back behind its button'); assert.equal(await page.isVisible('#top'), true); assert.match(await cardText(page), /Old Fort\s+Castle\s+English\s+Old Fort\s+Turkish\s+Eski Kale/);
+    for (const selector of ['.mapboxgl-ctrl-attrib-button', '.mapboxgl-ctrl-logo', '#credit'])
+      assert.equal(await over('#card', selector), false, selector + ' hidden by search card');
     await page.click('#card .close');
   }
   await page.tap('#find'); await page.tap('#fold'); assert.equal(await page.isVisible('#q'), false, 'the layers and the search are not open together'); assert.equal(await page.isVisible('.layers'), true);
   await page.tap('#find'); assert.equal(await page.isVisible('.layers'), false); assert.equal(await page.isVisible('#q'), true); await page.keyboard.press('Escape'); assert.equal(await page.inputValue('#q'), ''); await page.keyboard.press('Escape'); assert.equal(await page.isVisible('#q'), false, 'Escape empties the box, then puts it away');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'find');
+});
+
+T('search: eight results leave the ship credit clear on a narrow phone', {size: {width: 320, height: 568}, touch: true}, async page => {
+  await page.tap('#find'); await loaded(page);
+  assert.equal((await ask(page, 'a')).length, 8);
+  const clear = () => page.evaluate(() => $('#side').getBoundingClientRect().bottom <= $('#credit').getBoundingClientRect().top);
+  assert(await clear(), 'results overlap the ship credit');
+  await page.tap('.mapboxgl-ctrl-attrib-button'); await page.waitForTimeout(300);
+  assert(await clear(), 'expanded map credits push the ship credit onto search');
+});
+T('review: empty index finishes', {files: {'3d/places.json': []}}, async page => {
+  await Promise.all([page.waitForResponse('**/3d/places.json'), page.fill('#q', 'late ship')]);
+  await page.waitForTimeout(200);
+  assert.equal(await page.innerText(NOTE), 'Nothing found');
+});
+T('review: late layers update without typing again', {}, async page => {
+  await loaded(page); await page.fill('#q', 'late ship');
+  await page.evaluate(() => { ships = [{...ships[0], name: 'Late Ship'}]; refresh('ships'); });
+  assert.deepEqual(await listed(page), ['Late Ship | Cargo ship']);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => refresh('ships'));
+  assert.deepEqual(await listed(page), []);
+});
+for (const key of ['Enter', 'Escape', 'Tab']) T('review: slow places respect ' + key, {calm: true}, async page => {
+  let release;
+  const gate = new Promise(resolve => release = resolve);
+  await page.route('**/3d/places.json', async route => { await gate; await route.fulfill({json: MADE_UP}); });
+  await page.keyboard.press('/'); await page.fill('#q', 'big cargo');
+  await page.keyboard.press(key);
+  if (key === 'Tab') await page.waitForTimeout(350);
+  const response = page.waitForResponse('**/3d/places.json');
+  release(); await response;
+  await page.waitForTimeout(400);
+  assert.deepEqual(await listed(page), [], 'closed results reopened');
+  if (key === 'Enter') assert.match(await cardText(page) || '', /Big Cargo\s+Town/);
+  else assert.equal(await cardText(page), null);
 });
 
 (async () => {

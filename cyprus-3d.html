@@ -87,7 +87,10 @@ dialog button{margin-top:16px;min-height:44px;padding:0 20px;border:0;border-rad
   .layers{margin-top:8px}
   #top{top:62px;left:var(--gap);justify-content:flex-start;max-width:none} #side:not(.closed)~#top{display:none}
   #look button,#light button{padding:0 clamp(6px,2.6vw,10px)}
-  #card{top:auto;bottom:0;left:0;right:0;width:auto;max-height:52vh;border-radius:14px 14px 0 0;z-index:3}
+  #card{top:auto;bottom:0;left:0;right:0;width:auto;max-height:40vh;border-radius:14px 14px 0 0;z-index:3}
+  #map .mapboxgl-ctrl-bottom-left,#map .mapboxgl-ctrl-bottom-right{bottom:var(--card-height,0px)}
+  body:has(#card:not([hidden])) #dock{transform:translateY(calc(-1 * var(--card-height,0px)))}
+  body:has(#card:not([hidden])) #places{display:none}
 }
 </style>
 </head>
@@ -265,6 +268,7 @@ function refresh(...which) {
     make().forEach((data, n) => map.getSource(ids[n])?.setData(data));
   }
   rows();
+  document.dispatchEvent(new Event('layers-refreshed'));
 }
 
 /* The icons are drawn here and handed to the map as pixels, again after every change of look. `willReadFrequently` keeps such a canvas in memory: without it each
@@ -591,6 +595,7 @@ function begin(token) {
     projection: 'mercator', hash: true, antialias: true, customAttribution: 'Aircraft: adsb.lol. GNSS: Wingbits. Notices: FAA. Sea warnings: SeaLagom. Cameras and roads: <a href="https://www.traffic4cyprus.org.cy/en/" target="_blank" rel="noopener">CyNAP</a>, Waze. Weather: Department of Meteorology, <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Air: <a href="https://www.airquality.dli.mlsi.gov.cy/" target="_blank" rel="noopener">Department of Labour Inspection</a>'});
   map.setPadding(padding);
   map.addControl(new mapboxgl.NavigationControl({visualizePitch: true}), 'top-right');
+  new ResizeObserver(([e]) => { document.body.style.setProperty('--card-height', e.target.offsetHeight + 'px'); }).observe($('#card'));
   // on a phone the credits open at a button, right where the places are: the places move up and leave them free
   new ResizeObserver(([e]) => { $('#dock').style.bottom = e.target.classList.contains('mapboxgl-compact-show') ? e.target.offsetHeight + 16 + 'px' : ''; }).observe($('#map .mapboxgl-ctrl-attrib'));
   map.on('error', e => { if (![401, 403].includes(e.error?.status)) return console.warn('Map:', e.error);
