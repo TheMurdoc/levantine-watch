@@ -1,0 +1,117 @@
+# Every source of the 3D map. "read" is the day somebody read its terms or its page. "seen" is the day somebody saw its data.
+
+sources:
+  - name: Mapbox (map, houses, ground, satellite pictures, traffic)
+    terms: https://www.mapbox.com/legal/product-terms
+    allows: showing the map in a web page, with the logo and the credits visible
+    forbids: tracing, deriving, extracting, scraping, downloading or caching its data (product terms of 21 July 2026, 1.6 and 1.9)
+    price: 50,000 map loads a month are free, then 5 USD for 1,000 (https://www.mapbox.com/pricing)
+    read: 2026-12-26
+    seen: 2026-12-26
+
+  - name: Open Waters AIS (ships)
+    url: https://ais.openwaters.io/v1/vessels
+    terms: https://openwaters.io/ais/faq/license/
+    limits: a web page needs no key; 20 area queries a minute
+    credit: "Ships: Open Waters AIS · Data: AISHub contributors, both with a link"
+    warning: >-
+      On 26 December 2026 every ship here came from AISHub. Its terms (https://www.aishub.net/terms) ask for that credit and do not allow
+      passing on the raw positions. Do not offer `data/live.json` as a source of ships.
+    read: 2026-12-26
+    seen: 2026-12-26
+
+  - name: Levantine Watch (aircraft, airspace notices, sea warnings, GNSS)
+    url: data/live.json
+    terms: each part keeps the terms of its own source. See README.md
+    seen: 2026-12-26
+
+  - name: National Access Point of Cyprus, CyNAP (traffic cameras, CCTV cameras, reports of Waze drivers)
+    page: https://www.traffic4cyprus.org.cy/en/
+    urls:
+      speed_and_red_light_cameras: https://fixcyprus.cy/gnosis/open/api/nap/datasets/traffic_enforcement_cameras/
+      cctv_cameras: https://fixcyprus.cy/gnosis/open/api/nap/datasets/its_sensors/CCTV/
+      reports: https://fixcyprus.cy/gnosis/open/api/nap/datasets/waze_alerts/
+      ev_chargers: https://fixcyprus.cy/gnosis/open/api/nap/datasets/electric_vehicle_chargers/     # not used yet
+    terms: CC BY 4.0
+    credit: "CyNAP, with a link"
+    note: a web page may read these directly. Only the places of the cameras are public, not their pictures. The reports keep old entries for months
+    read: 2026-12-26
+    seen: 2026-12-26  # 89 speed cameras, 26 CCTV cameras, 188 reports
+
+  - name: National Access Point, SWARCO (road speeds, roadworks, electronic signs, car parks)
+    urls:
+      speeds: https://www.traffic4cyprus.org.cy/swarco3/api/Data/PredefinedLocationDataPublication
+      roadworks_and_events: https://www.traffic4cyprus.org.cy/swarco3/api/Data/SituationPublication
+      signs: https://www.traffic4cyprus.org.cy/swarco3/api/Data/VmsPublication
+      car_parks: https://www.traffic4cyprus.org.cy/swarco3/api/Data/ParkingStatusPublication
+    terms: CC BY 4.0, with CyNAP's logo and a link on the map
+    note: a web page of another site may not read these. Not used yet (task W5). The speeds can take 30 seconds to answer
+    read: 2026-12-26
+    seen: null
+
+  - name: Department of Meteorology of Cyprus (weather stations)
+    url: https://dom.org.cy/AWS/OpenData/CyDoM.xml
+    page: https://www.data.gov.cy/el/dataset/trehoyses-katagrafes-meteorologikon-stathmon-api
+    terms: CC BY 4.0 in the national catalogue. The file itself carries a copyright notice of the department
+    credit: "Department of Meteorology, Cyprus"
+    changes: every 10 minutes. A web page may not read it, so the collector does (collector/cyprus.py)
+    read: 2026-12-26
+    seen: 2026-12-26  # 55 stations, none in the north
+
+  - name: Department of Labour Inspection of Cyprus (air quality)
+    url: https://www.airquality.dli.mlsi.gov.cy/all_stations_data_PM
+    page: https://www.data.gov.cy/el/dataset/trehoyses-metriseis-atmosfairikon-rypon-api
+    terms: CC BY-SA 4.0
+    credit: "Department of Labour Inspection, Cyprus"
+    changes: every hour. A web page may not read it, so the collector does (collector/cyprus.py)
+    read: 2026-12-26
+    seen: 2026-12-26  # 11 stations
+
+  - name: nextbike Cyprus (bicycles at each station, not used yet)
+    urls: [https://gbfs.nextbike.net/maps/gbfs/v2/nextbike_cy/en/station_information.json, https://gbfs.nextbike.net/maps/gbfs/v2/nextbike_cy/en/station_status.json]
+    terms: CC0
+    note: a web page may read it directly
+    seen: 2026-12-26  # 323 stations
+
+  - name: Bus timetables, seven operators (task M2)
+    page: https://www.traffic4cyprus.org.cy/en/dataset/publictransportstatic
+    urls:
+      npt_nicosia: https://motionbuscard.org.cy/opendata/downloadfile?file=GTFS%5C9_google_transit.zip&rel=True
+      emel_limassol: https://motionbuscard.org.cy/opendata/downloadfile?file=GTFS%5C6_google_transit.zip&rel=True
+      lpt_larnaca: https://motionbuscard.org.cy/opendata/downloadfile?file=GTFS%5C10_google_transit.zip&rel=True
+      osypa_paphos: https://motionbuscard.org.cy/opendata/downloadfile?file=GTFS%5C2_google_transit.zip&rel=True
+      osea_famagusta: https://motionbuscard.org.cy/opendata/downloadfile?file=GTFS%5C4_google_transit.zip&rel=True
+      intercity: https://motionbuscard.org.cy/opendata/downloadfile?file=GTFS%5C5_google_transit.zip&rel=True
+      pame_express: https://motionbuscard.org.cy/opendata/downloadfile?file=GTFS%5C11_google_transit.zip&rel=True
+    terms: CC BY 4.0
+    changes: every 3 months at most, says the publisher
+    read: 2026-12-26
+    seen: null        # nobody has opened these files for this project yet
+
+  - name: OpenStreetMap (names and places, tasks M1, M3, M6 and M9)
+    url: https://download.geofabrik.de/europe/cyprus-latest.osm.pbf
+    terms: ODbL 1.0
+    credit: "© OpenStreetMap contributors, with a link to https://www.openstreetmap.org/copyright"
+    seen: null
+
+  - name: Open-Meteo (weather where no station has a fresh reading; the forecast, task M4)
+    urls: [https://api.open-meteo.com/v1/forecast, https://marine-api.open-meteo.com/v1/marine, https://air-quality-api.open-meteo.com/v1/air-quality]
+    terms: https://open-meteo.com/en/terms
+    limits: no key; not for commercial use; under 10,000 calls a day, 5,000 an hour, 600 a minute
+    credit: "Weather: Open-Meteo, CC BY 4.0, with a link"
+    read: 2026-12-26
+    seen: 2026-12-26  # the first two answered a web page directly; nobody has tried the third yet
+
+not_used:
+  - name: Google Photorealistic 3D Tiles
+    why: Google refuses them to accounts billed in the European Economic Area (https://developers.google.com/maps/comms/eea/map-tiles)
+  - name: Mapbox heights in another map engine
+    why: its terms forbid it, see above
+  - name: Real-time bus feed (http://20.19.98.194:8328/Api/api/gtfs-realtime)
+    why: plain http from a bare address. A web page on https cannot read it, and anyone on the way could change it
+  - name: Smart Nicosia (counts of its traffic cameras, street air, parking bays; nokia.smartnicosia.eu)
+    why: only with the municipality's permission. Its camera pictures are private
+  - name: nicosia.abasis.ai
+    why: it shows what is possible. Its texts, sound, pictures and code are someone else's
+  - name: ACLED
+    why: its licence does not allow publishing

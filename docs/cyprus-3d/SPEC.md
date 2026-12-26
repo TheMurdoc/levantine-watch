@@ -1,0 +1,64 @@
+# Cyprus in 3D: what to build
+
+One web page with the whole island in 3D, for a laptop or a phone, at https://themurdoc.github.io/levantine-watch/cyprus-3d.html.
+It should do for Cyprus what nicosia.abasis.ai does for the capital, with our own content. Mapbox draws the ground, the houses and
+the streets. Everything on top is ours.
+
+| Living Nicosia has | Here | Where |
+|---|---|---|
+| A miniature of the city on both sides of the buffer zone | The whole island as a miniature: small houses with roofs and lit windows, on the real mountains | works |
+| Real sun | Time of day, "Now" follows the sun over Cyprus | works |
+| Traffic, enforcement cameras, reports of drivers | The same for the whole island, straight from their providers, and the CCTV cameras | works |
+| Real weather and air quality | Weather stations, air quality stations, a model's value where there is none | works |
+| – | Ships, aircraft, airspace notices, sea warnings, GNSS interference | works |
+| – | A search box | M1 |
+| – | Smooth on weak computers | M10 |
+| Moving cars | Cars by the real state of the traffic | M8 |
+| – | The next 24 hours on a slider | M4 |
+| Bus arrival times | Buses of all operators, and the next departures at a stop | M2 |
+| An audio tour with 15 stops | Landmarks and three tours of the island, read aloud on request | M3 |
+| – | Woods and orchards, wind turbines, lighthouses | M9 |
+| – | Landmarks as real shapes | M6 |
+| Greek, English and Russian | English, Greek, Turkish and Russian | M5 |
+
+## How the page is built
+- `cyprus-3d.html` holds the page, its styles and its script. Features live in `3d/`. The `add-a-map-layer` skill says how they join.
+- Library: Mapbox GL JS 3.37.1, from Mapbox's own address. Two looks: `miniature` (Mapbox `standard`) and `satellite` (`standard-satellite`).
+- Houses: `houses()` takes the outlines in sight from Mapbox Streets v8, in memory only, and gives them to Mapbox's `building` layer as the source `houses`: roof,
+  windows, and the height of the ground under each. From zoom 15, the 6,000 nearest (2,500 on a phone). The layer `blocks` shows what that layer cannot
+  draw (courtyards, outlines that cross the edge of a tile). A `building` layer needs a line along each wall to put windows in; it ignores the ground; and the source's
+  tiles stop at zoom 14, so a layer that starts above 14 would never show anything. `glow()` lights the windows.
+- Ground: `mapbox-terrain-dem-v1`, three times its height from afar and true to scale from zoom 14.
+- Live in the page itself: ships (Open Waters AIS, every two minutes), traffic (Mapbox), cameras and road reports (National Access Point, DATEX II). Everything else comes
+  from `data/live.json` and is as old as the collector's last run, often hours. The page shows that age.
+- Weather: a station's reading if it is younger than 90 minutes, otherwise Open-Meteo's value for now, in grey. The Department of Meteorology lists no station in the north.
+- The address keeps the view: `#zoom/latitude/longitude/bearing/pitch`.
+- The Mapbox token is not in the repository. The workflow puts it in when it publishes. On any other computer the page asks for one.
+
+## Good views, seen on Mapbox's real data on 26 December 2026
+| What | Address |
+|---|---|
+| Nicosia, Eleftheria Square and the walled city | `#16.2/35.169/33.3608/-8/66` |
+| Kyrenia, castle and harbour, the mountains behind | `#15.9/35.3385/33.3203/168/70` |
+| Limassol, old port and marina | `#16.1/34.6712/33.042/24/66` |
+| Larnaca, Finikoudes | `#16.1/34.9125/33.6365/-35/66` |
+| Paphos, castle and harbour | `#16.1/34.756/32.4088/18/66` |
+| Famagusta, the walled city | `#16/35.1245/33.9425/-30/66` |
+| Platres, a village on the slope | `#16.4/34.8895/32.8655/0/64` |
+| Troodos | `#11.3/34.93/32.88/-25/70` |
+
+## Done means
+1. All tests pass: `bash tests/cyprus-3d/run.sh`. Each feature added its own.
+2. No error in the console, on a laptop and on a phone.
+3. The page says for every moving thing how old it is and where it comes from.
+4. Every source is in `sources.yaml` with its terms, and credited on the page.
+5. The first view needs less than 2 MB of our own files. Measure it and report it.
+
+## Decided, and easy to change
+| Decision | Why |
+|---|---|
+| English first, then Greek and Turkish, for every place on the island | one rule for everyone |
+| Miniature look first | the owner wants the small houses |
+| No pictures from cameras | no source publishes them |
+| Mapbox's search, directions and other services are not used | each has its own price and terms |
+| No account, no server of our own | GitHub Pages is free. Map loads are free up to 50,000 a month |
