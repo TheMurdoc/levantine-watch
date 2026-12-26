@@ -267,8 +267,11 @@ function refresh(...which) {
   rows();
 }
 
+/* The icons are drawn here and handed to the map as pixels, again after every change of look. `willReadFrequently` keeps such a canvas in memory: without it each
+   icon goes to the graphics chip and back, which took seconds on a computer without one and held up the whole page. */
+const PEN = {willReadFrequently: true};
 function icon(draw, size = 64) {
-  const c = el('canvas', {width: size, height: size}), g = c.getContext('2d');
+  const c = el('canvas', {width: size, height: size}), g = c.getContext('2d', PEN);
   g.translate(size / 2, size / 2); g.lineJoin = 'round'; draw(g);
   return g.getImageData(0, 0, size, size);
 }
@@ -291,7 +294,7 @@ const MARKS = {
   closed: g => g.fillRect(-14, -5, 28, 10),
   warning: g => { g.beginPath(); g.moveTo(0, -12); g.lineTo(0, 3); g.moveTo(0, 12); g.lineTo(0, 12.1); g.stroke(); },
 };
-const pill = edge => { const g = el('canvas', {width: 64, height: 40}).getContext('2d'); g.beginPath(); g.roundRect(1.5, 1.5, 61, 37, 14); g.fillStyle = 'rgba(10,17,25,.88)'; g.fill(); g.strokeStyle = edge; g.lineWidth = 2; g.stroke(); return g.getImageData(0, 0, 64, 40); };
+const pill = edge => { const g = el('canvas', {width: 64, height: 40}).getContext('2d', PEN); g.beginPath(); g.roundRect(1.5, 1.5, 61, 37, 14); g.fillStyle = 'rgba(10,17,25,.88)'; g.fill(); g.strokeStyle = edge; g.lineWidth = 2; g.stroke(); return g.getImageData(0, 0, 64, 40); };
 const wind = fill => icon(g => { const p = new Path2D('M0-24L13-6H5V22H-5V-6H-13Z'); g.strokeStyle = 'rgba(8,14,22,.85)'; g.lineWidth = 5; g.stroke(p); g.fillStyle = fill; g.fill(p); });
 
 /* ---------- the miniature ---------- */
