@@ -27,6 +27,7 @@ Run by hand:  python collector/buses.py --out data [--zips folder-with-<key>.zip
 """
 from __future__ import annotations
 
+import base64
 import csv
 import gzip
 import io
@@ -50,7 +51,7 @@ OPERATORS = [("npt", 9, "NPT", "Nicosia"), ("emel", 6, "EMEL", "Limassol"), ("lp
              ("osea", 4, "OSEA", "Famagusta district"), ("intercity", 5, "Intercity Buses", "between the towns"), ("pame", 11, "Pame Express", "Nicosia, park and ride")]
 UA = {"User-Agent": "levantine-watch/1.0 (+https://github.com/TheMurdoc/levantine-watch)", "Accept-Encoding": "gzip"}
 BOX = (34.4, 35.8, 32.1, 34.7)            # lat_min, lat_max, lon_min, lon_max: a stop outside is a mistake in the feed
-WEEK, DAY, HOUR = 7 * 86400, 86400, 3600
+WEEK = 7 * 86400
 MAX_ZIP = 40_000_000                      # the largest zip was 7.5 MB in December 2026
 MAX_UNPACKED = 300_000_000                # all files that are read, unpacked. The largest feed was 43 MB
 MAX_ROWS = 3_000_000                      # in one file. The largest had 882,339
@@ -71,6 +72,17 @@ def log(*a):
 def _plain(s, most: int = 90) -> str:
     """Text from a feed stays text: no control characters, no characters that turn the writing direction, one line, not too long."""
     return re.sub(r"\s+", " ", NOT_PLAIN.sub(" ", str(s or ""))).strip()[:most]
+
+
+MILITARY = re.compile(r"\b(military|garrison|barracks|RAF|ELDYK|SBA|British Base|Air Base|Naval Base|Army Camp|ΕΛΔΥΚ|Βάσεις|Asker[iî] Üs|Kışla)\b|στρατ[οό]πεδ|στρατιωτικ", re.I)
+
+
+def _stop_label(stop):
+    # Keep the public stop and its times, but never show the site's name, even as a search alias.
+    if MILITARY.search(stop[2]) or (len(stop) > 5 and MILITARY.search(stop[5])):
+        stop[2] = "Stop " + (stop[1] or stop[0])
+        del stop[5:]
+    return stop
 
 
 def _colour(s, default: str) -> str:
@@ -178,7 +190,12 @@ def parse(raw: bytes) -> dict:
     for table, field, lang, text, record in feed.rows("translations.txt", "table_name", "field_name", "language", "translation", "record_id"):
         if table == "stops" and field == "stop_name" and lang == "el" and record in stops and len(stops[record]) == 5 and _plain(text) not in ("", stops[record][2]):
             stops[record].append(_plain(text))
-    trips = {tid: (rid, sid, "" if len(head) == CUT else _plain(head, 60), shape) for rid, sid, tid, head, shape in feed.rows("trips.txt", "route_id", "service_id", "trip_id", "trip_headsign", "shape_id")
+    for stop in stops.values():
+        _stop_label(stop)
+    for rid, (short, long, colour, text) in routes.items():
+        if MILITARY.search(long) or MILITARY.search(short):
+            routes[rid] = ("Bus" if MILITARY.search(short) else short, "", colour, text)
+    trips = {tid: (rid, sid, "" if len(head) == CUT or MILITARY.search(head) else _plain(head, 60), shape) for rid, sid, tid, head, shape in feed.rows("trips.txt", "route_id", "service_id", "trip_id", "trip_headsign", "shape_id")
              if tid and rid in routes and sid in days}
     calls: dict[str, list] = {}
     for tid, dep, arr, sid, seq in feed.rows("stop_times.txt", "trip_id", "departure_time", "arrival_time", "stop_id", "stop_sequence"):
@@ -424,9 +441,10 @@ def running(data: dict, when: datetime) -> list[dict]:
 
 
 def departures(data: dict, stop_id: str, when: datetime, most: int = 5) -> list[tuple[str, str, str]]:
-    """The next departures at a stop from `when` on, a week ahead at most: local day and time, line, where it goes. The last stop of a trip is an arrival and does not count."""
+    """Next departures through the last service day. The last stop of a trip is an arrival and does not count."""
     out = []
-    for start, t in _trips_on(data, when, 1, 7):
+    ahead = (date.fromisoformat(data["to"]) - when.astimezone(ZoneInfo(data["zone"])).date()).days
+    for start, t in _trips_on(data, when, 1, ahead):
         pattern, gaps = data["times"][t]
         route, _, head, stops, _ = data["patterns"][pattern]
         for i, s in enumerate(stops[:-1]):
@@ -477,7 +495,14 @@ def _short(e) -> str:
 
 
 def _entry_ok(e, key: str) -> bool:
-    return isinstance(e, dict) and e.get("key") == key and e.get("file") == key + ".json" and isinstance(e.get("lines"), list) and bool(_day(str(e.get("to", "")).replace("-", "")))
+    if not isinstance(e, dict) or e.get("key") != key or e.get("file") != key + ".json":
+        return False
+    try:
+        datetime.strptime(e["got"], "%Y-%m-%dT%H:%M:%SZ")
+        return (isinstance(e["lines"], list) and isinstance(e["name"], str) and isinstance(e["bytes"], int)
+                and 0 < e["bytes"] <= MAX_OPERATOR and date.fromisoformat(e["from"]) <= date.fromisoformat(e["to"]))
+    except (KeyError, TypeError, ValueError):
+        return False
 
 
 def fetch_buses(state: dict, out: Path, site: str | None = None, get=_get, now: float | None = None, zips: Path | None = None):
@@ -485,7 +510,7 @@ def fetch_buses(state: dict, out: Path, site: str | None = None, get=_get, now: 
 
     For each operator: its zip if the last one is a week old, otherwise the finished file of the last run. That file is in <out>
     already when the folder was kept, and on the published site (`site`, or PAGES_BASE_URL) when the run started from nothing.
-    If the zip fails, the finished file stays. If there is no finished file either, the zip is tried again, once an hour at most."""
+    A compressed copy in state protects against a missing file on Pages. Even failed zip requests wait a week."""
     now = time.time() if now is None else now
     site = (site if site is not None else os.environ.get("PAGES_BASE_URL", "")).strip()
     folder = Path(out) / "buses"
@@ -500,57 +525,74 @@ def fetch_buses(state: dict, out: Path, site: str | None = None, get=_get, now: 
         return get(site.rstrip("/") + "/data/buses/" + name, most, 30)
 
     try:
-        old = {e["key"]: e for e in json.loads(kept("index.json", MAX_ALL)).get("operators", []) if isinstance(e, dict) and "key" in e}
+        old = {e["key"]: e for e in json.loads(kept("index.json", MAX_ALL)).get("operators", []) if isinstance(e, dict) and isinstance(e.get("key"), str)}
     except Exception as e:
         old = {}
         log("no index of the last run:", _short(e))
     entries, sizes, fresh, notes = [], {}, [], []
+    index = {"made": datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "what": "Bus timetables of Cyprus. By timetable, not GPS.",
+             "credit": "Ministry of Transport, Communications and Works of Cyprus, through the National Access Point", "licence": "CC BY 4.0", "page": PAGE, "operators": entries}
+    for key, *_ in OPERATORS:
+        m = memory.setdefault(key, {})
+        if not _entry_ok(old.get(key), key) and _entry_ok(m.get("entry"), key):
+            old[key] = m["entry"]
+            notes.append(f"{key}: index missing, using state")
+        if _entry_ok(old.get(key), key):
+            m["got"] = max(m.get("got", 0), int(datetime.fromisoformat(old[key]["got"].replace("Z", "+00:00")).timestamp()))
+
     for key, number, name, area in OPERATORS:
         m = memory.setdefault(key, {})
-        entry, tried = None, False
+        entry = None
+        later = [e for k, e in old.items() if k not in sizes and k != key and _entry_ok(e, k)]
+        room = MAX_ALL - sum(sizes.values()) - sum(e["bytes"] for e in later)
+
+        def save(body, e):
+            if len(body) + len(dumps({**index, "operators": entries + [e] + later})) > room:
+                raise ValueError("does not fit with the index")
+            (folder / e["file"]).write_bytes(body)
+            m.update(entry=e, backup=base64.b64encode(gzip.compress(body, compresslevel=3, mtime=0)).decode("ascii"))
+            return e
 
         def from_zip():
-            nonlocal tried
-            tried, m["tried"] = True, int(now)
+            m["tried"] = int(now)
             raw = (Path(zips) / f"{key}.zip").read_bytes() if zips else get(ZIP.format(number), MAX_ZIP, 120)
-            room = MAX_ALL - sum(sizes.values()) - sum(e.get("bytes", 0) for k, e in old.items() if k not in sizes and k != key)   # what the others leave of the 5 MB
             body, e = build(raw, key, min(MAX_OPERATOR, room))
-            (folder / e["file"]).write_bytes(body)
+            e.update(name=name, area=area, got=index["made"])
+            save(body, e)
             m["got"] = int(now)
             fresh.append(name)
-            return {**e, "name": name, "area": area, "got": datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+            return e
 
-        def from_last_run():
-            if not _entry_ok(old.get(key), key):
-                return None
-            body = kept(key + ".json", MAX_OPERATOR)
-            if len(body) > MAX_OPERATOR or json.loads(body).get("key") != key:
+        def restore(body, e):
+            data = json.loads(body)
+            if len(body) > MAX_OPERATOR or len(body) != e["bytes"] or data.get("key") != key:
                 raise ValueError("not this operator's file")
-            (folder / (key + ".json")).write_bytes(body)
-            return {**old[key], "bytes": len(body)}
+            for stop in data["stops"]:
+                _stop_label(stop)
+            body = dumps(data)
+            return save(body, {**e, "bytes": len(body)})
 
-        if now - m.get("got", 0) >= WEEK and now - m.get("tried", 0) >= DAY:
+        if now - max(m.get("got", 0), m.get("tried", 0)) >= WEEK:
             try:
                 entry = from_zip()
             except Exception as e:
                 notes.append(f"{name}: new timetable failed ({_short(e)})")
-        if entry is None:
+        if entry is None and _entry_ok(old.get(key), key):
             try:
-                entry = from_last_run()
+                entry = restore(kept(key + ".json", MAX_OPERATOR), old[key])
             except Exception as e:
                 notes.append(f"{name}: file of the last run failed ({_short(e)})")
-        if entry is None and not tried and now - m.get("tried", 0) >= HOUR:
+        if entry is None and m.get("backup"):
             try:
-                entry = from_zip()
+                with gzip.GzipFile(fileobj=io.BytesIO(base64.b64decode(m["backup"]))) as g:
+                    entry = restore(g.read(MAX_OPERATOR + 1), m["entry"])
             except Exception as e:
-                notes.append(f"{name}: timetable failed ({_short(e)})")
+                notes.append(f"{name}: state backup failed ({_short(e)})")
         if entry is None:
             (folder / (key + ".json")).unlink(missing_ok=True)
             continue
         entries.append(entry)
         sizes[key] = entry["bytes"]
-    index = {"made": datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "what": "Bus timetables of Cyprus. By timetable, not GPS.",
-             "credit": "Ministry of Transport, Communications and Works of Cyprus, through the National Access Point", "licence": "CC BY 4.0", "page": PAGE, "operators": entries}
     (folder / "index.json").write_bytes(dumps(index))
     if not entries:
         return None, {"name": "Bus timetables", "note": "; ".join(["no timetable"] + notes)[:300], "ok": False, "live": False}

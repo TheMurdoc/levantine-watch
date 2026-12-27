@@ -20,7 +20,7 @@ Make the numbers again with `python collector/buses.py --out data --summary`.
 - A trip is one row of `trips.txt`. Most run on many days. Together: 58,248 trips, 1,652,457 stop times, 5,346 different stops.
   353 stops are used by more than one operator, with the same id, name and place in each file. The page shows such a stop once.
 - "Busiest hour" is the first clock hour, on any day covered, with the most trips on the road at some moment of it. Where several days tie, it is the first.
-- Seen on the page with the clock set to Monday 28 December 2026, 08:30: 280 buses at once (NPT 85, EMEL 65, LPT 35, Intercity 35, OSYPA 29, OSEA 26, Pame Express 5).
+- Seen on the page on Monday 28 December 2026 at 08:30:00 Cyprus time: 302 buses including trips at their final second. At 08:30:01: 280 buses (NPT 85, EMEL 65, LPT 35, Intercity 35, OSYPA 29, OSEA 26, Pame Express 5).
   That was the page on the tests' stand-in for the map, with the real seven files. See "Not checked" below.
 - The Pame Express timetable ends on 29 January 2027, two months before the others. From 30 January the row of the layer will say "Ended: Pame Express 29 Jan 2027".
 - All seven files: zone `Asia/Nicosia`, whole minutes, no `calendar.txt` (every day of service is listed in `calendar_dates.txt`), arrival equal to departure at every stop.
@@ -45,23 +45,23 @@ In all four cases the raw zip says the same as the finished file: the difference
 
 ## The files
 
-| File | Bytes | Compressed (gzip, as GitHub Pages sends it) |
+| File | Bytes | Compressed locally (`gzip -9nc`) |
 |---|---|---|
-| `index.json` | 57,175 | 12,959 |
-| `npt.json` | 912,755 | 235,618 |
-| `emel.json` | 465,654 | 161,043 |
-| `lpt.json` | 392,290 | 102,326 |
-| `osypa.json` | 274,550 | 88,717 |
-| `osea.json` | 168,618 | 41,766 |
-| `intercity.json` | 150,647 | 32,183 |
-| `pame.json` | 4,762 | 2,433 |
-| All | 2,426,451 | 677,045 |
+| `index.json` | 57,175 | 12,953 |
+| `npt.json` | 912,236 | 235,555 |
+| `emel.json` | 465,576 | 161,011 |
+| `lpt.json` | 392,092 | 102,264 |
+| `osypa.json` | 274,550 | 88,706 |
+| `osea.json` | 168,508 | 41,678 |
+| `intercity.json` | 150,585 | 32,142 |
+| `pame.json` | 4,762 | 2,423 |
+| All | 2,425,484 | 676,732 |
 
 The limits are 1.5 MB for an operator and 5 MB together. The largest is 0.91 MB, all together 2.43 MB. The zips hold about 90 MB when unpacked.
 If a file ever does not fit, the collector first lets shapes be 6 and 12 metres off, then drops the Greek names of stops, then goes to 25 and 50 metres, and only then
 gives up on that operator and keeps its last file. `shapes_within_m` and `greek` in the index say what was used. An operator may only use what the others leave of the 5 MB.
 
-The first view of the page loads none of this. It needs `cyprus-3d.html` (57 KB), `3d/search.js` (13 KB) and `3d/buses.js` (22 KB) of our own files: 92 KB, against a limit of 2 MB.
+The first view loads no bus data. The static shell is `cyprus-3d.html` (57,121 bytes), `3d/search.js` (12,947) and `3d/buses.js` (23,600): 93,668 bytes. With the [published live.json](https://themurdoc.github.io/levantine-watch/data/live.json) snapshot generated at 02:48:03 UTC on 27 December (431,714 bytes), that is 525,382 bytes before compression, below 2 MB. The snapshot varies and predates this branch's deployment.
 The index comes with the first search or when the layer is switched on, the seven operators' files only when the layer is switched on.
 
 ## What is left out
@@ -75,6 +75,7 @@ To get to these sizes:
   154 of the 814 routes are in the files without any trip (67 of them EMEL's): they are not lines on the map.
 
 Not needed for the map, so not kept:
+- English and Greek labels identifying military sites or units: 16 operator stop rows, 15 distinct stops. The map uses the stop code instead, without dropping the stop or its departures. Check new labels at each feed revision: matching known terms cannot recognise every possible name.
 - Fares, the publisher's e-mail, the operators' phone numbers, fare zones, the short codes in `stop_desc`.
 - The Greek names of routes and headsigns. The Greek names of stops are kept (5,667 of the 5,727 stop rows have one), and the search finds them. The files have no Turkish names.
 - The ids of trips, routes, services and shapes. So nothing here can be matched to the real-time feed, which is not used anyway.
@@ -84,9 +85,8 @@ Not done on the page:
 - The lines are not all drawn. The line of a bus, or of a line found by the search, is drawn in the line's own colour while its card is open. Buses are in our own colour for each
   operator, as the task asks; the colours are ours, not those of the operators' buses.
 - A bus that waits at a terminus between two trips is not drawn: the timetable has no trip for it.
-- Between two stops the bus moves at an even pace along its shape. Where several stops share a minute (about one stop in six), it is at the first when the minute begins and passes
-  the others during it.
-- Departures look a week ahead at most. A stop with no departure in that week says so.
+- Between stops the marker moves at an estimated pace along the shape. For stops sharing a minute, the marker reaches the last of that group by second 59. When the group includes the terminus, the final stop takes precedence at the published arrival time. These are not measured passing times.
+- Departures look through the remaining timetable for five departures. From seven days ahead the card shows the date instead of just a weekday.
 - With the layer off, the search finds lines but not stops: the stops are in the operators' files, which are loaded only when the layer is switched on.
 
 ## Not checked
@@ -97,8 +97,8 @@ Not done on the page:
   are covered by `collector/tests/test_buses.py` with made-up files. The site has no bus files yet, so the first real run downloads all seven.
 - **The Intercity page**, read only through a search engine's copy, as said above.
 
-## A known limit
+## Recovery and review
 
-Between two downloads the buses live only on the published site. If a run can read neither its own last files from the site nor the zips (they are asked for again at once,
-unless they were asked for within the last hour), it publishes an empty list and the layer's row says that there are no timetables. The next run that reaches the zips
-puts them back. A failed download alone never removes anything: the last finished file is kept.
+The collector asks for each ZIP at most once per week, even after a failed attempt. It normally restores the finished files from Pages. If the index or an operator file fails, the collector can recover it from a compressed copy in `state.json` (1,070,185 bytes of bus state in the local run; the map never requests this file). If state alone is missing, the published index still records successful download dates. An empty runner with no accessible state, no accessible files and no working publisher has no copy to recover.
+
+Review on 27 December 2026: the seven real files gave 5,346 distinct stops, 353 shared. At 08:30 on 28 December a 320 × 568 test viewport at night with reduced motion showed five departures from NPT and Intercity Buses at Dionysios Solomos Square. The card used 318 pixels without horizontal overflow. Preparing 302 boxes averaged 4.8 ms across 20 calls on the stand-in map, not a measurement of GPU frame time. At 00:00 on 29 December, 36 trips were active, 22 already under way. A separate synthetic stop north of the UN buffer zone exercised Turkish and Greek keyboard search, not actual northern coverage.

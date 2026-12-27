@@ -102,7 +102,7 @@ assert lines("2027-03-06 23:55") == [("N1", "Delta Station", "Gamma Avenue", "00
 assert lines("2027-03-07 00:15") == [("N1", "Delta Station", "Delta Station", "00:20")], "ten past midnight on Sunday is Saturday's bus"
 assert lines("2027-03-06 00:15") == [] and lines("2027-03-08 00:15") == [], "Friday and Sunday have no night bus"
 assert buses.departures(d, "C", at("2027-03-07 00:05")) == [("2027-03-07 00:10", "N1", "Delta Station"), ("2027-03-08 08:05", "7", "Delta"), ("2027-03-08 09:06", "7", "Delta"), ("2027-03-09 08:05", "7", "Delta"), ("2027-03-09 09:06", "7", "Delta")]
-assert buses.departures(d, "D", at("2027-03-06 12:00")) == [("2027-03-07 10:00", "7", "Alpha")], "the last stop of a trip is no departure"
+assert buses.departures(d, "D", at("2027-03-06 12:00")) == [(f"2027-03-{day:02} 10:00", "7", "Alpha") for day in (7, 14, 21, 25, 28)], "five departures, never terminal arrivals"
 # a Sunday
 assert lines("2027-03-07 10:05") == [("7", "Alpha", "Alpha Square", "10:10")] and lines("2027-03-08 10:05") == [] and lines("2027-03-07 08:02") == []
 # exceptions: the holiday runs as a Sunday
@@ -131,6 +131,12 @@ assert buses.decode(buses.encode([(-12020000, 3850000), (-12095000, 4070000), (-
 assert buses.encode([(-12020000, 3850000), (-12095000, 4070000), (-12645300, 4325200)]) == "_p~iF~ps|U_ulLnnqC_mqNvxq`@", "Google's own example"
 
 # ---- zips that are broken or mean harm
+for label in ("Example Military Camp", "Στρατόπεδο Δοκιμή", "Örnek Askeri Üs", "Example Air Base"):
+    masked = json.loads(buses.build(pack({**DEMO, "stops.txt": DEMO["stops.txt"].replace("Alpha Square", label)}), "demo")[0])
+    assert masked["stops"][0] == ["A", "101", "Stop 101", 33.36, 35.17], "no military site names in labels or translations"
+translated = {**DEMO, "translations.txt": DEMO["translations.txt"].replace("Πλατεία Άλφα", "Στρατόπεδο Δοκιμή")}
+assert json.loads(buses.build(pack(translated), "demo")[0])["stops"][0][2] == "Stop 101"
+
 def fails(raw, word):
     try:
         buses.build(raw, "x")
@@ -210,6 +216,27 @@ class World:
 
 
 w, state = World(), {}
+def outage():
+    world, memory = World(), {}
+    world.zips = {n: good for _, n, _, _ in buses.OPERATORS}
+    _, original, _ = world.run(memory, T0)
+    world.site = {**original, "npt.json": original["npt.json"].replace(b"Alpha Square", b"RAF Example1")}
+    _, sanitized, _ = world.run({}, T0 + 600, publish=False)
+    assert json.loads(sanitized["npt.json"])["stops"][0][2] == "Stop 101", "also scrub retained labels"
+    broken = json.loads(original["index.json"])
+    broken["operators"][0].pop("got")
+    world.site = {**original, "index.json": buses.dumps(broken)}
+    assert world.run(memory, T0 + 1200, publish=False)[1]["npt.json"] == original["npt.json"]
+    world.site = original
+    _, _, requests = world.run({}, T0 + 7200, publish=False)
+    assert not requests, "lost state: use the dates in the published index"
+    world.site, world.zips = {}, {}
+    status, recovered, requests = world.run(json.loads(json.dumps(memory)), T0 + 7200)
+    assert not requests and not status["ok"]
+    assert all(recovered.get(k) == v for k, v in original.items() if k != "index.json")
+    assert world.run(memory, T0 + 7800)[0]["ok"]
+
+outage()
 status, first, zips = w.run(state, T0)
 assert sorted(first) == ["index.json", "intercity.json", "npt.json", "pame.json"] and len(zips) == 7 and not status["ok"]
 assert status["note"].startswith("3 of 7 operators, 5 lines, 0.0 MB, valid to 2027-03-31; new today: NPT, Intercity Buses, Pame Express; RUN OUT: Pame Express; EMEL: new timetable failed (TimeoutError"), status["note"]
@@ -218,33 +245,34 @@ assert [(e["key"], e["name"], e["area"], e["to"], e["got"], e["bytes"]) for e in
     ("intercity", "Intercity Buses", "between the towns", "2027-03-31", "2027-03-01T01:00:00Z", len(first["intercity.json"])), ("pame", "Pame Express", "Nicosia, park and ride", "2027-02-28", "2027-03-01T01:00:00Z", len(first["pame.json"]))]
 assert index["licence"] == "CC BY 4.0" and index["made"] == "2027-03-01T01:00:00Z" and json.loads(first["npt.json"]) == {**d, "key": "npt"}
 json.dumps(state)
-# ten minutes later, from an empty folder: everything comes from the site, no zip is asked for (those that failed wait an hour)
+# ten minutes later, from an empty folder: everything comes from the site
 status, again, zips = w.run(state, T0 + 600)
 assert zips == [] and {k: v for k, v in again.items() if k != "index.json"} == {k: v for k, v in first.items() if k != "index.json"} and json.loads(again["index.json"])["operators"] == index["operators"]
 status, _, zips = w.run(state, T0 + 3700)
-assert len(zips) == 4 and "EMEL: timetable failed" in status["note"], "the four that never came are tried once an hour"
+assert not zips, "even a failed request waits a week"
 # six days later: still no download. After a week: one download each, and a new timetable replaces the old one
-assert w.run(state, T0 + 6 * 86400 + 80000)[2] == [buses.ZIP.format(n) for n in (6, 10, 2, 4)]
+assert not w.run(state, T0 + 6 * 86400 + 80000)[2]
 w.zips[9] = pack({**DEMO, "feed_info.txt": DEMO["feed_info.txt"].replace("DEMO1", "DEMO2")})
 status, later, zips = w.run(state, T0 + 7 * 86400)
 assert len(zips) == 7 and json.loads(later["index.json"])["operators"][0]["version"] == "DEMO2" and json.loads(later["index.json"])["operators"][0]["got"] == "2027-03-08T01:00:00Z"
-# a week later every download fails or brings rubbish: the buses that were there stay, and the failed ones wait a day
+# a week later every download fails or brings rubbish: the buses that were there stay
 w.zips = {9: b"<html>Sorry</html>", 5: good[:500]}
 status, kept, zips = w.run(state, T0 + 14 * 86400)
 assert len(zips) == 7 and {k: v for k, v in kept.items() if k != "index.json"} == {k: v for k, v in later.items() if k != "index.json"} and not status["ok"], "a failed download removed buses"
 assert "NPT: new timetable failed (BadZipFile" in status["note"] and "Intercity Buses: new timetable failed (BadZipFile" in status["note"] and "Pame Express: new timetable failed (TimeoutError" in status["note"]
 assert json.loads(kept["index.json"])["operators"][0]["got"] == "2027-03-08T01:00:00Z", "the age of what is shown is the age of the last good download"
-assert w.run(state, T0 + 14 * 86400 + 600)[2] == [] and len(w.run(state, T0 + 15 * 86400 + 600)[2]) == 7
-# the site is gone for one run: nothing can be kept, and it is not published. The next run finds the site again.
+assert w.run(state, T0 + 14 * 86400 + 600)[2] == [] and not w.run(state, T0 + 15 * 86400 + 600)[2]
+# the site is gone for one run: publish the state backup
 site, w.site = w.site, {}
 status, none, zips = w.run(state, T0 + 15 * 86400 + 1200, publish=False)
-assert json.loads(none["index.json"])["operators"] == [] and not status["ok"] and status["note"].startswith("no timetable")
+assert json.loads(none["index.json"])["operators"] == json.loads(kept["index.json"])["operators"]
+assert not status["ok"] and not zips
 w.site = site
 assert sorted(w.run(state, T0 + 15 * 86400 + 1800)[1]) == sorted(kept)
 # the site holds rubbish: not passed on
 w.site = {**site, "npt.json": b"{\"key\":\"emel\"}", "intercity.json": b"x" * (buses.MAX_OPERATOR + 1)}
 status, cleaned, _ = w.run(state, T0 + 15 * 86400 + 2400, publish=False)
-assert sorted(cleaned) == ["index.json", "pame.json"] and "NPT: file of the last run failed" in status["note"]
+assert all(cleaned[k] == v for k, v in kept.items() if k != "index.json") and "NPT: file of the last run failed" in status["note"]
 # a folder that was kept (a run by hand): no site is needed
 with tempfile.TemporaryDirectory() as out:
     w.zips, state2 = dict(ZIPS), {}
@@ -255,9 +283,10 @@ with tempfile.TemporaryDirectory() as out:
 # all seven together stay under 5 MB: an operator gets what the others leave
 w, state, all_max = World(), {}, buses.MAX_ALL
 w.zips = {n: pack(DEMO) for _, n, _, _ in buses.OPERATORS}
-buses.MAX_ALL = 6 * len(body) + 400
+_, full, _ = w.run({}, T0, publish=False)
+buses.MAX_ALL = sum(map(len, full.values())) - 1
 status, tight, _ = w.run(state, T0)
-assert len(tight) == 7 and "pame.json" not in tight and "Pame Express: new timetable failed (ValueError: does not fit" in status["note"] and sum(len(v) for k, v in tight.items() if k != "index.json") <= buses.MAX_ALL, status["note"]
+assert len(tight) == 7 and "pame.json" not in tight and "Pame Express: new timetable failed (ValueError: does not fit" in status["note"] and sum(map(len, tight.values())) <= buses.MAX_ALL, status["note"]
 buses.MAX_ALL = all_max
 
 # ---- the collector calls it and survives it

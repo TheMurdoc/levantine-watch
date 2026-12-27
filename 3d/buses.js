@@ -28,6 +28,7 @@
   const date = iso => new Date(iso + 'T12:00Z').toLocaleDateString('en-GB', {timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'});
   const when = (s, now) => {                      // "08:05", "tomorrow 08:05", "Mon 08:05": Cyprus time
     const days = dayOf(CYPRUS, s * 1000) - dayOf(CYPRUS, now * 1000);
+    if (days >= 7) return new Date(s * 1000).toLocaleDateString('en-GB', {timeZone: CYPRUS, day: 'numeric', month: 'short'}) + ' ' + hm(s);
     return (days < 1 ? '' : days === 1 ? 'tomorrow ' : new Date(s * 1000).toLocaleDateString('en-GB', {timeZone: CYPRUS, weekday: 'short'}) + ' ') + hm(s);
   };
 
@@ -40,13 +41,19 @@
   const load = () => loading ??= (async () => {                                         // an operator's file comes when the layer is first switched on
     L.note = undefined; L.lost = false; failed.length = 0; rows();                       // the row says "loading"
     try { await list(); } catch { loading = null; L.lost = true; rows(); return; }
-    for (const e of index.operators) waiting.add(e.name);
+    const missing = index.operators.filter(e => !ops.some(op => op.key === e.key));
+    for (const e of missing) waiting.add(e.name);
     tell();
-    await Promise.all(index.operators.map(async (e, n) => {
-      try { take(e, n, await get(L.from + e.file)); } catch { failed.push(e.name); }
+    await Promise.all(missing.map(async e => {
+      try { take(e, index.operators.indexOf(e), await get(L.from + e.file)); } catch { failed.push(e.name); }
       waiting.delete(e.name); tell(); draw(); document.dispatchEvent(new Event('layers-refreshed'));           // the search looks again: the stops of this operator can be found now
+      if (openStop && !$('#card').hidden && openStop.heading.isConnected && openStop.count !== openStop.stop.uses.length) {
+        const focused = $('#card .close') === document.activeElement;
+        stopCard(openStop.stop);
+        if (focused) $('#card .close').focus();
+      }
     }));
-    if (!ops.length) loading = null;                                                    // nothing came: the next switch tries again
+    if (failed.length) loading = null;                         // the next switch retries only the operators that failed
   })();
   const decode = text => {                        // an encoded polyline, 5 decimals, latitude first
     const out = []; let i = 0, lat = 0, lon = 0;
@@ -59,7 +66,8 @@
     return out;
   };
   const take = (e, n, d) => {
-    if (d?.key !== e.key || !Array.isArray(d.trips) || !d.services?.length) throw Error('not a timetable');
+    if (d?.key !== e.key || !['stops', 'routes', 'trips', 'services', 'times', 'patterns', 'shapes'].every(k => Array.isArray(d[k]) && d[k].length)
+        || d.stops.some(s => !Array.isArray(s) || !Number.isFinite(s[3]) || !Number.isFinite(s[4]))) throw Error('not a timetable');
     let zone = d.zone; try { wall(zone, 0); } catch { zone = CYPRUS; }
     const op = {...d, n, zone, name: e.name, area: e.area, entry: e, colour: COLOURS[e.key] || SPARE[n % SPARE.length], day0: Math.round(Date.parse(d.from + 'T00:00Z') / 864e5), days: d.services[0].length,
       plans: new Map(), paths: [], knots: [], at: [], places: []};
@@ -105,9 +113,19 @@
   /* The timetable gives whole minutes, and several stops often share one. The bus is at the first of them when the minute begins and passes the others
      during that minute, at an even pace along its shape. So it never jumps, and it is at every stop within the minute that the timetable names. */
   const knot = (op, t) => op.knots[t] ??= (() => {
-    const at = op.at[t], far = op.patterns[op.times[t][0]][4], k = [[0, far[0]]];
-    for (let i = 1; i < at.length; i++) if (at[i] > at[i - 1]) k.push([at[i], far[i]]);
-    k.at(-1)[1] = far.at(-1);                     // the trip ends at its last stop
+    const at = op.at[t], far = op.patterns[op.times[t][0]][4], k = at.map((s, i) => [s, far[i]]);
+    for (let i = 0; i < at.length;) {
+      let j = i + 1;
+      while (j < at.length && at[j] === at[i]) j++;
+      if (j === at.length) { k[i][1] = far.at(-1); break; } // arrive at the terminal on time
+      // Keep an even speed if possible; otherwise reach the last tied stop by :59.
+      const span = far[j - 1] - far[i];
+      if (span > 0) {
+        const duration = Math.min(59, (at[j] - at[i]) * span / (far[j] - far[i]));
+        for (let n = i + 1; n < j; n++) k[n][0] += duration * (far[n] - far[i]) / span;
+      }
+      i = j;
+    }
     return k;
   })();
   const place = (op, t, s) => {                      // a bus `s` seconds after its start: longitude, latitude, heading
@@ -181,32 +199,42 @@
   const source = op => `Timetable of ${op.name}, ${date(op.from)} to ${date(op.to)}, fetched ${date(String(op.entry.got).slice(0, 10))}. National Access Point, CC BY 4.0`;
   const busCard = (b) => {
     const op = b.op, p = op.times[b.t][0], [r, , , calls] = op.patterns[p], [short, long, colour] = op.routes[r], now = L.now() / 1000;
-    const next = calls.map((s, i) => [op.stops[s][2], b.start + op.at[b.t][i]]).filter(([, t]) => t >= now), last = next.at(-1);
+    const next = calls.map((s, i) => [op.stops[s][2], b.start + op.at[b.t][i]]).filter((_, i) => b.start + knot(op, b.t)[i][0] >= now), last = next.at(-1);
     card('Line ' + short, `Bus of ${op.name}, ${BY}`, [['To', goal(op, p)], ['Route', long], ...next.slice(0, 3).map(([name, t], i) => [i ? 'Then' : 'Next stop', `${name}, ${hm(t)}`]),
       ['Last stop', last && next.length > 3 ? `${last[0]}, ${hm(last[1])}` : null], ['Started', hm(b.start)], ['Source', source(op)]],
       'Drawn where the timetable puts it at this moment. The real bus may be early, late or not running. Times are Cyprus time. Seen from afar the box is longer than a bus.');
     showRoute('Line ' + short, op, colour, [p]);
   };
-  const departures = (s, now, most) => {             // the next ones at a stop, of every operator that uses it, a week ahead at most
+  const departures = (s, now, most) => {             // sparse services may need several weeks
     const out = [];
     for (const [op, i] of s.uses) {
       op.calls ??= (() => { const m = new Map();  // for each stop: the rows of `times` that call there, and at which place. The last stop of a trip is an arrival, not a departure
         op.times.forEach(([p], t) => op.patterns[p][3].slice(0, -1).forEach((stop, n) => { let x = m.get(stop); if (!x) m.set(stop, x = new Map()); (x.get(t) || x.set(t, []).get(t)).push(n); })); return m; })();
-      const here = op.calls.get(i), d = dayOf(op.zone, now * 1000); let found = 0;
-      if (here) for (let day = d - 1; day <= d + 7 && (found < most || day <= d + 1); day++) for (const [a, , t] of plan(op, day)) for (const n of here.get(t) || []) {
-        const at = a + op.at[t][n];
-        if (at >= now) { out.push({at, op, line: op.routes[op.patterns[op.times[t][0]][0]][0], to: goal(op, op.times[t][0])}); if (day >= d) found++; }
+      const here = op.calls.get(i);
+      if (!here) continue;
+      const trips = op.trips.filter(([t]) => here.has(t)), before = out.length;
+      for (let day = Math.max(op.day0, dayOf(op.zone, now * 1000) - 1); day < op.day0 + op.days; day++) {
+        const t0 = base(op.zone, day), enough = out.length - before >= most;
+        for (const [t, service, starts] of trips) if (op.services[service][day - op.day0] === '1') {
+          for (const n of here.get(t)) for (const start of starts) {
+            const at = t0 + start * op.unit + op.at[t][n];
+            if (at >= now) out.push({at, op, line: op.routes[op.patterns[op.times[t][0]][0]][0], to: goal(op, op.times[t][0])});
+          }
+        }
+        if (enough) break; // include one more service day: its early buses can precede yesterday's 24:xx
       }
     }
     return out.sort((a, b) => a.at - b.at || a.line.localeCompare(b.line) || a.op.n - b.op.n).slice(0, most);
   };
+  let openStop;
   const stopCard = (s) => {
     const now = L.now() / 1000, next = departures(s, now, 5), names = [...new Set(s.uses.map(([op]) => op.name))], gone = s.uses.filter(([op]) => op.to < new Date(wall(CYPRUS, now * 1000)).toISOString().slice(0, 10)).map(([op]) => op);
     const served = [...new Set(s.uses.flatMap(([op, i]) => op.patterns.filter(p => p[3].includes(i)).map(p => op.routes[p[0]][0])))].sort((a, b) => a.localeCompare(b, 'en', {numeric: true}));
     card(s.name, `Bus stop${s.code ? ' ' + s.code : ''}. Next departures ${BY}`, [...next.map(d => [when(d.at, now), `Line ${d.line} to ${d.to} · ${d.op.name}`]),
-      ...(next.length ? [] : [['Departures', gone.length === s.uses.length ? `none: the timetable ended on ${date(gone.map(op => op.to).sort().at(-1))}` : 'none in the next seven days']]),
+      ...(next.length ? [] : [['Departures', gone.length === s.uses.length ? `none: the timetable ended on ${date(gone.map(op => op.to).sort().at(-1))}` : 'none left in this timetable']]),
       ['Greek', s.el], ['Lines', served.join(', ')], ['Source', `Timetables of ${names.join(', ')}. National Access Point, CC BY 4.0`]],
       `Cyprus time, after ${hm(now)}. A real bus may be early or late.` + (next.length && gone.length ? ` The timetable of ${[...new Set(gone.map(op => op.name))].join(', ')} has ended.` : ''));
+    openStop = {stop: s, count: s.uses.length, heading: $('#card h2')};
   };
   const lineCard = (l) => {                          // a line that the search found: the layer comes on, and the line is drawn once its operator's file is here
     if (!L.on) { L.on = true; L.start(); show(); rows(); }
