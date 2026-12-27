@@ -274,7 +274,12 @@ for (const key of ['Enter', 'Escape', 'Tab']) T('review: slow places respect ' +
 const BUSES = Object.fromEntries(Object.entries(require('./buses.json')).map(([k, v]) => [`data/buses/${k}.json`, v])), BUS_ROW = '.layer:has-text("Buses")';
 const A = [33.36, 35.17], B = [33.37, 35.17], C = [33.38, 35.17], D = [33.38, 35.18];
 const clock = (page, t) => page.evaluate(t => { LAYERS.buses.now = () => Date.parse(t); if (LAYERS.buses.on) refresh('buses'); }, t);
-const busesOn = async (page, t, n) => { await clock(page, t); await page.click(BUS_ROW); await page.waitForFunction(n => LAYERS.buses.count === n && LAYERS.buses.note, n, {timeout: 10000}); };
+// The layer is on when every operator's file has been answered, not when the first one is in: until then the row says "Loading: ..."
+const settled = () => LAYERS.buses.note && !/Loading/.test(LAYERS.buses.note);
+const busesOn = async (page, t, n) => { await clock(page, t); await page.click(BUS_ROW); await page.waitForFunction(`LAYERS.buses.count === ${n} && (${settled})()`, null, {timeout: 10000}); };
+// Waits for what the assertion after it expects, however slow the machine is. If it never comes, that assertion says what is wrong.
+const until = (page, f, arg) => page.waitForFunction(f, arg, {timeout: 8000}).catch(() => {});
+const hold = async (page, file) => { let go; const gate = new Promise(done => { go = done; }); await page.route('**/data/buses/' + file, async r => { await gate; await r.fallback(); }); return go; };      // this file waits until go() is called
 const running = page => page.evaluate(() => LAYERS.buses.items.filter(x => x.bus).map(b => [b.op.name, b.op.routes[b.op.patterns[b.op.times[b.t][0]][0]][0], +b.lon.toFixed(5), +b.lat.toFixed(5), Math.round(b.way)]));
 const nearly = (a, b) => a.length === b.length && a.every((x, i) => typeof x === 'number' ? Math.abs(x - b[i]) < 2e-5 + (Math.abs(b[i]) > 1 && Number.isInteger(b[i]) ? 1 : 0) : x === b[i]);
 T('buses: nothing is asked for until the layer is switched on; then a bus stands where the timetable says, and its card says line, destination and next stops', {files: BUSES}, async (page, log) => {
@@ -284,14 +289,14 @@ T('buses: nothing is asked for until the layer is switched on; then a bus stands
   assert.deepEqual(log.asked.filter(u => u.includes('/buses/')).map(u => u.split('/buses/')[1]).sort(), ['index.json', 'intercity.json', 'npt.json', 'pame.json']);
   assert.match(await page.innerText(BUS_ROW), /Buses\s+by timetable, not GPS\. Ended: Pame Express 28 Feb 2027\s+1$/);
   let now = await running(page); assert(now.length === 1 && nearly(now[0], ['NPT', '7', 33.365, 35.17, 90]), JSON.stringify(now));
-  await jump(page, {center: [33.365, 35.17], zoom: 12, pitch: 0, bearing: 0}); await page.waitForTimeout(600);
+  await jump(page, {center: [33.365, 35.17], zoom: 12, pitch: 0, bearing: 0}); await until(page, () => map.queryRenderedFeatures({layers: ['buses']}).length === 1);
   assert.deepEqual(await page.evaluate(() => [map.queryRenderedFeatures({layers: ['buses']}).length, map.queryRenderedFeatures({layers: ['buses-box']}).length, map.queryRenderedFeatures({layers: ['buses-stops']}).length]), [1, 0, 0], 'from afar: a dot, no box, no stops');
   await page.mouse.click(...await at(page, 33.365, 35.17));
   let t = await cardText(page); assert.match(t || '', /^×?\s*Line 7\s+Bus of NPT, by timetable, not GPS\s+To\s+Delta\s+Route\s+Alpha - Delta\s+Next stop\s+Beta <b>Street<\/b>, 08:05\s+Then\s+Gamma Avenue, 08:05\s+Then\s+Delta Station, 08:10\s+Started\s+08:00\s+Source\s+Timetable of NPT, 1 Mar 2027 to 31 Mar 2027, fetched 1 Mar 2027\. National Access Point, CC BY 4\.0/);
   assert.match(t, /The real bus may be early, late or not running/); assert.equal(await page.locator('#card b').count(), 0, 'a name from a timetable became markup');
   assert.deepEqual(await page.evaluate(() => map.getSource('buses-route').serialize().data.features.map(f => [f.properties.c, f.geometry.coordinates.length])), [['#0000FF', 3]], 'the line of the chosen bus is drawn, in its own colour');
-  await page.click('#card .close'); await page.waitForTimeout(300); assert.equal(await page.evaluate(() => map.getSource('buses-route').serialize().data.features.length), 0, 'and goes with its card');
-  await jump(page, {center: [33.365, 35.17], zoom: 16.5, pitch: 0, bearing: 0}); await page.waitForTimeout(600);
+  await page.click('#card .close'); await until(page, () => map.getSource('buses-route').serialize().data.features.length === 0); assert.equal(await page.evaluate(() => map.getSource('buses-route').serialize().data.features.length), 0, 'and goes with its card');
+  await jump(page, {center: [33.365, 35.17], zoom: 16.5, pitch: 0, bearing: 0}); await until(page, () => map.queryRenderedFeatures({layers: ['buses-box']}).length === 1 && map.queryRenderedFeatures({layers: ['buses']}).length === 0);
   assert.deepEqual(await page.evaluate(() => [map.queryRenderedFeatures({layers: ['buses']}).length, map.queryRenderedFeatures({layers: ['buses-box']}).length, map.getPaintProperty('buses-box', 'fill-extrusion-color'), map.getSource('buses-box').serialize().data.features[0].properties.c]), [0, 1, ['get', 'c'], '#ff6b9d'], 'near: a box in the colour of its operator');
   await page.mouse.click(...await at(page, 33.365, 35.17)); assert.match(await cardText(page) || '', /Line 7/);
   // B and C share a minute: the bus is at B when it begins and passes C during it, on the way to D
@@ -319,7 +324,7 @@ T('buses: stops from zoom 14, and a click shows the next five departures of ever
   await busesOn(page, '2027-03-01T08:02:30+02:00', 1);
   const stopsSeen = () => page.evaluate(() => map.queryRenderedFeatures({layers: ['buses-stops']}).length);
   await jump(page, {center: B, zoom: 13.6, pitch: 0, bearing: 0}); await page.waitForTimeout(500); assert.equal(await stopsSeen(), 0);
-  await jump(page, {center: B, zoom: 14.2, pitch: 0, bearing: 0}); await page.waitForTimeout(500); assert.equal(await stopsSeen(), 4, 'a stop that three operators use is one stop');
+  await jump(page, {center: B, zoom: 14.2, pitch: 0, bearing: 0}); await until(page, () => map.queryRenderedFeatures({layers: ['buses-stops']}).length === 4); assert.equal(await stopsSeen(), 4, 'a stop that three operators use is one stop');
   await page.mouse.click(...await at(page, ...B));
   let t = await cardText(page); assert.match(t || '', /Beta <b>Street<\/b>\s+Bus stop 102\. Next departures by timetable, not GPS\s+08:03\s+Line 20 to Delta Station, the long way round · Intercity Buses\s+08:05\s+Line 7 to Delta · NPT\s+08:07\s+Line 20 to Delta Station, the long way round · Intercity Buses\s+09:06\s+Line 7 to Delta · NPT\s+tomorrow 08:03\s+Line 20 to Delta Station, the long way round · Intercity Buses\s+Lines\s+7, 20\s+Source\s+Timetables of NPT, Intercity Buses, Pame Express\. National Access Point, CC BY 4\.0\s+Cyprus time, after 08:02\. A real bus may be early or late\. The timetable of Pame Express has ended\./);
   assert.equal(await page.locator('#card dt').count(), 7, 'five departures, the lines, the source'); assert.equal(await page.locator('#card b').count(), 0);
@@ -339,13 +344,27 @@ T('buses: a timetable that has run out is named in the row; missing files are to
 });
 T('buses: without the files the row says so and nothing breaks; one missing file is named', {files: {'data/buses/index.json': BUSES['data/buses/index.json'], 'data/buses/npt.json': BUSES['data/buses/npt.json'], 'data/buses/pame.json': '{"key":"pame","trips":"nonsense"}'}}, async (page, log) => {
   await busesOn(page, '2027-03-01T08:02:30+02:00', 1);
-  assert.match(await page.innerText(BUS_ROW), /by timetable, not GPS\. Ended: Pame Express 28 Feb 2027\. Not loaded: (Intercity Buses, Pame Express|Pame Express, Intercity Buses)\s+1$/);
+  assert.match(await page.innerText(BUS_ROW), /by timetable, not GPS\. Ended: Pame Express 28 Feb 2027\. Not loaded: Intercity Buses, Pame Express\s+1$/);
   await page.evaluate(() => CARDS.buses(LAYERS.buses.items.find(x => x.id === 'B'))); assert.match(await cardText(page), /08:05\s+Line 7 to Delta · NPT\s+09:06/);
+});
+T('buses: while a file is on its way the row names it, and the end is the same whichever file came first', {files: BUSES}, async page => {
+  const go = await hold(page, 'npt.json'); await clock(page, '2027-03-01T08:02:30+02:00'); await page.click(BUS_ROW);      // the first operator of the list comes last
+  const stops = () => page.evaluate(() => LAYERS.buses.items.filter(x => x.stop).map(s => [s.id, s.uses.map(u => u[0].name).join(', ')]));
+  await page.waitForFunction(() => /Loading: NPT\./.test(LAYERS.buses.note || ''), null, {timeout: 10000});       // the two other files are in, in whichever order
+  assert.match(await page.innerText(BUS_ROW), /Buses\s+by timetable, not GPS\. Loading: NPT\. Ended: Pame Express 28 Feb 2027\s+0$/); assert.deepEqual(await running(page), [], 'the bus of that minute is in the file that has not come');
+  assert.deepEqual(await stops(), [['B', 'Intercity Buses, Pame Express'], ['D', 'Intercity Buses, Pame Express'], ['A', 'Pame Express'], ['C', 'Pame Express']]);
+  const b = await page.evaluateHandle(() => LAYERS.buses.items.find(x => x.id === 'B'));
+  go(); await page.waitForFunction(`LAYERS.buses.count === 1 && (${settled})()`, null, {timeout: 10000});
+  assert.match(await page.innerText(BUS_ROW), /Buses\s+by timetable, not GPS\. Ended: Pame Express 28 Feb 2027\s+1$/); assert.deepEqual(await running(page), [['NPT', '7', 33.365, 35.17, 90]]);
+  assert.deepEqual(await stops(), [['A', 'NPT, Pame Express'], ['B', 'NPT, Intercity Buses, Pame Express'], ['C', 'NPT, Pame Express'], ['D', 'NPT, Intercity Buses, Pame Express']], 'operators and stops in the order of the list');
+  assert(await page.evaluate(b => LAYERS.buses.items.find(x => x.id === 'B') === b, b), 'a stop stays the same thing when another file comes');
+  await page.evaluate(() => CARDS.buses(LAYERS.buses.items.find(x => x.id === 'B')));
+  assert.match(await cardText(page), /08:03\s+Line 20 to Delta Station, the long way round · Intercity Buses\s+08:05\s+Line 7 to Delta · NPT\s+08:07[^]*Timetables of NPT, Intercity Buses, Pame Express\. National Access Point, CC BY 4\.0/);
 });
 T('buses: no timetables on the site at all', {}, async (page, log) => {
   await page.evaluate(() => { LAYERS.buses.now = () => Date.parse('2027-03-01T08:02:30+02:00'); }); await page.click(BUS_ROW);
   await page.waitForFunction(() => LAYERS.buses.lost, null, {timeout: 10000}); assert.match(await page.innerText(BUS_ROW), /Buses\s+not available\s*$/);
-  await page.click(BUS_ROW); await page.click(BUS_ROW); await page.waitForTimeout(500); assert.match(await page.innerText(BUS_ROW), /Buses\s+not available\s*$/);
+  await page.click(BUS_ROW); await page.click(BUS_ROW); await until(page, () => LAYERS.buses.lost);       // switched off and on again: it asks again, and the answer may be slow assert.match(await page.innerText(BUS_ROW), /Buses\s+not available\s*$/);
   assert.equal(log.asked.filter(u => u.endsWith('/buses/index.json')).length, 2, 'asked once when switched on, and once more when switched on again');
 });
 T('buses: both looks, the credit while the layer is on, and nothing drawn once it is off', {files: BUSES}, async page => {
@@ -356,7 +375,7 @@ T('buses: both looks, the credit while the layer is on, and nothing drawn once i
   await page.locator('#look button', {hasText: 'Satellite'}).click();
   await page.waitForFunction(() => ready && ['buses-stops', 'buses-names', 'buses', 'buses-box', 'buses-line', 'buses-route'].every(id => map.getLayer(id)) && map.querySourceFeatures('buses-stops').length > 0 && map.querySourceFeatures('buses').length > 0, null, {timeout: 20000});
   assert.equal(await page.evaluate(() => map.getLayoutProperty('buses-box', 'visibility')), 'visible'); await page.mouse.click(...await at(page, ...C)); assert.match(await cardText(page) || '', /Gamma Avenue\s+Bus stop 103/);
-  await page.click(BUS_ROW); await page.waitForTimeout(1300);
+  await page.click(BUS_ROW); await until(page, () => map.getLayoutProperty('buses', 'visibility') === 'none' && !map.getSource('buses').serialize().data.features.length && !map.getSource('buses-box').serialize().data.features.length);
   assert.deepEqual(await page.evaluate(() => [map.getLayoutProperty('buses', 'visibility'), map.getLayoutProperty('buses-stops', 'visibility'), map.getSource('buses').serialize().data.features.length, map.getSource('buses-box').serialize().data.features.length]), ['none', 'none', 0, 0]);
   await page.waitForFunction(() => !/Bus timetables/.test(document.querySelector('.mapboxgl-ctrl-attrib').textContent), null, {timeout: 10000}); assert.match(await page.innerText(BUS_ROW), /Buses\s+by timetable, not GPS\. Ended: Pame Express 28 Feb 2027\s*$/);
   const calls = await page.evaluate(() => new Promise(done => { let n = 0; const s = map.getSource('buses'), real = s.setData.bind(s); s.setData = d => { n++; return real(d); }; setTimeout(() => done(n), 2500); })); assert.equal(calls, 0, 'the layer is off and still draws');
@@ -380,12 +399,12 @@ T('search: a line is found before the layer is on, a stop once it is, in Greek a
   assert.deepEqual(await ask(page, 'line 7'), ['Line 7 | Bus line of NPT: Alpha - Delta', 'Line 7 | Bus line of Pame Express: Alpha - Delta']); assert.deepEqual(await ask(page, 'beta - delta'), ['Line 20 | Bus line of Intercity Buses: Beta - Delta']); assert.deepEqual(await ask(page, 'delta'), ['Line 7 | Bus line of NPT: Alpha - Delta', 'Line 7 | Bus line of Pame Express: Alpha - Delta', 'Line 20 | Bus line of Intercity Buses: Beta - Delta'], 'a place on the way finds its lines');
   assert.deepEqual(await ask(page, 'gamma'), [], 'stops come with the layer'); await ask(page, 'n1'); await page.keyboard.press('Enter');
   assert.match(await cardText(page), /Line N1\s+Bus line of NPT, Nicosia\. Buses run by timetable, not GPS\s+Route\s+Night line\s+Timetable\s+1 Mar 2027 to 31 Mar 2027\s+Source\s+National Access Point, CC BY 4\.0/);
-  await page.waitForFunction(() => LAYERS.buses.on && LAYERS.buses.count === 1 && map.getSource('buses-route').serialize().data.features.length === 1, null, {timeout: 10000});
+  await page.waitForFunction(`LAYERS.buses.on && LAYERS.buses.count === 1 && (${settled})() && map.getSource('buses-route').serialize().data.features.length === 1`, null, {timeout: 10000});
   assert.equal(await page.evaluate(() => map.getLayoutProperty('buses', 'visibility')), 'visible'); let v = await view(page); assert(close(v, 33.37, 35.175) && v[2] > 12.5 && v[2] <= 15, 'the whole line in sight: ' + v);
   assert.deepEqual(await page.evaluate(() => map.getSource('buses-route').serialize().data.features[0].properties), {c: '#8899AA'});
   assert.deepEqual(await ask(page, 'gamma'), ['Gamma Avenue | Bus stop']); assert.deepEqual(await ask(page, 'πλατεια αλφα'), ['Alpha Square | Bus stop']); assert.deepEqual(await ask(page, 'plateia'), ['Alpha Square | Bus stop']); assert.deepEqual(await ask(page, '104'), ['Delta Station | Bus stop']);
   assert.deepEqual(await ask(page, 'beta'), ['Beta <b>Street</b> | Bus stop', 'Line 20 | Bus line of Intercity Buses: Beta - Delta']); assert.equal(await page.locator('#found b b').count(), 0);
-  await page.keyboard.press('Enter'); await page.waitForTimeout(600); assert(close(await view(page), ...B, 16.5), String(await view(page)));
+  await page.keyboard.press('Enter'); await until(page, ([lon, lat]) => Math.abs(map.getCenter().lng - lon) < .02 && Math.abs(map.getCenter().lat - lat) < .02 && Math.abs(map.getZoom() - 16.5) < .05 && !document.querySelector('#card').hidden, B); assert(close(await view(page), ...B, 16.5), String(await view(page)));
   assert.match(await cardText(page), /Beta <b>Street<\/b>\s+Bus stop 102\. Next departures by timetable, not GPS\s+08:03\s+Line 20/); assert.equal(await page.evaluate(() => map.getSource('buses-route').serialize().data.features.length), 0, 'the line went with its card');
 });
 

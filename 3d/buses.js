@@ -12,6 +12,7 @@
   const L = LAYERS.buses = {name: 'Buses', on: false, ids: ['buses-stops', 'buses-names', 'buses', 'buses-box', 'buses-line'], colour: '#ff8fb1', note: BY, from: DATA.replace('live.json', 'buses/'), now: () => Date.now(),
     start() { timer ??= setInterval(tick, 1000); load(); draw(); }};
   const ops = [], stops = [], seen = new Map(), failed = [];      // operators whose file has come; every stop once, whoever uses it; where a stop is in `stops`
+  const known = new Map(), waiting = new Set();   // a stop by its id, for good; operators whose file is still on its way: the row names them, so that a half-loaded layer does not look whole
   let index = null, asking = null, loading = null, lines = [], timer = null, route = null, today = null, boxed = false, stopsDrawn = false, routeDrawn = null;
 
   /* ---------- time. A timetable counts from "noon minus 12 hours" of its day, in its own zone: that is midnight, except on the two days when the clocks change ---------- */
@@ -39,9 +40,11 @@
   const load = () => loading ??= (async () => {                                         // an operator's file comes when the layer is first switched on
     L.note = undefined; L.lost = false; failed.length = 0; rows();                       // the row says "loading"
     try { await list(); } catch { loading = null; L.lost = true; rows(); return; }
+    for (const e of index.operators) waiting.add(e.name);
+    tell();
     await Promise.all(index.operators.map(async (e, n) => {
       try { take(e, n, await get(L.from + e.file)); } catch { failed.push(e.name); }
-      tell(); draw(); document.dispatchEvent(new Event('layers-refreshed'));           // the search looks again: the stops of this operator can be found now
+      waiting.delete(e.name); tell(); draw(); document.dispatchEvent(new Event('layers-refreshed'));           // the search looks again: the stops of this operator can be found now
     }));
     if (!ops.length) loading = null;                                                    // nothing came: the next switch tries again
   })();
@@ -58,23 +61,32 @@
   const take = (e, n, d) => {
     if (d?.key !== e.key || !Array.isArray(d.trips) || !d.services?.length) throw Error('not a timetable');
     let zone = d.zone; try { wall(zone, 0); } catch { zone = CYPRUS; }
-    const op = {...d, zone, name: e.name, area: e.area, entry: e, colour: COLOURS[e.key] || SPARE[n % SPARE.length], day0: Math.round(Date.parse(d.from + 'T00:00Z') / 864e5), days: d.services[0].length,
+    const op = {...d, n, zone, name: e.name, area: e.area, entry: e, colour: COLOURS[e.key] || SPARE[n % SPARE.length], day0: Math.round(Date.parse(d.from + 'T00:00Z') / 864e5), days: d.services[0].length,
       plans: new Map(), paths: [], knots: [], at: [], places: []};
     for (const [p, gaps] of d.times) { const at = [0]; for (const g of gaps) at.push(at.at(-1) + g * d.unit); op.at.push(at); }      // seconds from the start of a trip to each of its stops
-    d.stops.forEach(([id, code, name, lon, lat, el], i) => {
-      if (!seen.has(id)) { seen.set(id, stops.length); stops.push({stop: true, id, code, name, el, lon, lat, uses: []}); }
+    ops.push(op); ops.sort((a, b) => a.n - b.n); settle();
+  };
+  /* Every stop once, whoever uses it. Operators and stops are always in the order of the list, whichever file came first: what a card or the search says
+     must not depend on the network. A stop that several operators use is named by the first of them. */
+  const settle = () => {
+    stops.length = 0; seen.clear();
+    for (const op of ops) op.stops.forEach(([id, code, name, lon, lat, el], i) => {
+      if (!seen.has(id)) {
+        const s = known.get(id) || known.set(id, {stop: true, id}).get(id);            // the same thing as before, so that an open card or a search result stays true
+        seen.set(id, stops.length); stops.push(Object.assign(s, {code, name, el, lon, lat, uses: []}));
+      }
       op.places[i] = seen.get(id); stops[op.places[i]].uses.push([op, i]);
     });
-    ops.push(op); stopsDrawn = false;
+    stopsDrawn = false;
   };
   /* What the row says. A timetable that has run out is named: the layer never just shows nothing. */
   const tell = () => {
     const day = new Date(wall(CYPRUS, L.now())).toISOString().slice(0, 10), all = index.operators, over = all.filter(e => e.to < day), early = all.filter(e => e.from > day);
     today = dayOf(CYPRUS, L.now());
-    const said = L.note, lost = L.lost;
-    L.lost = !ops.length && failed.length === all.length;
-    L.note = L.lost ? undefined : over.length === all.length ? 'timetables ended ' + date(all.map(e => e.to).sort().at(-1)) : [BY, over.length ? 'Ended: ' + over.map(e => `${e.name} ${date(e.to)}`).join(', ') : '',
-      early.length ? 'Not yet: ' + early.map(e => `${e.name} from ${date(e.from)}`).join(', ') : '', failed.length ? 'Not loaded: ' + failed.join(', ') : ''].filter(Boolean).join('. ');
+    const said = L.note, lost = L.lost, named = set => all.filter(e => set.includes(e.name)).map(e => e.name).join(', ');
+    L.lost = !ops.length && !waiting.size && failed.length >= all.length;
+    L.note = L.lost ? undefined : over.length === all.length && !waiting.size ? 'timetables ended ' + date(all.map(e => e.to).sort().at(-1)) : [BY, waiting.size ? 'Loading: ' + named([...waiting]) : '', over.length ? 'Ended: ' + over.map(e => `${e.name} ${date(e.to)}`).join(', ') : '',
+      early.length ? 'Not yet: ' + early.map(e => `${e.name} from ${date(e.from)}`).join(', ') : '', failed.length ? 'Not loaded: ' + named(failed) : ''].filter(Boolean).join('. ');
     if (said !== L.note || lost !== L.lost) rows();
   };
 
@@ -114,7 +126,7 @@
         if (a > now) break;
         if (now <= b) { const [lon, lat, way] = place(op, t, now - a); out.push({bus: true, op, t, start: a, lon, lat, way}); }
       }
-    } catch { ops.splice(ops.indexOf(op), 1); failed.push(op.name); tell(); }      // a file that does not hold what it should: its operator is named in the row
+    } catch { ops.splice(ops.indexOf(op), 1); failed.push(op.name); settle(); tell(); }      // a file that does not hold what it should: its operator is named in the row
     return out;
   };
   const box = (b, long) => {                      // a small box along the road
@@ -186,7 +198,7 @@
         if (at >= now) { out.push({at, op, line: op.routes[op.patterns[op.times[t][0]][0]][0], to: goal(op, op.times[t][0])}); if (day >= d) found++; }
       }
     }
-    return out.sort((a, b) => a.at - b.at || a.line.localeCompare(b.line)).slice(0, most);
+    return out.sort((a, b) => a.at - b.at || a.line.localeCompare(b.line) || a.op.n - b.op.n).slice(0, most);
   };
   const stopCard = (s) => {
     const now = L.now() / 1000, next = departures(s, now, 5), names = [...new Set(s.uses.map(([op]) => op.name))], gone = s.uses.filter(([op]) => op.to < new Date(wall(CYPRUS, now * 1000)).toISOString().slice(0, 10)).map(([op]) => op);

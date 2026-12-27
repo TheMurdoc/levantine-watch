@@ -61,7 +61,7 @@ The limits are 1.5 MB for an operator and 5 MB together. The largest is 0.91 MB,
 If a file ever does not fit, the collector first lets shapes be 6 and 12 metres off, then drops the Greek names of stops, then goes to 25 and 50 metres, and only then
 gives up on that operator and keeps its last file. `shapes_within_m` and `greek` in the index say what was used. An operator may only use what the others leave of the 5 MB.
 
-The first view of the page loads none of this. It needs `cyprus-3d.html` (57 KB), `3d/search.js` (13 KB) and `3d/buses.js` (21 KB) of our own files: 91 KB, against a limit of 2 MB.
+The first view of the page loads none of this. It needs `cyprus-3d.html` (57 KB), `3d/search.js` (13 KB) and `3d/buses.js` (22 KB) of our own files: 92 KB, against a limit of 2 MB.
 The index comes with the first search or when the layer is switched on, the seven operators' files only when the layer is switched on.
 
 ## What is left out
