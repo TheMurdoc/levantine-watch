@@ -1,7 +1,7 @@
 # Buses on the 3D map: what the timetables hold (task M2)
 
-Everything here is by timetable, not GPS. The numbers come from the seven GTFS zips downloaded once on 27 December 2026 at 03:10 Cyprus time
-from the addresses in `sources.yaml` (all seven carry the version `…20261226063439`), and from the files that `collector/buses.py` made of them.
+Everything here is by timetable, not GPS. The numbers come from the seven GTFS zips from the addresses in `sources.yaml`
+(all seven carry the version `…20261226063439`) and the finished files dated 27 December 2026. The index records 03:32:35 UTC as their fetch time.
 Make the numbers again with `python collector/buses.py --out data --summary`.
 
 ## The operators
@@ -47,7 +47,7 @@ In all four cases the raw zip says the same as the finished file: the difference
 
 | File | Bytes | Compressed locally (`gzip -9nc`) |
 |---|---|---|
-| `index.json` | 57,175 | 12,953 |
+| `index.json` | 57,315 | 13,001 |
 | `npt.json` | 912,236 | 235,555 |
 | `emel.json` | 465,576 | 161,011 |
 | `lpt.json` | 392,092 | 102,264 |
@@ -55,13 +55,13 @@ In all four cases the raw zip says the same as the finished file: the difference
 | `osea.json` | 168,508 | 41,678 |
 | `intercity.json` | 150,585 | 32,142 |
 | `pame.json` | 4,762 | 2,423 |
-| All | 2,425,484 | 676,732 |
+| All | 2,425,624 | 676,780 |
 
 The limits are 1.5 MB for an operator and 5 MB together. The largest is 0.91 MB, all together 2.43 MB. The zips hold about 90 MB when unpacked.
 If a file ever does not fit, the collector first lets shapes be 6 and 12 metres off, then drops the Greek names of stops, then goes to 25 and 50 metres, and only then
 gives up on that operator and keeps its last file. `shapes_within_m` and `greek` in the index say what was used. An operator may only use what the others leave of the 5 MB.
 
-The first view loads no bus data. The static shell is `cyprus-3d.html` (57,121 bytes), `3d/search.js` (12,947) and `3d/buses.js` (23,600): 93,668 bytes. With the [published live.json](https://themurdoc.github.io/levantine-watch/data/live.json) snapshot generated at 02:48:03 UTC on 27 December (431,714 bytes), that is 525,382 bytes before compression, below 2 MB. The snapshot varies and predates this branch's deployment.
+The first view loads no bus data. The static shell is `cyprus-3d.html` (57,121 bytes), `3d/search.js` (12,947) and `3d/buses.js` (24,566): 94,634 bytes. With the [published live.json](https://themurdoc.github.io/levantine-watch/data/live.json) snapshot generated at 02:48:03 UTC on 27 December (431,714 bytes), that is 526,348 bytes before compression, below 2 MB. The snapshot varies and predates this branch's deployment.
 The index comes with the first search or when the layer is switched on, the seven operators' files only when the layer is switched on.
 
 ## What is left out
@@ -77,7 +77,7 @@ To get to these sizes:
 Not needed for the map, so not kept:
 - English and Greek labels identifying military sites or units: 16 operator stop rows, 15 distinct stops. The map uses the stop code instead, without dropping the stop or its departures. Check new labels at each feed revision: matching known terms cannot recognise every possible name.
 - Fares, the publisher's e-mail, the operators' phone numbers, fare zones, the short codes in `stop_desc`.
-- The Greek names of routes and headsigns. The Greek names of stops are kept (5,667 of the 5,727 stop rows have one), and the search finds them. The files have no Turkish names.
+- The Greek names of routes and headsigns. After masking, 5,652 of the 5,727 stop rows retain a Greek alias, and the search finds them. The files have no Turkish names.
 - The ids of trips, routes, services and shapes. So nothing here can be matched to the real-time feed, which is not used anyway.
 - Headsigns of exactly 17 characters. The publisher cuts every headsign there ("Alampra Bus Stati"). For those trips the card names the last stop instead.
 
@@ -99,6 +99,8 @@ Not done on the page:
 
 ## Recovery and review
 
-The collector asks for each ZIP at most once per week, even after a failed attempt. It normally restores the finished files from Pages. If the index or an operator file fails, the collector can recover it from a compressed copy in `state.json` (1,070,185 bytes of bus state in the local run; the map never requests this file). If state alone is missing, the published index still records successful download dates. An empty runner with no accessible state, no accessible files and no working publisher has no copy to recover.
+The collector asks for each ZIP at most once per week, even after a failed attempt. It normally restores the finished files from Pages. If the index or an operator file fails, the collector can recover it from a compressed copy in `state.json` (1,070,185 bytes of bus state in the local run; the map never requests this file). If state alone is missing, the published index records attempts separately from successful download dates. An empty runner with no accessible state, no accessible files and no working publisher has no copy to recover.
+
+Review on 28 December 2026: replaying the seven local operator files through the Pages recovery path produced the sizes above. A second empty run a week later with every request timing out recovered all seven operator files byte-for-byte from state. No new ZIPs were requested from the publisher. On the test map, 45 buses were still running at 00:00 Cyprus time on 27 March, after the final service date. The row now waits for each operator's last overnight trip before marking it ended. By 06:00 the count was zero and the row reported expiry.
 
 Review on 27 December 2026: the seven real files gave 5,346 distinct stops, 353 shared. At 08:30 on 28 December a 320 × 568 test viewport at night with reduced motion showed five departures from NPT and Intercity Buses at Dionysios Solomos Square. The card used 318 pixels without horizontal overflow. Preparing 302 boxes averaged 4.8 ms across 20 calls on the stand-in map, not a measurement of GPU frame time. At 00:00 on 29 December, 36 trips were active, 22 already under way. A separate synthetic stop north of the UN buffer zone exercised Turkish and Greek keyboard search, not actual northern coverage.

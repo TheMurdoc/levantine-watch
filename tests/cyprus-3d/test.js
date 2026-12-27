@@ -282,6 +282,36 @@ const until = (page, f, arg) => page.waitForFunction(f, arg, {timeout: 8000}).ca
 const hold = async (page, file) => { let go; const gate = new Promise(done => { go = done; }); await page.route('**/data/buses/' + file, async r => { await gate; await r.fallback(); }); return go; };      // this file waits until go() is called
 const running = page => page.evaluate(() => LAYERS.buses.items.filter(x => x.bus).map(b => [b.op.name, b.op.routes[b.op.patterns[b.op.times[b.t][0]][0]][0], +b.lon.toFixed(5), +b.lat.toFixed(5), Math.round(b.way)]));
 const nearly = (a, b) => a.length === b.length && a.every((x, i) => typeof x === 'number' ? Math.abs(x - b[i]) < 2e-5 + (Math.abs(b[i]) > 1 && Number.isInteger(b[i]) ? 1 : 0) : x === b[i]);
+const solo = d => ({'data/buses/index.json': {operators: [BUSES['data/buses/index.json'].operators[0]]}, 'data/buses/npt.json': {...BUSES['data/buses/npt.json'], ...d}});
+T('M2 review: last service day still has a 24:10 departure', {files: solo({trips: [[1, 0, [1430]]]})}, async page => {
+  await busesOn(page, '2027-04-01T00:05:00+03:00', 1);
+  assert.doesNotMatch(await page.innerText(BUS_ROW), /ended/i);
+  await page.evaluate(() => CARDS.buses(LAYERS.buses.items.find(x => x.id === 'C')));
+  assert.match(await cardText(page), /00:10/);
+  assert.doesNotMatch(await cardText(page), /has ended/);
+  await clock(page, '2027-04-01T00:20:01+03:00');
+  assert.match(await page.innerText(BUS_ROW), /timetables ended 31 Mar 2027/);
+});
+T('M2 review: Sunday service starts before wall midnight at spring clock change', {files: solo({trips: [[2, 2, [30]]]})}, async page => {
+  await clock(page, '2027-03-27T23:35:00+02:00'); await page.click(BUS_ROW);
+  await page.waitForFunction(settled);
+  assert.equal((await running(page)).length, 1);
+});
+T('M2 review: late file cannot put a route behind a closed card', {files: BUSES}, async page => {
+  const release = await hold(page, 'npt.json');
+  await clock(page, '2027-03-01T08:02:30+02:00'); await page.click(BUS_ROW);
+  await page.waitForFunction(() => /Loading: NPT\./.test(LAYERS.buses.note));
+  await page.evaluate(() => { FINDS.lines.open(FINDS.lines.items()[0]); $('#card .close').click(); });
+  release(); await page.waitForFunction(settled);
+  await page.waitForTimeout(450); // let the pending 300ms route lookup run
+  assert.equal(await page.evaluate(() => map.getSource('buses-route').serialize().data.features.length), 0);
+});
+T('M2 review: a bad route reference must not disable shared stop cards', {files: {...BUSES, 'data/buses/intercity.json': {...BUSES['data/buses/intercity.json'], patterns: [[99, 0, '', [0, 1], [0, 1439]]]}}}, async page => {
+  await busesOn(page, '2027-03-01T08:02:30+02:00', 1);
+  await page.evaluate(() => CARDS.buses(LAYERS.buses.items.find(x => x.id === 'B')));
+  assert.match(await cardText(page), /08:05/);
+  assert.match(await page.innerText(BUS_ROW), /Not loaded: Intercity Buses/);
+});
 T('buses: nothing is asked for until the layer is switched on; then a bus stands where the timetable says, and its card says line, destination and next stops', {files: BUSES}, async (page, log) => {
   assert.match(await page.innerText(BUS_ROW), /Buses\s+by timetable, not GPS\s*$/); assert.deepEqual(log.asked.filter(u => u.includes('/buses/')), [], 'asked before the layer was on');
   assert.equal(await page.evaluate(() => map.getLayoutProperty('buses', 'visibility')), 'none');

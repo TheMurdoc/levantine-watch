@@ -74,7 +74,7 @@ def _plain(s, most: int = 90) -> str:
     return re.sub(r"\s+", " ", NOT_PLAIN.sub(" ", str(s or ""))).strip()[:most]
 
 
-MILITARY = re.compile(r"\b(military|garrison|barracks|RAF|ELDYK|SBA|British Base|Air Base|Naval Base|Army Camp|ΕΛΔΥΚ|Βάσεις|Asker[iî] Üs|Kışla)\b|στρατ[οό]πεδ|στρατιωτικ", re.I)
+MILITARY = re.compile(r"\b(military|garrison|barracks|RAF|ELDYK|SBA|British Base|Air Base|Naval Base|Army Camp|ΕΛΔΥΚ|Βάσεις|Asker[iî] Üs(sü)?|Kışla)\b|στρατ[οό]πεδ|στρατιωτικ", re.I)
 
 
 def _stop_label(stop):
@@ -83,6 +83,12 @@ def _stop_label(stop):
         stop[2] = "Stop " + (stop[1] or stop[0])
         del stop[5:]
     return stop
+
+
+def _route_labels(short, long):
+    if MILITARY.search(short):
+        return "Bus", ""
+    return short, "" if MILITARY.search(long) else long
 
 
 def _colour(s, default: str) -> str:
@@ -193,8 +199,7 @@ def parse(raw: bytes) -> dict:
     for stop in stops.values():
         _stop_label(stop)
     for rid, (short, long, colour, text) in routes.items():
-        if MILITARY.search(long) or MILITARY.search(short):
-            routes[rid] = ("Bus" if MILITARY.search(short) else short, "", colour, text)
+        routes[rid] = (*_route_labels(short, long), colour, text)
     trips = {tid: (rid, sid, "" if len(head) == CUT or MILITARY.search(head) else _plain(head, 60), shape) for rid, sid, tid, head, shape in feed.rows("trips.txt", "route_id", "service_id", "trip_id", "trip_headsign", "shape_id")
              if tid and rid in routes and sid in days}
     calls: dict[str, list] = {}
@@ -409,9 +414,11 @@ def _base(data: dict, n: int) -> datetime:
     return datetime(d.year, d.month, d.day, 12, tzinfo=ZoneInfo(data["zone"])).astimezone(timezone.utc) - timedelta(hours=12)
 
 
-def _trips_on(data: dict, when: datetime, back: int = 1, ahead: int = 0):
+def _trips_on(data: dict, when: datetime, back: int = 2, ahead: int = 1):
     """Every trip of the service days around `when`: its start as a moment, and its place in `times`."""
     today = (when.astimezone(ZoneInfo(data["zone"])).date() - date.fromisoformat(data["from"])).days
+    # Noon minus 12 hours can fall on the previous wall date. A 47:xx
+    # trip after the autumn change can also reach the second following date.
     for n in range(today - back, today + ahead + 1):
         if 0 <= n < len(data["services"][0]):
             base = _base(data, n)
@@ -444,7 +451,7 @@ def departures(data: dict, stop_id: str, when: datetime, most: int = 5) -> list[
     """Next departures through the last service day. The last stop of a trip is an arrival and does not count."""
     out = []
     ahead = (date.fromisoformat(data["to"]) - when.astimezone(ZoneInfo(data["zone"])).date()).days
-    for start, t in _trips_on(data, when, 1, ahead):
+    for start, t in _trips_on(data, when, ahead=ahead):
         pattern, gaps = data["times"][t]
         route, _, head, stops, _ = data["patterns"][pattern]
         for i, s in enumerate(stops[:-1]):
@@ -522,24 +529,35 @@ def fetch_buses(state: dict, out: Path, site: str | None = None, get=_get, now: 
             return (folder / name).read_bytes()[:most + 1]
         if not site:
             raise ValueError("no finished file here and no site to ask")
-        return get(site.rstrip("/") + "/data/buses/" + name, most, 30)
+        return get(site.rstrip("/") + "/data/buses/" + name, most, 10)
 
     try:
-        old = {e["key"]: e for e in json.loads(kept("index.json", MAX_ALL)).get("operators", []) if isinstance(e, dict) and isinstance(e.get("key"), str)}
+        previous = json.loads(kept("index.json", MAX_ALL))
+        old = {e["key"]: e for e in previous.get("operators", []) if isinstance(e, dict) and isinstance(e.get("key"), str)}
+        attempts = previous.get("tried", {})
     except Exception as e:
-        old = {}
+        old, attempts = {}, {}
         log("no index of the last run:", _short(e))
     entries, sizes, fresh, notes = [], {}, [], []
     index = {"made": datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "what": "Bus timetables of Cyprus. By timetable, not GPS.",
              "credit": "Ministry of Transport, Communications and Works of Cyprus, through the National Access Point", "licence": "CC BY 4.0", "page": PAGE, "operators": entries}
     for key, *_ in OPERATORS:
         m = memory.setdefault(key, {})
+        tried = attempts.get(key) if isinstance(attempts, dict) else None
+        if isinstance(tried, int) and 0 < tried <= now:
+            m["tried"] = max(m.get("tried", 0), tried)
         if not _entry_ok(old.get(key), key) and _entry_ok(m.get("entry"), key):
             old[key] = m["entry"]
             notes.append(f"{key}: index missing, using state")
         if _entry_ok(old.get(key), key):
             m["got"] = max(m.get("got", 0), int(datetime.fromisoformat(old[key]["got"].replace("Z", "+00:00")).timestamp()))
 
+    # Reserve space for the retry clock even if all seven downloads fail.
+    # Never advance the displayed age of the last good file on failure.
+    index["tried"] = {}
+    for key, *_ in OPERATORS:
+        last = max(memory[key].get("tried", 0), memory[key].get("got", 0))
+        index["tried"][key] = int(now if now - last >= WEEK else last)
     for key, number, name, area in OPERATORS:
         m = memory.setdefault(key, {})
         entry = None
@@ -555,7 +573,7 @@ def fetch_buses(state: dict, out: Path, site: str | None = None, get=_get, now: 
 
         def from_zip():
             m["tried"] = int(now)
-            raw = (Path(zips) / f"{key}.zip").read_bytes() if zips else get(ZIP.format(number), MAX_ZIP, 120)
+            raw = (Path(zips) / f"{key}.zip").read_bytes() if zips else get(ZIP.format(number), MAX_ZIP, 25)
             body, e = build(raw, key, min(MAX_OPERATOR, room))
             e.update(name=name, area=area, got=index["made"])
             save(body, e)
@@ -569,8 +587,18 @@ def fetch_buses(state: dict, out: Path, site: str | None = None, get=_get, now: 
                 raise ValueError("not this operator's file")
             for stop in data["stops"]:
                 _stop_label(stop)
+            for route in data["routes"]:
+                route[:2] = _route_labels(*route[:2])
+            for pattern in data["patterns"]:
+                if MILITARY.search(pattern[2]):
+                    pattern[2] = ""
+            lines = []
+            for line in e["lines"]:
+                short, _ = _route_labels(line["n"], "")
+                names = [name for name in line["names"] if not MILITARY.search(name)]
+                lines.append({**line, "n": short, "names": names if short == line["n"] else []})
             body = dumps(data)
-            return save(body, {**e, "bytes": len(body)})
+            return save(body, {**e, "lines": lines, "bytes": len(body)})
 
         if now - max(m.get("got", 0), m.get("tried", 0)) >= WEEK:
             try:

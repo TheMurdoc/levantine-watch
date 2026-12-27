@@ -153,6 +153,15 @@
    }
   ],
   "page": "https://www.traffic4cyprus.org.cy/en/dataset/publictransportstatic",
+  "tried": {
+   "emel": 1803862800,
+   "intercity": 1803862800,
+   "lpt": 1803862800,
+   "npt": 1803862800,
+   "osea": 1803862800,
+   "osypa": 1803862800,
+   "pame": 1803862800
+  },
   "what": "Bus timetables of Cyprus. By timetable, not GPS."
  },
  "intercity": {

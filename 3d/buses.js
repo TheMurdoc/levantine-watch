@@ -67,7 +67,10 @@
   };
   const take = (e, n, d) => {
     if (d?.key !== e.key || !['stops', 'routes', 'trips', 'services', 'times', 'patterns', 'shapes'].every(k => Array.isArray(d[k]) && d[k].length)
-        || d.stops.some(s => !Array.isArray(s) || !Number.isFinite(s[3]) || !Number.isFinite(s[4]))) throw Error('not a timetable');
+        || d.stops.some(s => !Array.isArray(s) || !Number.isFinite(s[3]) || !Number.isFinite(s[4]))
+        || d.patterns.some(([r, shape, , calls, far]) => !d.routes[r] || !d.shapes[shape] || calls.length !== far.length || calls.some(i => !d.stops[i]))
+        || d.times.some(([p, gaps]) => d.patterns[p]?.[3].length !== gaps.length + 1)
+        || d.trips.some(([t, s, starts]) => !d.times[t] || !d.services[s] || !Array.isArray(starts))) throw Error('not a timetable');
     let zone = d.zone; try { wall(zone, 0); } catch { zone = CYPRUS; }
     const op = {...d, n, zone, name: e.name, area: e.area, entry: e, colour: COLOURS[e.key] || SPARE[n % SPARE.length], day0: Math.round(Date.parse(d.from + 'T00:00Z') / 864e5), days: d.services[0].length,
       plans: new Map(), paths: [], knots: [], at: [], places: []};
@@ -88,8 +91,21 @@
     stopsDrawn = false;
   };
   /* What the row says. A timetable that has run out is named: the layer never just shows nothing. */
+  let nextEnd = Infinity;
+  const ended = (e, day, now) => {
+    if (e.to >= day) return false;
+    const op = ops.find(o => o.key === e.key);
+    if (!op) return true;
+    // A service date can end with a trip past midnight, even on the last day.
+    if (op.lastEnd == null) {
+      op.lastEnd = -Infinity;
+      for (const n of [op.days - 2, op.days - 1]) for (const [, end] of plan(op, op.day0 + n)) op.lastEnd = Math.max(op.lastEnd, end);
+    }
+    return now > op.lastEnd;
+  };
   const tell = () => {
-    const day = new Date(wall(CYPRUS, L.now())).toISOString().slice(0, 10), all = index.operators, over = all.filter(e => e.to < day), early = all.filter(e => e.from > day);
+    const day = new Date(wall(CYPRUS, L.now())).toISOString().slice(0, 10), all = index.operators, over = all.filter(e => ended(e, day, L.now() / 1000)), early = all.filter(e => e.from > day);
+    nextEnd = Math.min(Infinity, ...ops.filter(o => o.to < day && o.lastEnd >= L.now() / 1000).map(o => o.lastEnd));
     today = dayOf(CYPRUS, L.now());
     const said = L.note, lost = L.lost, named = set => all.filter(e => set.includes(e.name)).map(e => e.name).join(', ');
     L.lost = !ops.length && !waiting.size && failed.length >= all.length;
@@ -140,7 +156,7 @@
   const running = (now) => {
     const out = [];
     for (const op of [...ops]) try { const d = dayOf(op.zone, now * 1000);
-      for (const day of [d - 1, d]) for (const [a, b, t] of plan(op, day)) {       // yesterday too: its last buses run after midnight
+      for (const day of [d - 2, d - 1, d, d + 1]) for (const [a, b, t] of plan(op, day)) { // 47:xx and noon minus 12 hours across clock changes
         if (a > now) break;
         if (now <= b) { const [lon, lat, way] = place(op, t, now - a); out.push({bus: true, op, t, start: a, lon, lat, way}); }
       }
@@ -173,7 +189,7 @@
   const tick = () => {
     if (!L.on) { clearInterval(timer); timer = null; route = null; draw(); return; }       // switched off: the map is emptied once, then nothing more happens
     if (document.hidden) return;
-    if (index && dayOf(CYPRUS, L.now()) !== today) tell();                                 // a new day: a timetable may have run out
+    if (index && (dayOf(CYPRUS, L.now()) !== today || L.now() / 1000 > nextEnd)) tell();
     draw();
   };
   SOURCES.buses = [() => { if (index) tell(); draw(); return []; }];                       // refresh('buses') draws at once
@@ -213,7 +229,7 @@
       const here = op.calls.get(i);
       if (!here) continue;
       const trips = op.trips.filter(([t]) => here.has(t)), before = out.length;
-      for (let day = Math.max(op.day0, dayOf(op.zone, now * 1000) - 1); day < op.day0 + op.days; day++) {
+      for (let day = Math.max(op.day0, dayOf(op.zone, now * 1000) - 2); day < op.day0 + op.days; day++) {
         const t0 = base(op.zone, day), enough = out.length - before >= most;
         for (const [t, service, starts] of trips) if (op.services[service][day - op.day0] === '1') {
           for (const n of here.get(t)) for (const start of starts) {
@@ -228,7 +244,7 @@
   };
   let openStop;
   const stopCard = (s) => {
-    const now = L.now() / 1000, next = departures(s, now, 5), names = [...new Set(s.uses.map(([op]) => op.name))], gone = s.uses.filter(([op]) => op.to < new Date(wall(CYPRUS, now * 1000)).toISOString().slice(0, 10)).map(([op]) => op);
+    const now = L.now() / 1000, next = departures(s, now, 5), names = [...new Set(s.uses.map(([op]) => op.name))], gone = s.uses.filter(([op]) => ended(op, new Date(wall(CYPRUS, now * 1000)).toISOString().slice(0, 10), now)).map(([op]) => op);
     const served = [...new Set(s.uses.flatMap(([op, i]) => op.patterns.filter(p => p[3].includes(i)).map(p => op.routes[p[0]][0])))].sort((a, b) => a.localeCompare(b, 'en', {numeric: true}));
     card(s.name, `Bus stop${s.code ? ' ' + s.code : ''}. Next departures ${BY}`, [...next.map(d => [when(d.at, now), `Line ${d.line} to ${d.to} · ${d.op.name}`]),
       ...(next.length ? [] : [['Departures', gone.length === s.uses.length ? `none: the timetable ended on ${date(gone.map(op => op.to).sort().at(-1))}` : 'none left in this timetable']]),
@@ -239,10 +255,11 @@
   const lineCard = (l) => {                          // a line that the search found: the layer comes on, and the line is drawn once its operator's file is here
     if (!L.on) { L.on = true; L.start(); show(); rows(); }
     card('Line ' + l.n, `Bus line of ${l.op.name}, ${l.op.area}. Buses run ${BY}`, [...l.names.map((n, i) => [i ? '' : 'Route', n]), ['Timetable', `${date(l.op.from)} to ${date(l.op.to)}`], ['Source', 'National Access Point, CC BY 4.0']]);
-    const title = 'Line ' + l.n, wait = () => {
+    const title = 'Line ' + l.n, heading = $('#card h2'), wait = () => {
+      if (!L.on || $('#card').hidden || !heading.isConnected) return;
       const op = ops.find(o => o.key === l.op.key);
       if (op) showRoute(title, op, l.c, op.patterns.flatMap((p, i) => op.routes[p[0]][0] === l.n ? [i] : []));
-      else if (!failed.includes(l.op.name) && !$('#card').hidden && $('#card h2')?.textContent === title) setTimeout(wait, 300);
+      else if (!failed.includes(l.op.name)) setTimeout(wait, 300);
     };
     wait();
   };

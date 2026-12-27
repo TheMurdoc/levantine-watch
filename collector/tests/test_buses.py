@@ -115,6 +115,8 @@ assert len(buses.running(d, utc("2027-03-26 06:02"))) == 1 and buses.running(d, 
 assert lines("2027-03-28 00:15") == [("N1", "Delta Station", "Delta Station", "00:20")] and len(buses.running(d, utc("2027-03-27 22:15"))) == 1, "the night bus before the change"
 assert len(buses.running(d, utc("2027-03-28 07:05"))) == 1 and buses.running(d, utc("2027-03-28 08:05")) == [], "Sunday's bus at 10:00 summer time"
 assert lines("2027-04-01 08:02") == [] and lines("2027-02-26 08:02") == [], "outside the dates covered"
+spring = {**d, "trips": [[2, 2, [30]]]}
+assert buses.running(spring, at("2027-03-27 23:35")), "Sunday 00:30 GTFS is Saturday 23:30 on the spring change"
 s = buses.summary(d)
 assert (s["lines"], s["routes"], s["stops"], s["trips_in_file"], s["busiest"], s["on_the_road_then"]) == (2, 3, 4, 4, "Mon 01 Mar 2027, 08:00 to 09:00", 1), s
 
@@ -131,7 +133,7 @@ assert buses.decode(buses.encode([(-12020000, 3850000), (-12095000, 4070000), (-
 assert buses.encode([(-12020000, 3850000), (-12095000, 4070000), (-12645300, 4325200)]) == "_p~iF~ps|U_ulLnnqC_mqNvxq`@", "Google's own example"
 
 # ---- zips that are broken or mean harm
-for label in ("Example Military Camp", "Στρατόπεδο Δοκιμή", "Örnek Askeri Üs", "Example Air Base"):
+for label in ("Example Military Camp", "Στρατόπεδο Δοκιμή", "Örnek Askeri Üs", "Example Air Base", "Örnek Askeri Üssü"):
     masked = json.loads(buses.build(pack({**DEMO, "stops.txt": DEMO["stops.txt"].replace("Alpha Square", label)}), "demo")[0])
     assert masked["stops"][0] == ["A", "101", "Stop 101", 33.36, 35.17], "no military site names in labels or translations"
 translated = {**DEMO, "translations.txt": DEMO["translations.txt"].replace("Πλατεία Άλφα", "Στρατόπεδο Δοκιμή")}
@@ -223,6 +225,10 @@ def outage():
     world.site = {**original, "npt.json": original["npt.json"].replace(b"Alpha Square", b"RAF Example1")}
     _, sanitized, _ = world.run({}, T0 + 600, publish=False)
     assert json.loads(sanitized["npt.json"])["stops"][0][2] == "Stop 101", "also scrub retained labels"
+    world.site = {k: v.replace(b"Alpha - Delta", b"Military Camp").replace(b'"Delta"', b'"RAF X"') for k, v in original.items()}
+    _, sanitized, _ = world.run({}, T0 + 600, publish=False)
+    assert b"Military Camp" not in sanitized["index.json"], "also scrub retained search aliases"
+    assert b"Military Camp" not in sanitized["npt.json"] and b"RAF X" not in sanitized["npt.json"], "also scrub retained routes and headsigns"
     broken = json.loads(original["index.json"])
     broken["operators"][0].pop("got")
     world.site = {**original, "index.json": buses.dumps(broken)}
@@ -237,6 +243,19 @@ def outage():
     assert world.run(memory, T0 + 7800)[0]["ok"]
 
 outage()
+def silent_publisher():
+    world, memory, waits = World(), {}, []
+    world.zips = {n: good for _, n, _, _ in buses.OPERATORS}
+    _, original, _ = world.run(memory, T0)
+    def silent(url, most, timeout):
+        waits.append(timeout)
+        raise TimeoutError("no answer")
+    world.get = silent
+    _, recovered, _ = world.run(memory, T0 + buses.WEEK)
+    assert recovered["npt.json"] == original["npt.json"]
+    assert sum(waits) < 600, f"sequential waits alone exceed live.yml timeout: {sum(waits)} seconds"
+
+silent_publisher()
 status, first, zips = w.run(state, T0)
 assert sorted(first) == ["index.json", "intercity.json", "npt.json", "pame.json"] and len(zips) == 7 and not status["ok"]
 assert status["note"].startswith("3 of 7 operators, 5 lines, 0.0 MB, valid to 2027-03-31; new today: NPT, Intercity Buses, Pame Express; RUN OUT: Pame Express; EMEL: new timetable failed (TimeoutError"), status["note"]
@@ -262,6 +281,7 @@ assert len(zips) == 7 and {k: v for k, v in kept.items() if k != "index.json"} =
 assert "NPT: new timetable failed (BadZipFile" in status["note"] and "Intercity Buses: new timetable failed (BadZipFile" in status["note"] and "Pame Express: new timetable failed (TimeoutError" in status["note"]
 assert json.loads(kept["index.json"])["operators"][0]["got"] == "2027-03-08T01:00:00Z", "the age of what is shown is the age of the last good download"
 assert w.run(state, T0 + 14 * 86400 + 600)[2] == [] and not w.run(state, T0 + 15 * 86400 + 600)[2]
+assert not w.run({}, T0 + 15 * 86400 + 600, publish=False)[2], "losing state after an outage must not retry all seven ZIPs"
 # the site is gone for one run: publish the state backup
 site, w.site = w.site, {}
 status, none, zips = w.run(state, T0 + 15 * 86400 + 1200, publish=False)
@@ -287,6 +307,13 @@ _, full, _ = w.run({}, T0, publish=False)
 buses.MAX_ALL = sum(map(len, full.values())) - 1
 status, tight, _ = w.run(state, T0)
 assert len(tight) == 7 and "pame.json" not in tight and "Pame Express: new timetable failed (ValueError: does not fit" in status["note"] and sum(map(len, tight.values())) <= buses.MAX_ALL, status["note"]
+buses.MAX_ALL = all_max
+single = World()
+single.zips = {9: good}
+_, one, _ = single.run({}, T0, publish=False)
+buses.MAX_ALL = sum(map(len, one.values())) - 1
+_, small, _ = single.run({}, T0, publish=False)
+assert sum(map(len, small.values())) <= buses.MAX_ALL, "leave room for failed requests later in the run"
 buses.MAX_ALL = all_max
 
 # ---- the collector calls it and survives it
