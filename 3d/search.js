@@ -119,7 +119,7 @@
     } else {
       const f = FINDS[x.layer], l = LAYERS[x.layer];
       if (l && !l.on) { l.on = true; l.start?.(); show(); rows(); }                             // what was asked for is shown
-      fly(x.item.lon, x.item.lat, f.zoom ?? 16, f.pitch);
+      fly(x.item.lon, x.item.lat, (typeof f.zoom === 'function' ? f.zoom(x.item) : f.zoom) ?? 16, f.pitch);
       (f.open || CARDS[x.layer])?.(x.item);
     }
     if (phone()) shut();

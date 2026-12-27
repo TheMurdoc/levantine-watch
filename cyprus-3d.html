@@ -188,7 +188,7 @@ const LAYERS = {
 const EXTRAS = [];
 /* What the search box (3d/search.js) finds in a layer's `items`. A feature adds its own with one line:
      FINDS.stops = {kind: 'Bus stop', zoom: 16.5, names: s => [s.name, s.code]};
-   The first name is shown, all of them are searched. `kind` may be a function of the item. The search flies to the item's `lon` and `lat`, switches the layer on and shows
+   The first name is shown, all of them are searched. `kind` and `zoom` may be functions of the item. The search flies to the item's `lon` and `lat`, switches the layer on and shows
    its card from CARDS. More, if needed: `pitch`, `items: () => [...]` for things that are in no layer, `open: item => ...` instead of the card. */
 const FINDS = {};
 const near = (lon, lat) => lon > BOUNDS[0][0] && lon < BOUNDS[1][0] && lat > BOUNDS[0][1] && lat < BOUNDS[1][1];
@@ -629,5 +629,6 @@ else ask();
 </script>
 <!-- features: one <script src="3d/name.js"></script> for each, here -->
 <script src="3d/search.js"></script>
+<script src="3d/buses.js"></script>
 </body>
 </html>

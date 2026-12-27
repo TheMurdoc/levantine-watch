@@ -1,0 +1,218 @@
+/* Buses of all seven operators, where their timetables put them now, and the next departures at a stop. By timetable, not GPS: no bus
+   reports its position here. The real-time feed of the operators cannot be used, see docs/cyprus-3d/sources.yaml.
+   The collector (collector/buses.py) turns the operators' timetables into data/buses/index.json and one file for each operator. The comment
+   at the top of that module says what is in a file. Nothing is loaded before the layer is switched on, except the small index when
+   somebody searches, so that lines are found.
+   A later feature can move the clock: LAYERS.buses.now = () => some time in milliseconds; refresh('buses'). The tests do that. */
+{
+  const BY = 'by timetable, not GPS', CYPRUS = 'Asia/Nicosia', MX = 91188, MY = 111320;      // metres in a degree of longitude and latitude at 35° N, as in the collector
+  const CREDIT = 'Bus timetables: <a href="https://www.traffic4cyprus.org.cy/en/dataset/publictransportstatic" target="_blank" rel="noopener">Ministry of Transport, Communications and Works, through CyNAP</a>, CC BY 4.0';
+  // Our own colours, chosen to be told apart on the map. They are not the colours of the operators' buses.
+  const COLOURS = {npt: '#ff6b9d', emel: '#ffb347', lpt: '#35d0ba', osypa: '#c792ea', osea: '#7fd1ff', intercity: '#b5e853', pame: '#ffffff'}, SPARE = ['#ff9e80', '#80cbc4', '#e6ee9c', '#b39ddb'];
+  const L = LAYERS.buses = {name: 'Buses', on: false, ids: ['buses-stops', 'buses-names', 'buses', 'buses-box', 'buses-line'], colour: '#ff8fb1', note: BY, from: DATA.replace('live.json', 'buses/'), now: () => Date.now(),
+    start() { timer ??= setInterval(tick, 1000); load(); draw(); }};
+  const ops = [], stops = [], seen = new Map(), failed = [];      // operators whose file has come; every stop once, whoever uses it; where a stop is in `stops`
+  let index = null, asking = null, loading = null, lines = [], timer = null, route = null, today = null, boxed = false, stopsDrawn = false, routeDrawn = null;
+
+  /* ---------- time. A timetable counts from "noon minus 12 hours" of its day, in its own zone: that is midnight, except on the two days when the clocks change ---------- */
+  const clocks = {};
+  const wall = (zone, ms) => {                    // what the clocks of the zone show, written as if it were UTC
+    const f = clocks[zone] ??= new Intl.DateTimeFormat('en-GB', {timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'}), p = {};
+    for (const x of f.formatToParts(ms)) p[x.type] = +x.value;
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  };
+  const dayOf = (zone, ms) => Math.floor(wall(zone, ms) / 864e5);                                                                   // the date there, as days since 1970
+  const base = (zone, day) => { const noon = day * 864e5 + 432e5; return (2 * noon - wall(zone, noon)) / 1000 - 43200; };          // when that day's timetable starts, in seconds since 1970
+  const hm = s => new Date(s * 1000).toLocaleTimeString('en-GB', {timeZone: CYPRUS, hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+  const date = iso => new Date(iso + 'T12:00Z').toLocaleDateString('en-GB', {timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'});
+  const when = (s, now) => {                      // "08:05", "tomorrow 08:05", "Mon 08:05": Cyprus time
+    const days = dayOf(CYPRUS, s * 1000) - dayOf(CYPRUS, now * 1000);
+    return (days < 1 ? '' : days === 1 ? 'tomorrow ' : new Date(s * 1000).toLocaleDateString('en-GB', {timeZone: CYPRUS, weekday: 'short'}) + ' ') + hm(s);
+  };
+
+  /* ---------- the files ---------- */
+  const list = () => asking ??= get(L.from + 'index.json').then(x => {                   // operators, lines, dates: small
+    if (!Array.isArray(x?.operators) || !x.operators.length) throw Error('no operators');
+    index = x;
+    lines = x.operators.flatMap(e => (e.lines || []).map(l => ({...l, op: e, lon: (l.box[0] + l.box[2]) / 2, lat: (l.box[1] + l.box[3]) / 2})));
+  }).catch(e => { asking = null; throw e; });
+  const load = () => loading ??= (async () => {                                         // an operator's file comes when the layer is first switched on
+    L.note = undefined; L.lost = false; rows();                                          // the row says "loading"
+    try { await list(); } catch { loading = null; L.lost = true; rows(); return; }
+    await Promise.all(index.operators.map(async (e, n) => {
+      try { take(e, n, await get(L.from + e.file)); } catch { failed.push(e.name); }
+      tell(); draw(true);
+    }));
+    if (!ops.length) loading = null;                                                    // nothing came: the next switch tries again
+  })();
+  const decode = text => {                        // an encoded polyline, 5 decimals, latitude first
+    const out = []; let i = 0, lat = 0, lon = 0;
+    while (i < text.length) for (let which = 0; which < 2; which++) {
+      let shift = 0, value = 0, b;
+      do { b = text.charCodeAt(i++) - 63; value |= (b & 31) << shift; shift += 5; } while (b >= 32);
+      const d = value & 1 ? ~(value >> 1) : value >> 1;
+      if (which) { lon += d; out.push([lon / 1e5, lat / 1e5]); } else lat += d;
+    }
+    return out;
+  };
+  const take = (e, n, d) => {
+    if (d?.key !== e.key || !Array.isArray(d.trips) || !d.services?.length) throw Error('not a timetable');
+    let zone = d.zone; try { wall(zone, 0); } catch { zone = CYPRUS; }
+    const op = {...d, zone, name: e.name, area: e.area, entry: e, colour: COLOURS[e.key] || SPARE[n % SPARE.length], day0: Math.round(Date.parse(d.from + 'T00:00Z') / 864e5), days: d.services[0].length,
+      plans: new Map(), paths: [], knots: [], at: [], places: []};
+    for (const [p, gaps] of d.times) { const at = [0]; for (const g of gaps) at.push(at.at(-1) + g * d.unit); op.at.push(at); }      // seconds from the start of a trip to each of its stops
+    d.stops.forEach(([id, code, name, lon, lat, el], i) => {
+      if (!seen.has(id)) { seen.set(id, stops.length); stops.push({stop: true, id, code, name, el, lon, lat, uses: []}); }
+      op.places[i] = seen.get(id); stops[op.places[i]].uses.push([op, i]);
+    });
+    ops.push(op); stopsDrawn = false;
+  };
+  /* What the row says. A timetable that has run out is named: the layer never just shows nothing. */
+  const tell = () => {
+    const day = new Date(wall(CYPRUS, L.now())).toISOString().slice(0, 10), all = index.operators, over = all.filter(e => e.to < day), early = all.filter(e => e.from > day);
+    today = dayOf(CYPRUS, L.now());
+    const said = L.note, lost = L.lost;
+    L.lost = !ops.length && failed.length === all.length;
+    L.note = L.lost ? undefined : over.length === all.length ? 'timetables ended ' + date(all.map(e => e.to).sort().at(-1)) : [BY, over.length ? 'Ended: ' + over.map(e => `${e.name} ${date(e.to)}`).join(', ') : '',
+      early.length ? 'Not yet: ' + early.map(e => `${e.name} from ${date(e.from)}`).join(', ') : '', failed.length ? 'Not loaded: ' + failed.join(', ') : ''].filter(Boolean).join('. ');
+    if (said !== L.note || lost !== L.lost) rows();
+  };
+
+  /* ---------- where a bus is ---------- */
+  const plan = (op, day) => {                        // every trip of one day: start and end in seconds since 1970, and its row in `times`; sorted by start
+    let p = op.plans.get(day);
+    if (!p) {
+      p = []; const n = day - op.day0, t0 = base(op.zone, day);
+      if (n >= 0 && n < op.days) for (const [t, s, starts] of op.trips) if (op.services[s][n] === '1') for (const a of starts) p.push([t0 + a * op.unit, t0 + a * op.unit + op.at[t].at(-1), t]);
+      p.sort((a, b) => a[0] - b[0]);
+      op.plans.set(day, p); if (op.plans.size > 12) op.plans.delete(op.plans.keys().next().value);
+    }
+    return p;
+  };
+  const path = (op, i) => op.paths[i] ??= (() => { const pts = decode(op.shapes[i]), cum = [0]; for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot((pts[k][0] - pts[k - 1][0]) * MX, (pts[k][1] - pts[k - 1][1]) * MY)); return {pts, cum}; })();
+  /* The timetable gives whole minutes, and several stops often share one. The bus is at the first of them when the minute begins and passes the others
+     during that minute, at an even pace along its shape. So it never jumps, and it is at every stop within the minute that the timetable names. */
+  const knot = (op, t) => op.knots[t] ??= (() => {
+    const at = op.at[t], far = op.patterns[op.times[t][0]][4], k = [[0, far[0]]];
+    for (let i = 1; i < at.length; i++) if (at[i] > at[i - 1]) k.push([at[i], far[i]]);
+    k.at(-1)[1] = far.at(-1);                     // the trip ends at its last stop
+    return k;
+  })();
+  const place = (op, t, s) => {                      // a bus `s` seconds after its start: longitude, latitude, heading
+    const k = knot(op, t), {pts, cum} = path(op, op.patterns[op.times[t][0]][1]);
+    let i = 1; while (i < k.length - 1 && k[i][0] < s) i++;
+    const [t0, d0] = k[i - 1], [t1, d1] = k[i] || k[0], d = t1 > t0 ? d0 + (d1 - d0) * Math.min(1, Math.max(0, (s - t0) / (t1 - t0))) : d1;
+    let a = 0, b = cum.length - 1;
+    while (b - a > 1) { const m = (a + b) >> 1; if (cum[m] <= d) a = m; else b = m; }
+    const f = cum[b] > cum[a] ? Math.min(1, Math.max(0, (d - cum[a]) / (cum[b] - cum[a]))) : 0, [x0, y0] = pts[a], [x1, y1] = pts[b];
+    return [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, Math.atan2((x1 - x0) * MX, (y1 - y0) * MY) * 180 / Math.PI];
+  };
+  const running = (now) => {
+    const out = [];
+    for (const op of [...ops]) try { const d = dayOf(op.zone, now * 1000);
+      for (const day of [d - 1, d]) for (const [a, b, t] of plan(op, day)) {       // yesterday too: its last buses run after midnight
+        if (a > now) break;
+        if (now <= b) { const [lon, lat, way] = place(op, t, now - a); out.push({bus: true, op, t, start: a, lon, lat, way}); }
+      }
+    } catch { ops.splice(ops.indexOf(op), 1); failed.push(op.name); tell(); }      // a file that does not hold what it should: its operator is named in the row
+    return out;
+  };
+  const box = (b, long) => {                      // a small box along the road
+    const a = b.way * Math.PI / 180, l = long / 2, w = long * .13, at = (x, y) => offset(b.lon, b.lat, x * Math.cos(a) + y * Math.sin(a), y * Math.cos(a) - x * Math.sin(a));
+    const ring = [[-w, -l], [w, -l], [w, l], [-w, l]].map(([x, y]) => at(x, y));
+    return [[...ring, ring[0]]];
+  };
+
+  /* ---------- drawing: once a second while the layer is on, and nothing while it is off ---------- */
+  const draw = (late) => {
+    if (!map || !ready || !map.getSource('buses')) return;
+    if (late && L.on) return;                     // a file has come: the next tick shows it, so that the map gets new data once a second at most
+    const now = L.now() / 1000, buses = L.on && ops.length ? running(now) : [], zoom = map.getZoom();
+    if (ops.length) { L.items = stops.concat(buses); L.count = L.on ? buses.length : ''; }
+    map.getSource('buses').setData(collection(buses.map((b, n) => feature('Point', [b.lon, b.lat], {i: stops.length + n, c: b.op.colour, line: b.op.routes[b.op.patterns[b.op.times[b.t][0]][0]][0]}))));
+    if (zoom >= 14.9 && buses.length || boxed) {  // from afar a dot is enough
+      const long = Math.max(12, 10 * 78271.5 * Math.cos(35 * Math.PI / 180) / 2 ** zoom);       // a bus is 12 metres long. Below zoom 15.7 the box is longer, to be seen at all
+      boxed = zoom >= 14.9 && buses.length > 0;
+      map.getSource('buses-box').setData(collection(boxed ? buses.map((b, n) => feature('Polygon', box(b, long), {i: stops.length + n, c: b.op.colour, high: long * .27})) : []));
+    }
+    if (!stopsDrawn) { stopsDrawn = true; map.getSource('buses-stops').setData(collection(stops.map((s, i) => feature('Point', [s.lon, s.lat], {i, name: s.name})))); }
+    const wanted = L.on && route ? route.key : '';
+    if (wanted !== routeDrawn) { routeDrawn = wanted; map.getSource('buses-route').setData(collection(wanted ? route.shapes() : [])); }
+    const out = document.querySelectorAll('.layer')[Object.keys(LAYERS).indexOf('buses')]?.querySelector('output');       // the number in the row, without building all rows anew every second
+    if (out && ops.length && L.note) out.textContent = L.count;
+  };
+  const tick = () => {
+    if (!L.on) { clearInterval(timer); timer = null; route = null; draw(); return; }       // switched off: the map is emptied once, then nothing more happens
+    if (document.hidden) return;
+    if (index && dayOf(CYPRUS, L.now()) !== today) tell();                                 // a new day: a timetable may have run out
+    draw();
+  };
+  SOURCES.buses = [() => { if (index) tell(); draw(); return []; }];                       // refresh('buses') draws at once
+  EXTRAS.push((add, css) => {
+    for (const id of ['buses', 'buses-box', 'buses-stops', 'buses-route']) map.getSource(id) || map.addSource(id, {type: 'geojson', data: collection([]), ...(id === 'buses-route' ? {} : {attribution: CREDIT})});     // the credit shows while the layer does
+    const dark = css('--bg');
+    add({id: 'buses-route', type: 'line', source: 'buses-route', layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2.5, 15, 5], 'line-opacity': .85, 'line-emissive-strength': 1}});
+    add({id: 'buses-stops', type: 'circle', source: 'buses-stops', minzoom: 14, paint: {'circle-radius': ['interpolate', ['linear'], ['zoom'], 14, 3, 17, 6.5], 'circle-color': css('--ink'), 'circle-stroke-color': L.colour, 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 14, 1.5, 17, 3], 'circle-emissive-strength': 1}});
+    add({id: 'buses-names', type: 'symbol', source: 'buses-stops', minzoom: 16.3, layout: {'text-field': ['get', 'name'], 'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'], 'text-size': 11.5, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 9},
+      paint: {'text-color': css('--ink'), 'text-halo-color': dark, 'text-halo-width': 1.2, 'text-emissive-strength': 1}});
+    add({id: 'buses', type: 'circle', source: 'buses', maxzoom: 15, paint: {'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 2.2, 12, 4, 15, 6], 'circle-color': ['get', 'c'], 'circle-stroke-color': dark, 'circle-stroke-width': 1, 'circle-emissive-strength': 1}});
+    add({id: 'buses-box', type: 'fill-extrusion', source: 'buses-box', minzoom: 15, paint: {'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-height': ['get', 'high'], 'fill-extrusion-emissive-strength': 1}});
+    add({id: 'buses-line', type: 'symbol', source: 'buses', minzoom: 15, layout: {'text-field': ['get', 'line'], 'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'], 'text-size': 12, 'text-allow-overlap': true, 'text-ignore-placement': true},
+      paint: {'symbol-z-offset': 9, 'text-color': css('--ink'), 'text-halo-color': dark, 'text-halo-width': 1.6, 'text-emissive-strength': 1}});
+    stopsDrawn = boxed = false; routeDrawn = null; draw();                               // after a change of look the map has forgotten everything
+  });
+  // the line of a bus or of a search stays on the map while its card is open
+  const showRoute = (title, op, colour, patterns) => { route = {title, key: title + op.key + patterns, shapes: () => [...new Set(patterns.map(p => op.patterns[p][1]))].map(i => feature('LineString', path(op, i).pts, {c: '#' + colour}))}; draw(); };
+  new MutationObserver(() => { if (route && ($('#card').hidden || $('#card h2')?.textContent !== route.title)) { route = null; draw(); } }).observe($('#card'), {attributes: true, attributeFilter: ['hidden'], childList: true});
+
+  /* ---------- cards ---------- */
+  const goal = (op, p) => op.patterns[p][2] || op.stops[op.patterns[p][3].at(-1)][2];     // the headsign, or the last stop where the feed's headsign was cut
+  const source = op => `Timetable of ${op.name}, ${date(op.from)} to ${date(op.to)}, fetched ${date(String(op.entry.got).slice(0, 10))}. National Access Point, CC BY 4.0`;
+  const busCard = (b) => {
+    const op = b.op, p = op.times[b.t][0], [r, , , calls] = op.patterns[p], [short, long, colour] = op.routes[r], now = L.now() / 1000;
+    const next = calls.map((s, i) => [op.stops[s][2], b.start + op.at[b.t][i]]).filter(([, t]) => t >= now), last = next.at(-1);
+    card('Line ' + short, `Bus of ${op.name}, ${BY}`, [['To', goal(op, p)], ['Route', long], ...next.slice(0, 3).map(([name, t], i) => [i ? 'Then' : 'Next stop', `${name}, ${hm(t)}`]),
+      ['Last stop', last && next.length > 3 ? `${last[0]}, ${hm(last[1])}` : null], ['Started', hm(b.start)], ['Source', source(op)]],
+      'Drawn where the timetable puts it at this moment. The real bus may be early, late or not running. Times are Cyprus time. Seen from afar the box is longer than a bus.');
+    showRoute('Line ' + short, op, colour, [p]);
+  };
+  const departures = (s, now, most) => {             // the next ones at a stop, of every operator that uses it, a week ahead at most
+    const out = [];
+    for (const [op, i] of s.uses) {
+      op.calls ??= (() => { const m = new Map();  // for each stop: the rows of `times` that call there, and at which place. The last stop of a trip is an arrival, not a departure
+        op.times.forEach(([p], t) => op.patterns[p][3].slice(0, -1).forEach((stop, n) => { let x = m.get(stop); if (!x) m.set(stop, x = new Map()); (x.get(t) || x.set(t, []).get(t)).push(n); })); return m; })();
+      const here = op.calls.get(i), d = dayOf(op.zone, now * 1000); let found = 0;
+      if (here) for (let day = d - 1; day <= d + 7 && (found < most || day <= d + 1); day++) for (const [a, , t] of plan(op, day)) for (const n of here.get(t) || []) {
+        const at = a + op.at[t][n];
+        if (at >= now) { out.push({at, op, line: op.routes[op.patterns[op.times[t][0]][0]][0], to: goal(op, op.times[t][0])}); if (day >= d) found++; }
+      }
+    }
+    return out.sort((a, b) => a.at - b.at || a.line.localeCompare(b.line)).slice(0, most);
+  };
+  const stopCard = (s) => {
+    const now = L.now() / 1000, next = departures(s, now, 5), names = [...new Set(s.uses.map(([op]) => op.name))], gone = s.uses.filter(([op]) => op.to < new Date(wall(CYPRUS, now * 1000)).toISOString().slice(0, 10)).map(([op]) => op);
+    const served = [...new Set(s.uses.flatMap(([op, i]) => op.patterns.filter(p => p[3].includes(i)).map(p => op.routes[p[0]][0])))].sort((a, b) => a.localeCompare(b, 'en', {numeric: true}));
+    card(s.name, `Bus stop${s.code ? ' ' + s.code : ''}. Next departures ${BY}`, [...next.map(d => [when(d.at, now), `Line ${d.line} to ${d.to} · ${d.op.name}`]),
+      ...(next.length ? [] : [['Departures', gone.length === s.uses.length ? `none: the timetable ended on ${date(gone.map(op => op.to).sort().at(-1))}` : 'none in the next seven days']]),
+      ['Greek', s.el], ['Lines', served.join(', ')], ['Source', `Timetables of ${names.join(', ')}. National Access Point, CC BY 4.0`]],
+      `Cyprus time, after ${hm(now)}. A real bus may be early or late.` + (next.length && gone.length ? ` The timetable of ${[...new Set(gone.map(op => op.name))].join(', ')} has ended.` : ''));
+  };
+  const lineCard = (l) => {                          // a line that the search found: the layer comes on, and the line is drawn once its operator's file is here
+    if (!L.on) { L.on = true; L.start(); show(); rows(); }
+    card('Line ' + l.n, `Bus line of ${l.op.name}, ${l.op.area}. Buses run ${BY}`, [...l.names.map((n, i) => [i ? '' : 'Route', n]), ['Timetable', `${date(l.op.from)} to ${date(l.op.to)}`], ['Source', 'National Access Point, CC BY 4.0']]);
+    const title = 'Line ' + l.n, wait = () => {
+      const op = ops.find(o => o.key === l.op.key);
+      if (op) showRoute(title, op, l.c, op.patterns.flatMap((p, i) => op.routes[p[0]][0] === l.n ? [i] : []));
+      else if (!failed.includes(l.op.name) && !$('#card').hidden && $('#card h2')?.textContent === title) setTimeout(wait, 300);
+    };
+    wait();
+  };
+  CARDS.buses = x => x && (x.bus ? busCard(x) : stopCard(x));
+
+  /* ---------- search: stops while the layer is on, lines as soon as somebody searches ---------- */
+  FINDS.buses = {kind: 'Bus stop', zoom: 16.5, names: x => x.stop ? [x.name, x.el, x.code] : []};
+  FINDS.lines = {kind: l => `Bus line of ${l.op.name}, ${l.op.area}`, items: () => lines, names: l => ['Line ' + l.n, l.n, ...l.names], open: lineCard,
+    zoom: l => Math.min(15, Math.max(8.8, Math.log2(32000 / Math.max(1, (l.box[2] - l.box[0]) * MX / 1000, (l.box[3] - l.box[1]) * MY / 1000 * 1.3)) - .3))};      // the whole line in sight
+  $('#q')?.addEventListener('focus', () => list().then(() => document.dispatchEvent(new Event('layers-refreshed'))).catch(() => {}));
+  rows();
+}

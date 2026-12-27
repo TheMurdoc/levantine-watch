@@ -1,0 +1,550 @@
+{
+ "index": {
+  "credit": "Ministry of Transport, Communications and Works of Cyprus, through the National Access Point",
+  "licence": "CC BY 4.0",
+  "made": "2027-03-01T01:00:00Z",
+  "operators": [
+   {
+    "area": "Nicosia",
+    "box": [
+     33.36,
+     35.17,
+     33.38,
+     35.18
+    ],
+    "bytes": 786,
+    "file": "npt.json",
+    "from": "2027-03-01",
+    "got": "2027-03-01T01:00:00Z",
+    "greek": true,
+    "key": "npt",
+    "lines": [
+     {
+      "box": [
+       33.36,
+       35.17,
+       33.38,
+       35.18
+      ],
+      "c": "0000FF",
+      "n": "7",
+      "names": [
+       "Alpha - Delta",
+       "Delta - Alpha"
+      ],
+      "t": "FFFFFF"
+     },
+     {
+      "box": [
+       33.36,
+       35.17,
+       33.38,
+       35.18
+      ],
+      "c": "8899AA",
+      "n": "N1",
+      "names": [
+       "Night line"
+      ],
+      "t": "FFFFFF"
+     }
+    ],
+    "name": "NPT",
+    "own": "Demo Buses",
+    "shapes_within_m": 3,
+    "stops": 4,
+    "to": "2027-03-31",
+    "trips": 4,
+    "url": "https://buses.example/",
+    "version": "DEMO1"
+   },
+   {
+    "area": "between the towns",
+    "box": [
+     33.37,
+     35.17,
+     33.38,
+     35.18
+    ],
+    "bytes": 427,
+    "file": "intercity.json",
+    "from": "2027-03-01",
+    "got": "2027-03-01T01:00:00Z",
+    "greek": true,
+    "key": "intercity",
+    "lines": [
+     {
+      "box": [
+       33.37,
+       35.17,
+       33.38,
+       35.18
+      ],
+      "c": "00AA00",
+      "n": "20",
+      "names": [
+       "Beta - Delta"
+      ],
+      "t": "000000"
+     }
+    ],
+    "name": "Intercity Buses",
+    "own": "Other Buses",
+    "shapes_within_m": 3,
+    "stops": 2,
+    "to": "2027-03-31",
+    "trips": 2,
+    "url": "",
+    "version": "DEMO1"
+   },
+   {
+    "area": "Nicosia, park and ride",
+    "box": [
+     33.36,
+     35.17,
+     33.38,
+     35.18
+    ],
+    "bytes": 778,
+    "file": "pame.json",
+    "from": "2027-02-01",
+    "got": "2027-03-01T01:00:00Z",
+    "greek": true,
+    "key": "pame",
+    "lines": [
+     {
+      "box": [
+       33.36,
+       35.17,
+       33.38,
+       35.18
+      ],
+      "c": "0000FF",
+      "n": "7",
+      "names": [
+       "Alpha - Delta",
+       "Delta - Alpha"
+      ],
+      "t": "FFFFFF"
+     },
+     {
+      "box": [
+       33.36,
+       35.17,
+       33.38,
+       35.18
+      ],
+      "c": "8899AA",
+      "n": "N1",
+      "names": [
+       "Night line"
+      ],
+      "t": "FFFFFF"
+     }
+    ],
+    "name": "Pame Express",
+    "own": "Demo Buses",
+    "shapes_within_m": 3,
+    "stops": 4,
+    "to": "2027-02-28",
+    "trips": 4,
+    "url": "https://buses.example/",
+    "version": "DEMO1"
+   }
+  ],
+  "page": "https://www.traffic4cyprus.org.cy/en/dataset/publictransportstatic",
+  "what": "Bus timetables of Cyprus. By timetable, not GPS."
+ },
+ "intercity": {
+  "from": "2027-03-01",
+  "key": "intercity",
+  "patterns": [
+   [
+    0,
+    0,
+    "Delta Station, the long way round",
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     1439
+    ]
+   ]
+  ],
+  "routes": [
+   [
+    "20",
+    "Beta - Delta",
+    "00AA00",
+    "000000"
+   ]
+  ],
+  "services": [
+   "1111111111111111111111111111111"
+  ],
+  "shapes": [
+   "octuEoqtjEo}@o}@"
+  ],
+  "stops": [
+   [
+    "B",
+    "102",
+    "Beta <b>Street</b>",
+    33.37,
+    35.17
+   ],
+   [
+    "D",
+    "104",
+    "Delta Station",
+    33.38,
+    35.18
+   ]
+  ],
+  "times": [
+   [
+    0,
+    [
+     34
+    ]
+   ]
+  ],
+  "to": "2027-03-31",
+  "trips": [
+   [
+    0,
+    0,
+    [
+     966,
+     975
+    ]
+   ]
+  ],
+  "unit": 30,
+  "zone": "Asia/Nicosia"
+ },
+ "npt": {
+  "from": "2027-03-01",
+  "key": "npt",
+  "patterns": [
+   [
+    0,
+    0,
+    "Delta",
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     0,
+     912,
+     1824,
+     2937
+    ]
+   ],
+   [
+    1,
+    0,
+    "",
+    [
+     0,
+     2,
+     3
+    ],
+    [
+     0,
+     1824,
+     2937
+    ]
+   ],
+   [
+    2,
+    1,
+    "Alpha",
+    [
+     3,
+     0
+    ],
+    [
+     0,
+     2137
+    ]
+   ]
+  ],
+  "routes": [
+   [
+    "7",
+    "Alpha - Delta",
+    "0000FF",
+    "FFFFFF"
+   ],
+   [
+    "N1",
+    "Night line",
+    "8899AA",
+    "FFFFFF"
+   ],
+   [
+    "7",
+    "Delta - Alpha",
+    "0000FF",
+    "FFFFFF"
+   ]
+  ],
+  "services": [
+   "1111100111110011111001110100111",
+   "0000010000001000000100000010000",
+   "0000001000000100000010001001000"
+  ],
+  "shapes": [
+   "octuE_srjE?_|Bo}@?",
+   "_bvuE_pvjEn}@~{B"
+  ],
+  "stops": [
+   [
+    "A",
+    "101",
+    "Alpha Square",
+    33.36,
+    35.17,
+    "Πλατεία Άλφα"
+   ],
+   [
+    "B",
+    "102",
+    "Beta <b>Street</b>",
+    33.37,
+    35.17
+   ],
+   [
+    "C",
+    "103",
+    "Gamma Avenue",
+    33.38,
+    35.17
+   ],
+   [
+    "D",
+    "104",
+    "Delta Station",
+    33.38,
+    35.18
+   ]
+  ],
+  "times": [
+   [
+    0,
+    [
+     5,
+     0,
+     5
+    ]
+   ],
+   [
+    1,
+    [
+     20,
+     10
+    ]
+   ],
+   [
+    2,
+    [
+     10
+    ]
+   ]
+  ],
+  "to": "2027-03-31",
+  "trips": [
+   [
+    0,
+    0,
+    [
+     480,
+     541
+    ]
+   ],
+   [
+    1,
+    1,
+    [
+     1430
+    ]
+   ],
+   [
+    2,
+    2,
+    [
+     600
+    ]
+   ]
+  ],
+  "unit": 60,
+  "zone": "Asia/Nicosia"
+ },
+ "pame": {
+  "from": "2027-02-01",
+  "key": "pame",
+  "patterns": [
+   [
+    0,
+    0,
+    "Delta",
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     0,
+     912,
+     1824,
+     2937
+    ]
+   ],
+   [
+    1,
+    0,
+    "",
+    [
+     0,
+     2,
+     3
+    ],
+    [
+     0,
+     1824,
+     2937
+    ]
+   ],
+   [
+    2,
+    1,
+    "Alpha",
+    [
+     3,
+     0
+    ],
+    [
+     0,
+     2137
+    ]
+   ]
+  ],
+  "routes": [
+   [
+    "7",
+    "Alpha - Delta",
+    "0000FF",
+    "FFFFFF"
+   ],
+   [
+    "N1",
+    "Night line",
+    "8899AA",
+    "FFFFFF"
+   ],
+   [
+    "7",
+    "Delta - Alpha",
+    "0000FF",
+    "FFFFFF"
+   ]
+  ],
+  "services": [
+   "1111100111110011111001110100",
+   "0000010000001000000100000010",
+   "0000001000000100000010001001"
+  ],
+  "shapes": [
+   "octuE_srjE?_|Bo}@?",
+   "_bvuE_pvjEn}@~{B"
+  ],
+  "stops": [
+   [
+    "A",
+    "101",
+    "Alpha Square",
+    33.36,
+    35.17,
+    "Πλατεία Άλφα"
+   ],
+   [
+    "B",
+    "102",
+    "Beta <b>Street</b>",
+    33.37,
+    35.17
+   ],
+   [
+    "C",
+    "103",
+    "Gamma Avenue",
+    33.38,
+    35.17
+   ],
+   [
+    "D",
+    "104",
+    "Delta Station",
+    33.38,
+    35.18
+   ]
+  ],
+  "times": [
+   [
+    0,
+    [
+     5,
+     0,
+     5
+    ]
+   ],
+   [
+    1,
+    [
+     20,
+     10
+    ]
+   ],
+   [
+    2,
+    [
+     10
+    ]
+   ]
+  ],
+  "to": "2027-02-28",
+  "trips": [
+   [
+    0,
+    0,
+    [
+     480,
+     541
+    ]
+   ],
+   [
+    1,
+    1,
+    [
+     1430
+    ]
+   ],
+   [
+    2,
+    2,
+    [
+     600
+    ]
+   ]
+  ],
+  "unit": 60,
+  "zone": "Asia/Nicosia"
+ }
+}
