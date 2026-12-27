@@ -37,11 +37,11 @@
     lines = x.operators.flatMap(e => (e.lines || []).map(l => ({...l, op: e, lon: (l.box[0] + l.box[2]) / 2, lat: (l.box[1] + l.box[3]) / 2})));
   }).catch(e => { asking = null; throw e; });
   const load = () => loading ??= (async () => {                                         // an operator's file comes when the layer is first switched on
-    L.note = undefined; L.lost = false; rows();                                          // the row says "loading"
+    L.note = undefined; L.lost = false; failed.length = 0; rows();                       // the row says "loading"
     try { await list(); } catch { loading = null; L.lost = true; rows(); return; }
     await Promise.all(index.operators.map(async (e, n) => {
       try { take(e, n, await get(L.from + e.file)); } catch { failed.push(e.name); }
-      tell(); draw(true);
+      tell(); draw(); document.dispatchEvent(new Event('layers-refreshed'));           // the search looks again: the stops of this operator can be found now
     }));
     if (!ops.length) loading = null;                                                    // nothing came: the next switch tries again
   })();
@@ -124,9 +124,8 @@
   };
 
   /* ---------- drawing: once a second while the layer is on, and nothing while it is off ---------- */
-  const draw = (late) => {
+  const draw = () => {
     if (!map || !ready || !map.getSource('buses')) return;
-    if (late && L.on) return;                     // a file has come: the next tick shows it, so that the map gets new data once a second at most
     const now = L.now() / 1000, buses = L.on && ops.length ? running(now) : [], zoom = map.getZoom();
     if (ops.length) { L.items = stops.concat(buses); L.count = L.on ? buses.length : ''; }
     map.getSource('buses').setData(collection(buses.map((b, n) => feature('Point', [b.lon, b.lat], {i: stops.length + n, c: b.op.colour, line: b.op.routes[b.op.patterns[b.op.times[b.t][0]][0]][0]}))));
@@ -211,7 +210,8 @@
 
   /* ---------- search: stops while the layer is on, lines as soon as somebody searches ---------- */
   FINDS.buses = {kind: 'Bus stop', zoom: 16.5, names: x => x.stop ? [x.name, x.el, x.code] : []};
-  FINDS.lines = {kind: l => `Bus line of ${l.op.name}, ${l.op.area}`, items: () => lines, names: l => ['Line ' + l.n, l.n, ...l.names], open: lineCard,
+  // a line's route is searched as "Line 42 Larnaca - Nicosia": so a town finds the lines through it, but never before a stop or a place whose name starts with what was typed
+  FINDS.lines = {kind: l => `Bus line of ${l.op.name}` + (l.names[0] ? ': ' + l.names[0] : ''), items: () => lines, names: l => ['Line ' + l.n, l.n, ...l.names.map(n => `Line ${l.n} ${n}`)], open: lineCard,
     zoom: l => Math.min(15, Math.max(8.8, Math.log2(32000 / Math.max(1, (l.box[2] - l.box[0]) * MX / 1000, (l.box[3] - l.box[1]) * MY / 1000 * 1.3)) - .3))};      // the whole line in sight
   $('#q')?.addEventListener('focus', () => list().then(() => document.dispatchEvent(new Event('layers-refreshed'))).catch(() => {}));
   rows();

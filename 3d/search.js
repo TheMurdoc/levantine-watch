@@ -74,10 +74,14 @@
     if (pending && !loading) { pending = false; if (open) choose(found[active]); }
   }
   document.addEventListener('layers-refreshed', update);
+  const folded = new WeakMap();                     // a thing keeps its keys while its names stay the same: thousands of bus stops are folded once, not at every letter
   function everything() {                           // what the layers hold right now
     return Object.entries(FINDS).flatMap(([k, f], n) => (f.items?.() || LAYERS[k]?.items || []).flatMap(item => {
       const names = [f.names(item)].flat().filter(x => x != null && x !== '').map(String);
-      return names.length && Number.isFinite(item.lon) && Number.isFinite(item.lat) ? [{layer: k, item, name: names[0], keys: keys(names), order: 100 + (f.order ?? n)}] : [];
+      if (!names.length || !Number.isFinite(item.lon) || !Number.isFinite(item.lat)) return [];
+      const text = names.join('\n'); let known = folded.get(item);
+      if (known?.text !== text) folded.set(item, known = {text, keys: keys(names)});
+      return [{layer: k, item, name: names[0], keys: known.keys, order: 100 + (f.order ?? n)}];
     }));
   }
   function search(selected) {

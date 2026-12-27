@@ -84,9 +84,16 @@ sources:
       intercity: https://motionbuscard.org.cy/opendata/downloadfile?file=GTFS%5C5_google_transit.zip&rel=True
       pame_express: https://motionbuscard.org.cy/opendata/downloadfile?file=GTFS%5C11_google_transit.zip&rel=True
     terms: CC BY 4.0
-    changes: every 3 months at most, says the publisher
-    read: 2026-12-26
-    seen: null        # nobody has opened these files for this project yet
+    credit: "Bus timetables: Ministry of Transport, Communications and Works, through CyNAP, CC BY 4.0, with a link to the page"
+    changes: every 3 months at most, says the publisher. The files carry no date and no version in their headers, so only a download shows a change
+    where: >-
+      data/buses/ on the site, made by collector/buses.py: each zip once a week at most, otherwise the finished files of the last run. The page
+      (3d/buses.js) credits the source in the map's credits while the layer is on, and in every card. docs/cyprus-3d/buses-report.md has the numbers.
+    note: >-
+      Timetables, not positions. All seven are in the zone Asia/Nicosia, give whole minutes, and list every day of service in calendar_dates.txt
+      (there is no calendar.txt). Stops have the same id in every operator's file. The publisher cuts headsigns at 17 characters.
+    read: 2026-12-27
+    seen: 2026-12-27  # version 20261226063439: 26 December 2026 to 26 March 2027 (Pame Express 28 December to 29 January). 5,346 stops, 286 lines, 58,248 trips
 
   - name: OpenStreetMap (names and places, tasks M1, M3, M6 and M9)
     url: https://download.geofabrik.de/europe/cyprus-latest.osm.pbf
