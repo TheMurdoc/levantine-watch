@@ -34,4 +34,4 @@ jobs:
       - name: Scan dependencies
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        run: snyk test --file=collector/requirements.txt --package-manager=pip --severity-threshold=medium
+        run: snyk test --file=collector/requirements.txt --package-manager=pip
