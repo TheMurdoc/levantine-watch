@@ -90,9 +90,16 @@ sources:
 
   - name: OpenStreetMap (names and places, tasks M1, M3, M6 and M9)
     url: https://download.geofabrik.de/europe/cyprus-latest.osm.pbf
-    terms: ODbL 1.0
+    terms: ODbL 1.0 (https://www.openstreetmap.org/copyright)
+    allows: copying, passing on and changing the data
+    asks: the credit, and saying that the data is under the ODbL. What is made from the data and passed on keeps that licence
     credit: "© OpenStreetMap contributors, with a link to https://www.openstreetmap.org/copyright"
-    seen: null
+    where: >-
+      3d/places.json, made by tools/places.py (its rule is at the top of that file). 3d/CREDITS.md names the licence. The page credits it under
+      the search results and in the card of a place. Mapbox's own credit on the map names OpenStreetMap too.
+    note: the address forwards to europe/cyprus/cyprus-latest.osm.pbf. The extract covers the whole island. No key, 38 MB
+    read: 2026-12-26
+    seen: 2026-12-26  # extract of 25 December 2026: 1,920 places, 560 of them north of 35.23 N
 
   - name: Open-Meteo (weather where no station has a fresh reading; the forecast, task M4)
     urls: [https://api.open-meteo.com/v1/forecast, https://marine-api.open-meteo.com/v1/marine, https://air-quality-api.open-meteo.com/v1/air-quality]

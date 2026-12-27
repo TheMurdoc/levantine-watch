@@ -87,7 +87,10 @@ dialog button{margin-top:16px;min-height:44px;padding:0 20px;border:0;border-rad
   .layers{margin-top:8px}
   #top{top:62px;left:var(--gap);justify-content:flex-start;max-width:none} #side:not(.closed)~#top{display:none}
   #look button,#light button{padding:0 clamp(6px,2.6vw,10px)}
-  #card{top:auto;bottom:0;left:0;right:0;width:auto;max-height:52vh;border-radius:14px 14px 0 0;z-index:3}
+  #card{top:auto;bottom:0;left:0;right:0;width:auto;max-height:40vh;border-radius:14px 14px 0 0;z-index:3}
+  #map .mapboxgl-ctrl-bottom-left,#map .mapboxgl-ctrl-bottom-right{bottom:var(--card-height,0px)}
+  body:has(#card:not([hidden])) #dock{transform:translateY(calc(-1 * var(--card-height,0px)))}
+  body:has(#card:not([hidden])) #places{display:none}
 }
 </style>
 </head>
@@ -183,6 +186,11 @@ const LAYERS = {
 /* A feature is a plain script in 3d/, loaded after this one. It adds itself to LAYERS, SOURCES and CARDS, and puts a function here
    that adds its map layers. The function runs again after every change between satellite and map, which removes all layers. */
 const EXTRAS = [];
+/* What the search box (3d/search.js) finds in a layer's `items`. A feature adds its own with one line:
+     FINDS.stops = {kind: 'Bus stop', zoom: 16.5, names: s => [s.name, s.code]};
+   The first name is shown, all of them are searched. `kind` may be a function of the item. The search flies to the item's `lon` and `lat`, switches the layer on and shows
+   its card from CARDS. More, if needed: `pitch`, `items: () => [...]` for things that are in no layer, `open: item => ...` instead of the card. */
+const FINDS = {};
 const near = (lon, lat) => lon > BOUNDS[0][0] && lon < BOUNDS[1][0] && lat > BOUNDS[0][1] && lat < BOUNDS[1][1];
 
 function aircraftData() {
@@ -260,10 +268,14 @@ function refresh(...which) {
     make().forEach((data, n) => map.getSource(ids[n])?.setData(data));
   }
   rows();
+  document.dispatchEvent(new Event('layers-refreshed'));
 }
 
+/* The icons are drawn here and handed to the map as pixels, again after every change of look. `willReadFrequently` keeps such a canvas in memory: without it each
+   icon goes to the graphics chip and back, which took seconds on a computer without one and held up the whole page. */
+const PEN = {willReadFrequently: true};
 function icon(draw, size = 64) {
-  const c = el('canvas', {width: size, height: size}), g = c.getContext('2d');
+  const c = el('canvas', {width: size, height: size}), g = c.getContext('2d', PEN);
   g.translate(size / 2, size / 2); g.lineJoin = 'round'; draw(g);
   return g.getImageData(0, 0, size, size);
 }
@@ -286,7 +298,7 @@ const MARKS = {
   closed: g => g.fillRect(-14, -5, 28, 10),
   warning: g => { g.beginPath(); g.moveTo(0, -12); g.lineTo(0, 3); g.moveTo(0, 12); g.lineTo(0, 12.1); g.stroke(); },
 };
-const pill = edge => { const g = el('canvas', {width: 64, height: 40}).getContext('2d'); g.beginPath(); g.roundRect(1.5, 1.5, 61, 37, 14); g.fillStyle = 'rgba(10,17,25,.88)'; g.fill(); g.strokeStyle = edge; g.lineWidth = 2; g.stroke(); return g.getImageData(0, 0, 64, 40); };
+const pill = edge => { const g = el('canvas', {width: 64, height: 40}).getContext('2d', PEN); g.beginPath(); g.roundRect(1.5, 1.5, 61, 37, 14); g.fillStyle = 'rgba(10,17,25,.88)'; g.fill(); g.strokeStyle = edge; g.lineWidth = 2; g.stroke(); return g.getImageData(0, 0, 64, 40); };
 const wind = fill => icon(g => { const p = new Path2D('M0-24L13-6H5V22H-5V-6H-13Z'); g.strokeStyle = 'rgba(8,14,22,.85)'; g.lineWidth = 5; g.stroke(p); g.fillStyle = fill; g.fill(p); });
 
 /* ---------- the miniature ---------- */
@@ -583,6 +595,9 @@ function begin(token) {
     projection: 'mercator', hash: true, antialias: true, customAttribution: 'Aircraft: adsb.lol. GNSS: Wingbits. Notices: FAA. Sea warnings: SeaLagom. Cameras and roads: <a href="https://www.traffic4cyprus.org.cy/en/" target="_blank" rel="noopener">CyNAP</a>, Waze. Weather: Department of Meteorology, <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Air: <a href="https://www.airquality.dli.mlsi.gov.cy/" target="_blank" rel="noopener">Department of Labour Inspection</a>'});
   map.setPadding(padding);
   map.addControl(new mapboxgl.NavigationControl({visualizePitch: true}), 'top-right');
+  new ResizeObserver(([e]) => { document.body.style.setProperty('--card-height', e.target.offsetHeight + 'px'); }).observe($('#card'));
+  // on a phone the credits open at a button, right where the places are: the places move up and leave them free
+  new ResizeObserver(([e]) => { $('#dock').style.bottom = e.target.classList.contains('mapboxgl-compact-show') ? e.target.offsetHeight + 16 + 'px' : ''; }).observe($('#map .mapboxgl-ctrl-attrib'));
   map.on('error', e => { if (![401, 403].includes(e.error?.status)) return console.warn('Map:', e.error);
     if ($('#ask').open) return;
     if (MAPBOX_TOKEN) $('#trouble').hidden = false;
@@ -613,5 +628,6 @@ else if (MAPBOX_TOKEN || saved.get()) begin(MAPBOX_TOKEN || saved.get());
 else ask();
 </script>
 <!-- features: one <script src="3d/name.js"></script> for each, here -->
+<script src="3d/search.js"></script>
 </body>
 </html>

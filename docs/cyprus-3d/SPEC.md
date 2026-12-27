@@ -11,7 +11,7 @@ the streets. Everything on top is ours.
 | Traffic, enforcement cameras, reports of drivers | The same for the whole island, straight from their providers, and the CCTV cameras | works |
 | Real weather and air quality | Weather stations, air quality stations, a model's value where there is none | works |
 | – | Ships, aircraft, airspace notices, sea warnings, GNSS interference | works |
-| – | A search box | M1 |
+| – | A search box for places, ships, aircraft, cameras and stations | works |
 | – | Smooth on weak computers | M10 |
 | Moving cars | Cars by the real state of the traffic | M8 |
 | – | The next 24 hours on a slider | M4 |
@@ -32,6 +32,8 @@ the streets. Everything on top is ours.
 - Live in the page itself: ships (Open Waters AIS, every two minutes), traffic (Mapbox), cameras and road reports (National Access Point, DATEX II). Everything else comes
   from `data/live.json` and is as old as the collector's last run, often hours. The page shows that age.
 - Weather: a station's reading if it is younger than 90 minutes, otherwise Open-Meteo's value for now, in grey. The Department of Meteorology lists no station in the north.
+- Search: `3d/search.js` looks through `3d/places.json` (OpenStreetMap, made by `tools/places.py`, loaded when somebody first searches) and through the layers' `items`.
+  It asks no search service. A feature adds its own things with `FINDS`.
 - The address keeps the view: `#zoom/latitude/longitude/bearing/pitch`.
 - The Mapbox token is not in the repository. The workflow puts it in when it publishes. On any other computer the page asks for one.
 
