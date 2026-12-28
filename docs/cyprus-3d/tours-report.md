@@ -90,7 +90,7 @@ the text as it is on the map, then what its page says that the text does not, or
    See Saint Hilarion Castle. The page names the town of Kythrea, whose pass the castle guarded; the text leaves the town out, because it has two names.
 
 14. **Soli** (north of the buffer zone; tours: Ancient cities)
-   > An ancient city-kingdom on the coast of the Gulf of Morphou. It supplied Athens with timber and copper. An old tradition credits the Athenian statesman Solon with its plan and its name, but an inscription older than Solon already lists Soli among the ten city-kingdoms of Cyprus. Its theatre is Roman, and coins date it to 42 or 43 AD.
+   > An ancient city-kingdom on the coast of the Gulf of Morphou. It supplied Athens with timber and copper. An old tradition credits the Athenian statesman Solon with its plan and its name, but an inscription older than Solon already lists Soli among the ten city-kingdoms of Cyprus. Its theatre is Roman. Coins point to two dates: AD 42 or 43 and AD 66 to 70.
 
    The page says the site "was captured by Turkey during the 1974 invasion and is currently controlled by Northern Cyprus", and places it near "Karavostasi, southwest of Morphou (Guzelyurt)". The text says only "on the coast of the Gulf of Morphou", the English name of the bay, and names no town.
 
@@ -261,7 +261,7 @@ What a person should know about this table:
 | 12 | Bellapais Abbey | north | 63 | [Bellapais Abbey](https://en.wikipedia.org/wiki/Bellapais_Abbey) | Αββαείο Μπελαπάις · Bellapais Manastırı |
 | 13 | Choirokoitia (Khirokitia) | south | 55 | [Khirokitia](https://en.wikipedia.org/wiki/Khirokitia) | Χοιροκοιτία · Hirokitya |
 | 14 | Kolossi Castle | south | 67 | [Kolossi Castle](https://en.wikipedia.org/wiki/Kolossi_Castle) | Κάστρο Κολοσσίου · Koloş Kalesi |
-| 15 | Soli | north | 60 | [Soli, Cyprus](https://en.wikipedia.org/wiki/Soli,_Cyprus) | Σόλοι · Soli |
+| 15 | Soli | north | 65 | [Soli, Cyprus](https://en.wikipedia.org/wiki/Soli,_Cyprus) | Σόλοι · Soli |
 | 16 | Kantara Castle | north | 65 | [Kantara Castle](https://en.wikipedia.org/wiki/Kantara_Castle) | Κάστρο της Καντάρας · Kantara Kalesi |
 | 17 | Paphos Castle | south | 62 | [Paphos Castle](https://en.wikipedia.org/wiki/Paphos_Castle) | Κάστρο της Πάφου · Baf Kalesi |
 | 18 | Tombs of the Kings | south | 63 | [Tombs of the Kings (Paphos)](https://en.wikipedia.org/wiki/Tombs_of_the_Kings_(Paphos)) | Τάφοι των Βασιλέων · Kral Mezarları |
@@ -325,8 +325,8 @@ of it; all 39 show from zoom 14.3. Saint Hilarion and Bellapais give way to Kyre
    visitor may want to know: that Saint Barnabas lost its monks, that Antiphonitis lost paintings. Say so in neutral words, or stay silent? Antiphonitis is the hardest case.
 3. **Kourion** lies in a British base area. The text does not say so. Should it?
 4. **Greek and Turkish names.** The search box uses Wikidata's labels; the card does not show them. Show them once somebody who reads both has checked the list in the last table?
-5. **The search list.** A landmark that is also a place in `3d/places.json` appears twice, as "Kyrenia Castle · Castle" and as "Kyrenia Castle · Landmark", the plain place first.
-   Putting landmarks first, or hiding the plain place, would change how the search of task M1 orders its results.
+5. **The search list.** Matching place entries now lead to one landmark card, retaining the place's search names and rank. The match is by identical coordinates,
+   or, for castles, ancient sites and monasteries, a shared name within 60 metres. Check the grounds and building of Hala Sultan Tekke in particular.
 6. **The views.** Mapbox refused the token for the test page (status 403), so no view of a stop has been seen. If the token is limited to the published address, the views can be
    checked there after publishing; or allow `http://page.test` for the token, so that `look.js` works again.
 7. **Pace.** A stop lasts 0.42 seconds a word and 4 seconds more (about 30 seconds for 60 words), and the map turns 3.5 degrees a second. A whole tour takes about seven minutes.
@@ -335,11 +335,10 @@ of it; all 39 show from zoom 14.3. Saint Hilarion and Bellapais give way to Kyre
    no room for all of them on a small screen.
 9. **Read aloud** may send the text to the maker of the browser, where the browser makes its voices on a server. The text is public. If that is not wanted, the button must go.
 10. **A fourth tour** of the walled towns would give the six landmarks that are in no tour a place.
-11. **Two names for one place.** Three of the nine landmarks with a model are named differently in the two files: "Büyük Han (Great Inn)" here and "Great Inn" there, "Othello
+11. **Two names for one place.** Four of the nine landmarks with a model are named differently in the two files: "Büyük Han (Great Inn)" here and "Great Inn" there, "Othello
     Castle" and "Othello's Tower", and the two mosques with and without the name of the former cathedral. The page shows the name of this list wherever both layers are on.
     Choose one name for each and put it in both files.
 12. **Greek and Turkish names on the card.** For these nine the card now shows the Greek and Turkish names of `3d/models.json`, as the model's card did on `main`. They differ
     in places from Wikidata's labels in this list ("Kolossi Kalesi" there, "Koloş Kalesi" here; "Πύργος του Οθέλλου" there, "Κάστρο της Αμμοχώστου" here). The other thirty
     landmarks still show no Greek or Turkish name. See decision 4.
 13. **A ride in a tour.** Should a tour stop for a ride with a bus or a ship? It would make the tours depend on the hour: see "Left out".
-

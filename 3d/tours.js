@@ -35,7 +35,7 @@
     #tour{position:static;display:flex;flex-direction:column;max-height:40vh;padding:10px 14px 12px}
     #tour .text{min-height:3em;overflow:auto;margin-bottom:8px}      /* a long text scrolls; the keys under it stay in sight */
     #tour .where{margin:0;color:var(--dim);font-size:12px}
-    #tour h2{margin:2px 0 6px;font:700 16px/1.3 var(--mono);overflow-wrap:anywhere}
+    #tour h2{margin:2px 0 6px;font:700 16px/1.3 var(--mono);overflow-wrap:anywhere;max-height:3.9em;overflow:auto}
     #tour .keys{display:flex;flex-wrap:wrap;gap:6px;flex:none}
     #tour .keys button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:none;white-space:nowrap}
     #tour .keys button:hover{background:var(--panel-2)}
@@ -100,6 +100,7 @@
   function begin(t) {
     if (!map) return;
     open(false); stopTour();                      // the page's own tour, if it runs
+    aloud = false;
     now = {tour: t, i: 0, playing: true, done: false};
     to(0, true); hold.focus();
   }

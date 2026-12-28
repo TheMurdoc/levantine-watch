@@ -76,7 +76,18 @@
     if (m) { modelCard({...m, name: l.name}); $('#card .kind').before(el('p', {className: 'kind', textContent: 'Landmark'}), ...L.story(l)); }       // our text first, then the model's card
     else { card(l.name, 'Landmark', []); $('#card').append(...L.story(l)); if (M()?.on && !M().items && !M().lost) M().start?.(); }
   };
-  if (modelCard) CARDS.models = m => { const l = L.on && L.find(m.id); if (l) CARDS.landmarks(l); else { shown = null; modelCard(m); } };
+  if (modelCard) CARDS.models = m => {
+    const l = L.on && L.find(m.id);
+    if (l) return CARDS.landmarks(l);
+    shown = null; modelCard(m);
+    if (L.on && loading && !L.items.length) {
+      const heading = $('#card h2');
+      loading.then(() => {
+        const late = L.find(m.id);
+        if (late && L.on && M().on && !$('#card').hidden && heading === $('#card h2')) CARDS.landmarks(late);
+      });
+    }
+  };
   FINDS.landmarks = {kind: 'Landmark', zoom: l => l.view[0], names: l => { const m = model(l); return [l.name, l.names?.el, l.names?.tr, ...(m ? [m.name, m.el, m.tr] : [])]; }};
   if (modelNames) FINDS.models.names = m => L.find(m.id) ? [] : modelNames(m);
   document.addEventListener('layers-refreshed', () => {

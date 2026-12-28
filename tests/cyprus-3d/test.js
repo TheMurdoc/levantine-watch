@@ -170,8 +170,11 @@ T('search: four spellings find Nicosia, the zoom fits the kind, both sides alike
   await ask(page, 'nicosia'); await page.keyboard.press('Enter'); await page.waitForTimeout(600); assert(close(await view(page), 33.364, 35.175, 12.5), String(await view(page)));
   const t = await cardText(page); assert.match(t, /Nicosia\s+City\s+English\s+Nicosia\s+Greek\s+Λευκωσία\s+Turkish\s+Lefkoşa\s+Source\s+© OpenStreetMap contributors, ODbL/); assert.equal(await page.locator('.mapboxgl-marker').count(), 1);
   assert.deepEqual(await page.evaluate(() => [document.querySelector('#q').value, document.querySelector('#q').ariaExpanded, document.querySelector('#found').hidden]), ['Nicosia', 'false', true]);
-  assert.match((await ask(page, 'girne kalesi'))[0], /^Kyrenia Castle \| Castle/); await page.keyboard.press('Enter'); await page.waitForTimeout(600); assert(close(await view(page), 33.322, 35.342, 16.6), 'a castle from nearer than a town: ' + await view(page));
-  assert.equal(await page.locator('.mapboxgl-marker').count(), 1, 'one pin, at the last place');
+  assert.deepEqual(await ask(page, 'girne kalesi'), ['Kyrenia Castle | Landmark']); await page.keyboard.press('Enter'); await page.waitForTimeout(600); assert(close(await view(page), 33.322, 35.342, 15.9), 'the landmark zoom: ' + await view(page));
+  assert.match(await cardText(page), /Research suggests/);
+  assert.equal(await page.locator('.mapboxgl-marker').count(), 0, 'no second pin over the landmark');
+  for (const q of ['Kolossi Castle', 'Castle of Kolossi', 'Κάστρο του Κολοσσιού']) assert.deepEqual(await ask(page, q), ['Kolossi Castle | Landmark']);
+  assert.deepEqual(await ask(page, 'Hala Sultan Tekkesi'), ['Hala Sultan Tekke | Landmark']);
 });
 T('search: a ship, an aircraft, a camera and a station open their cards; a town comes before a ship of the same name', {calm: true, files: {'3d/places.json': MADE_UP, '3d/landmarks.json': LANDMARKS}}, async page => {
   await loaded(page);
@@ -594,6 +597,20 @@ T('tour with reduced motion: it jumps and does not circle', {calm: true, files: 
 const VOICE = voices => h => h.replace('<script>\n/* To publish', `<script>window.told = []; window.hushed = 0; Object.defineProperty(window, 'speechSynthesis', {configurable: true, value: {q: [], getVoices: () => ${voices}, addEventListener() {},
   speak(u) { told.push(u.text + ' [' + u.lang + ']'); this.q.push(u); if (this.q.length === 1) this.run(); }, run() { const u = this.q[0]; if (u) this.t = setTimeout(() => { this.q.shift(); u.onend?.(); this.run(); }, window.slow || 60); }, cancel() { hushed++; clearTimeout(this.t); this.q = []; }}});
   window.SpeechSynthesisUtterance = function (text) { this.text = text; };</script><script>\n/* To publish`);
+T('review: a new tour does not speak without consent, even after a narrated tour', {calm: true, files: MADE, edit: VOICE("[{lang:'en'}]")}, async page => {
+  await startTour(page, 'First tour'); await page.click('#tour button:has-text("Read aloud")');
+  await page.click('#tour button:has-text("Stop")'); await page.evaluate(() => told.length = 0);
+  await startTour(page, 'Second tour'); assert.deepEqual(await page.evaluate(() => told), []);
+});
+T('review: a long landmark name cannot push Stop out of reach at 320px', {size: {width:320,height:568}, touch:true, calm:true, edit:VOICE("[{lang:'en'}]"),
+  files:{...MADE, '3d/tours.json':[{title:'Long tour', stops:[{...DELTA, name:'<b>Κάστρο İstanbul</b> '.repeat(200)}]}]}}, async page => {
+  await startTour(page, 'Long tour');
+  assert.equal(await page.locator('#tour h2 b').count(), 0);
+  assert(await page.evaluate(() => {
+    const b = document.querySelector('#tour button:last-child'), r = b.getBoundingClientRect();
+    return document.elementFromPoint(r.x + 10, r.y + 10) === b;
+  }), 'Stop is outside the panel or covered');
+});
 T('read aloud: off until it is pressed; then each stop is spoken and the tour moves on when the voice has finished', {files: MADE, edit: VOICE("[{lang: 'el-GR', default: true}, {lang: 'en-GB'}]")}, async page => {
   await startTour(page, 'First tour', .25); const read = page.locator('#tour button', {hasText: 'Read aloud'}); assert.equal(await read.isVisible(), true); assert.equal(await read.getAttribute('aria-pressed'), 'false');
   assert.equal(await page.evaluate(() => document.querySelector('#tour .text').getAttribute('aria-live')), 'polite'); await page.waitForTimeout(700); assert.deepEqual(await page.evaluate(() => told), [], 'it spoke before anybody asked');
@@ -644,6 +661,13 @@ T('a landmark with a model: one pin, one name, one card and one line in the sear
   await page.click('#card .close'); await page.mouse.click(x, y); let t = await cardText(page); assert.match(t, /Kolossi Castle\s+Tower of the Knights Hospitaller[\s\S]*Our own model, simplified/); assert.equal(await page.locator('#card .story').count(), 0, 'without the layer of landmarks the model has its own card');
   await page.click(LM_ROW); await page.click(MODELS); await until(page, () => map.queryRenderedFeatures({layers: ['landmarks']}).some(f => !f.properties.up)); [[pins]] = await names(); assert.equal(pins, 'Kolossi Castle', 'without the models the pin stands on the ground');
   await page.evaluate(() => CARDS.landmarks(LAYERS.landmarks.find('kolossi'))); t = await cardText(page); assert.match(t, /Kolossi Castle\s+Landmark[\s\S]*Our own words/); assert.doesNotMatch(t, /Our own model/, 'without the models the landmark has its own card');
+});
+T('M3: a model already open when its landmark arrives gains the story', {edit: h => h.replace("const r = await fetch(url,", "if (url === '3d/landmarks.json') await new Promise(r => window.releaseLandmarks = r); const r = await fetch(url,")}, async page => {
+  await page.evaluate(() => LAYERS.models.start());
+  await page.waitForFunction(() => LAYERS.models.items && window.releaseLandmarks);
+  await page.evaluate(() => { CARDS.models(LAYERS.models.items.find(m => m.id === 'selimiye')); releaseLandmarks(); });
+  await page.evaluate(() => LAYERS.landmarks.load());
+  assert.match(await cardText(page), /Saint Sophia\)\s+Landmark\s+Built as the Cathedral[\s\S]*Our own model/);
 });
 T('a landmark whose model arrives later: the card that is open gets the model as soon as it is known', {files: {'3d/places.json': MADE_UP}}, async page => {
   await page.waitForFunction(() => LAYERS.landmarks.items.length > 0); assert.equal(await page.evaluate(() => !!LAYERS.models.items), false, 'the models are asked for before anybody needs them');
