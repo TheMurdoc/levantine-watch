@@ -533,7 +533,7 @@ async function tour() {
   }
   if (mine === touring || !touring) stopTour();
 }
-function stopTour() { touring++; const b = $('#places').lastChild; if (b.textContent === 'Stop') { b.textContent = 'Tour'; map.stop(); } }
+function stopTour() { touring++; const b = $('#places').lastChild; if (b.textContent === 'Stop') { b.textContent = 'Tour'; map.stop(); } document.dispatchEvent(new Event('tour-stopped')); }      // 3d/tours.js pauses its tour then
 
 function card(title, kind, facts, text) {
   $('#card').replaceChildren(el('button', {className: 'close', textContent: '×', ariaLabel: 'Close', onclick: () => { $('#card').hidden = true; }}), el('h2', {textContent: title}), el('p', {className: 'kind', textContent: kind}),
@@ -597,7 +597,8 @@ function begin(token) {
   map.addControl(new mapboxgl.NavigationControl({visualizePitch: true}), 'top-right');
   new ResizeObserver(([e]) => { document.body.style.setProperty('--card-height', e.target.offsetHeight + 'px'); }).observe($('#card'));
   // on a phone the credits open at a button, right where the places are: the places move up and leave them free
-  new ResizeObserver(([e]) => { $('#dock').style.bottom = e.target.classList.contains('mapboxgl-compact-show') ? e.target.offsetHeight + 16 + 'px' : ''; }).observe($('#map .mapboxgl-ctrl-attrib'));
+  new ResizeObserver(([e]) => { const open = e.target.classList.contains('mapboxgl-compact-show'); $('#dock').style.bottom = open ? e.target.offsetHeight + 16 + 'px' : '';
+    document.body.style.setProperty('--credits', (open ? e.target.offsetHeight : 0) + 'px'); }).observe($('#map .mapboxgl-ctrl-attrib'));      // --credits: how high the opened credits are, for whatever must end above them
   map.on('error', e => { if (![401, 403].includes(e.error?.status)) return console.warn('Map:', e.error);
     if ($('#ask').open) return;
     if (MAPBOX_TOKEN) $('#trouble').hidden = false;
@@ -630,5 +631,7 @@ else ask();
 <!-- features: one <script src="3d/name.js"></script> for each, here -->
 <script src="3d/search.js"></script>
 <script src="3d/buses.js"></script>
+<script src="3d/landmarks.js"></script>
+<script src="3d/tours.js"></script>
 </body>
 </html>

@@ -113,9 +113,10 @@ T('every place goes where it says', {calm: true}, async page => {
   const n = await page.evaluate(() => PLACES.length); assert.equal(n, 10);
   for (let i = 1; i < n; i++) { await page.locator('#places button').nth(i).click(); const [p, c, z] = await page.evaluate(i => [PLACES[i], map.getCenter().toArray(), map.getZoom()], i); assert(Math.abs(p[1] - c[0]) < .02 && Math.abs(p[2] - c[1]) < .02 && Math.abs(p[3] - z) < .05, [p, c, z].join(' ')); assert.equal(await page.locator('#places button').nth(i).getAttribute('aria-pressed'), 'true'); }
 });
-T('the tour starts, stops at the button, and stops when the map is touched', {}, async page => {
-  const b = page.locator('#places button').last(); await b.click(); assert.equal(await b.innerText(), 'Stop'); await page.waitForTimeout(700); await b.click(); assert.equal(await b.innerText(), 'Tour');
-  await b.click(); await page.waitForTimeout(500); await page.mouse.move(700, 400); await page.mouse.down(); await page.mouse.up(); assert.equal(await b.innerText(), 'Tour'); await page.waitForTimeout(300); assert(!await page.evaluate(() => map.isMoving()));
+T('round the island: the old tour starts from the list, stops at the button, and stops when the map is touched', {}, async page => {
+  const b = page.locator('#places button').last(), round = page.locator('#tours button', {hasText: 'Round the island'});
+  await b.click(); await round.click(); assert.equal(await b.innerText(), 'Stop'); assert.equal(await page.isVisible('#tours'), false); assert.equal(await page.isVisible('#tour'), false); await page.waitForTimeout(700); await b.click(); assert.equal(await b.innerText(), 'Tour');
+  await b.click(); await round.click(); await page.waitForTimeout(500); await page.mouse.move(700, 400); await page.mouse.down(); await page.mouse.up(); assert.equal(await b.innerText(), 'Tour'); await page.waitForTimeout(300); assert(!await page.evaluate(() => map.isMoving()));
 });
 T('without the dashboard data: ships still come', {noLive: true}, async page => { const t = await page.innerText('.layers'); assert.match(t, /Aircraft\s+not available/); assert.match(t, /Ships\s+now\s+3\b/); });
 T('without Open Waters: the dashboard ships, with their own credit', {noShips: true}, async page => { const t = await page.innerText('.layers'); assert.match(t, /Ships\s+3 h ago\s+1\b/); assert.match(await page.innerText('#credit'), /Data Docked/); });
@@ -153,6 +154,13 @@ const loaded = async page => { await page.fill('#q', 'qqqq'); await page.waitFor
 const ask = async (page, q) => { await page.fill('#q', q); return listed(page); };
 const view = page => page.evaluate(() => [...map.getCenter().toArray(), map.getZoom()]);
 const close = (v, lon, lat, zoom) => Math.abs(v[0] - lon) < .02 && Math.abs(v[1] - lat) < .02 && (zoom == null || Math.abs(v[2] - zoom) < .05);
+const text = n => Array.from({length: n}, (_, i) => 'word' + i).join(' ') + '.';
+const LANDMARKS = [
+  {id: 'a', name: 'Alpha Castle', names: {el: 'Κάστρο Άλφα', tr: 'Alfa Kalesi'}, c: [33.3, 35.0], view: [15, 60, 10], text: 'Alpha was built first. ' + text(30), source: 'https://en.wikipedia.org/wiki/Alpha'},
+  {id: 'b', name: 'Beta <b>Gate</b>', c: [33.303, 35.001], view: [16, 60, 0], text: 'Beta <img src=x onerror=window.hacked=1> stands beside it. ' + text(30), source: 'https://example.org/beta'},
+  {id: 'c', name: 'Gamma Abbey', c: [33.9, 35.3], view: [14, 50, -20], text: 'Gamma lies far away. ' + text(30), source: 'https://en.wikipedia.org/wiki/Gamma'},
+  {id: 'bad', name: 'No source', c: [33.5, 35.1], view: [15, 60, 0], text: text(30)}, {id: 'a', name: 'Alpha again', c: [33.5, 35.1], view: [15, 60, 0], text: text(30), source: 'https://example.org/twice'},
+  {id: 'far', name: 'Not on the island', c: [10, 50], view: [15, 60, 0], text: text(30), source: 'https://example.org/far'}];
 const MADE_UP = [{n: {en: 'Big Cargo', el: 'Μπιγκ Κάργκο'}, k: 'town', c: [33.5, 35.0]}, {n: {en: 'Sea Road'}, k: 'village', c: [33.1, 34.9]}, {n: {en: 'Old Fort', tr: 'Eski Kale'}, k: 'castle', c: [33.2, 35.3]}, {n: {el: 'Κάτι'}, k: 'no such kind', c: [33, 35]}];
 T('search: four spellings find Nicosia, the zoom fits the kind, both sides alike', {calm: true}, async page => {
   await loaded(page);
@@ -165,7 +173,7 @@ T('search: four spellings find Nicosia, the zoom fits the kind, both sides alike
   assert.match((await ask(page, 'girne kalesi'))[0], /^Kyrenia Castle \| Castle/); await page.keyboard.press('Enter'); await page.waitForTimeout(600); assert(close(await view(page), 33.322, 35.342, 16.6), 'a castle from nearer than a town: ' + await view(page));
   assert.equal(await page.locator('.mapboxgl-marker').count(), 1, 'one pin, at the last place');
 });
-T('search: a ship, an aircraft, a camera and a station open their cards; a town comes before a ship of the same name', {calm: true, files: {'3d/places.json': MADE_UP}}, async page => {
+T('search: a ship, an aircraft, a camera and a station open their cards; a town comes before a ship of the same name', {calm: true, files: {'3d/places.json': MADE_UP, '3d/landmarks.json': LANDMARKS}}, async page => {
   await loaded(page);
   assert.deepEqual(await ask(page, 'big cargo'), ['Big Cargo | Town · Μπιγκ Κάργκο', 'BIG CARGO | Cargo ship']); assert.deepEqual(await ask(page, 'sea road'), ['Sea Road | Village', 'Sea Road EB <b>bold</b> | Speed and red-light camera']);
   await page.keyboard.press('Enter'); assert.match(await cardText(page), /Sea Road\s+Village\s+Source\s+© OpenStreetMap/, 'one name of unknown language: no language is claimed'); await ask(page, 'sea road');
@@ -475,6 +483,133 @@ T('search: a line is found before the layer is on, a stop once it is, in Greek a
   assert.deepEqual(await ask(page, 'beta'), ['Beta <b>Street</b> | Bus stop', 'Line 20 | Bus line of Intercity Buses: Beta - Delta']); assert.equal(await page.locator('#found b b').count(), 0);
   await page.keyboard.press('Enter'); await until(page, ([lon, lat]) => Math.abs(map.getCenter().lng - lon) < .02 && Math.abs(map.getCenter().lat - lat) < .02 && Math.abs(map.getZoom() - 16.5) < .05 && !document.querySelector('#card').hidden, B); assert(close(await view(page), ...B, 16.5), String(await view(page)));
   assert.match(await cardText(page), /Beta <b>Street<\/b>\s+Bus stop 102\. Next departures by timetable, not GPS\s+08:03\s+Line 20/); assert.equal(await page.evaluate(() => map.getSource('buses-route').serialize().data.features.length), 0, 'the line went with its card');
+});
+
+/* ---------- landmarks (3d/landmarks.js) and tours (3d/tours.js). Made-up landmarks and tours, except in the two tests that read the real files ---------- */
+const DELTA = {name: 'Delta Bridge', c: [33.6, 34.95], view: [14, 50, 90], text: 'Delta is no landmark. ' + text(30), source: 'https://example.org/delta'};
+const TOURS = [{title: 'First tour', stops: ['a', 'c', DELTA, 'missing', {name: 'Half a stop'}]}, {title: 'Second tour', stops: ['c', 'a']}, {title: 'Nothing left', stops: ['missing']}, {stops: ['a']}];
+const MADE = {'3d/landmarks.json': LANDMARKS, '3d/tours.json': TOURS}, LM_ROW = '.layer:has-text("Landmarks")', TOUR = '#places button:last-child';
+const tourSays = page => page.evaluate(() => document.querySelector('#tour').hidden ? null : [document.querySelector('#tour .where').textContent, document.querySelector('#tour h2').textContent, document.querySelector('#tour button:nth-child(2)').textContent].join(' | '));
+const startTour = async (page, name, pace) => { if (pace) await page.evaluate(p => { LAYERS.landmarks.pace = p; }, pace); await page.click(TOUR); await page.locator('#tours button', {hasText: name}).click(); };
+const reaches = (page, re) => page.waitForFunction(re => new RegExp(re).test(document.querySelector('#tour .where').textContent), re.source, {timeout: 15000}).catch(async () => assert.fail(`the tour never said ${re}: ` + await tourSays(page)));
+T('landmarks: on from the start, fewer from afar, a click shows the text and its source, the credit while the layer is on, both looks', {files: MADE}, async page => {
+  await page.waitForFunction(() => LAYERS.landmarks.items.length > 0); assert.match(await page.innerText(LM_ROW), /Landmarks\s+our short texts, facts from Wikipedia\s+3$/);
+  assert.deepEqual(await page.evaluate(() => LAYERS.landmarks.items.map(l => [l.id, l.name, l.from > 0])), [['a', 'Alpha Castle', false], ['b', 'Beta <b>Gate</b>', true], ['c', 'Gamma Abbey', true]], 'what is not a landmark is left out, the others stay');
+  const seen = () => page.evaluate(() => map.queryRenderedFeatures({layers: ['landmarks']}).map(f => LAYERS.landmarks.items[f.properties.i].id).sort().join());
+  assert.equal(await page.evaluate(() => map.getLayoutProperty('landmarks', 'visibility')), 'visible');
+  await jump(page, {center: [33.5, 35.1], zoom: 8.5, pitch: 0, bearing: 0}); await page.waitForTimeout(600); assert.equal(await seen(), 'a,c', 'two pins 300 m apart are one pin from afar');
+  await jump(page, {center: [33.3015, 35.0005], zoom: 15, pitch: 0, bearing: 0}); await page.waitForTimeout(600); assert.equal(await seen(), 'a,b');
+  await page.mouse.click(...(await at(page, 33.303, 35.001)).map((v, i) => v - i * 8));       // the pin stands on its place: a little above it
+  const t = await cardText(page); assert.match(t || '', /Beta <b>Gate<\/b>\s+Landmark\s+Beta <img src=x onerror=window\.hacked=1> stands beside it\.[\s\S]*Our own words\. Facts: example\.org\. Place: © OpenStreetMap contributors\./);
+  assert.deepEqual(await page.evaluate(() => [window.hacked, document.querySelectorAll('#card img, #card b').length, document.querySelector('#card .from a').href]), [undefined, 0, 'https://example.org/beta']);
+  await page.evaluate(() => CARDS.landmarks(LAYERS.landmarks.find('a'))); assert.match(await cardText(page), /Alpha Castle\s+Landmark\s+Alpha was built first\.[\s\S]*Facts: Wikipedia\./); assert.doesNotMatch(await cardText(page), /Κάστρο|Kalesi/);
+  const credit = () => page.evaluate(() => document.querySelector('.mapboxgl-ctrl-attrib').textContent);
+  assert.match(await credit(), /Landmarks: © OpenStreetMap contributors, ODbL, and Wikipedia/); assert.equal(await page.locator('.mapboxgl-ctrl-attrib a[href="https://www.openstreetmap.org/copyright"]').count(), 1);
+  await page.locator('#look button', {hasText: 'Satellite'}).click(); await page.waitForFunction(() => ready && map.getLayer('landmarks') && map.querySourceFeatures('landmarks').length > 0, null, {timeout: 20000}); assert.equal(await seen(), 'a,b');
+  await page.click(LM_ROW); assert.equal(await page.evaluate(() => map.getLayoutProperty('landmarks', 'visibility')), 'none'); await page.waitForFunction(() => !/Landmarks:/.test(document.querySelector('.mapboxgl-ctrl-attrib').textContent), null, {timeout: 10000});
+});
+T('landmarks and tours: without the files the row and the list say so, and the old tour is still there', {files: {'3d/landmarks.json': 'no list', '3d/tours.json': 'no list'}}, async (page, log) => {
+  await page.waitForFunction(() => LAYERS.landmarks.lost); assert.match(await page.innerText(LM_ROW), /Landmarks\s+not available\s*$/);
+  await page.click(TOUR); await page.waitForFunction(() => /could not be loaded/.test(document.querySelector('#tours').textContent)); assert.equal(await page.locator('#tours button').count(), 1);
+  await page.locator('#tours button').click(); assert.equal(await page.innerText(TOUR), 'Stop'); await page.click(TOUR);
+  await page.click(LM_ROW); await page.click(LM_ROW); await page.waitForFunction(() => LAYERS.landmarks.lost); assert.equal(log.asked.filter(u => u.endsWith('3d/landmarks.json')).length >= 3, true, 'switched on again, it asks again');
+});
+T('the real landmarks and tours: sound, drawn, and found', {calm: true}, async page => {
+  await page.click(TOUR); await page.waitForFunction(() => document.querySelectorAll('#tours button').length > 3);
+  const [list, tours] = await page.evaluate(async () => [await get('3d/landmarks.json'), await get('3d/tours.json')]), by = Object.fromEntries(list.map(l => [l.id, l]));
+  assert(list.length >= 20 && Object.keys(by).length === list.length && tours.length >= 3); assert.equal(await page.evaluate(() => LAYERS.landmarks.items.length), list.length, 'the page left a landmark out');
+  for (const l of [...list, ...tours.flatMap(t => t.stops.filter(s => typeof s !== 'string'))]) { const n = l.text.split(/\s+/).length;
+    assert(n >= 30 && n <= 80, `${l.name}: ${n} words`); assert(/^https:\/\//.test(l.source) && l.c[0] > 32.2 && l.c[0] < 34.7 && l.c[1] > 34.5 && l.c[1] < 35.75 && l.view.length === 3 && l.view[0] >= 12 && l.view[0] <= 17.5 && l.view[1] <= 80, l.name); assert(!/[<>]|https?:/.test(l.name + l.text), l.name);
+    assert(!/\b(TRNC|KKTC|occupied|pseudo|so-called|invasion|intervention|peace operation|liberat|Northern Cyprus|illegal|Green Line|Attila)\b/i.test(l.text), l.name + ': a word that one side would not accept'); }
+  const first = new Set(tours.map(t => t.stops[0]));
+  for (const t of tours) { assert(t.title && t.stops.length >= 8 && t.stops.length <= 12, t.title); const stops = t.stops.map(s => typeof s === 'string' ? by[s] : s); assert(stops.every(Boolean), t.title + ': a stop that is no landmark'); assert.equal(new Set(stops).size, stops.length);
+    const north = stops.filter(s => s.osm && ['kyrenia', 'hilarion', 'buffavento', 'kantara', 'bellapais', 'antiphonitis', 'apostolos', 'barnabas', 'salamis', 'enkomi', 'soli', 'othello', 'kyrenia-gate'].some(k => s.id.includes(k))).length; assert(north >= 3 && stops.length - north >= 3, `${t.title}: ${north} of ${stops.length} stops north of the buffer zone`); }
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#tours button')].map(b => b.firstChild.textContent)), [...tours.map(t => t.title), 'Round the island']);
+  const shown = z => page.evaluate(z => LAYERS.landmarks.items.filter(l => l.from <= z).length, z); assert((await shown(9.3)) >= 10 && (await shown(9.3)) <= list.length * .7, 'seen from afar: ' + await shown(9.3)); assert.equal(await shown(15), list.length);
+  await page.keyboard.press('Escape'); await loaded(page);
+  assert.match((await ask(page, 'kolossi castle')).join(), /Kolossi Castle \| Landmark/); assert.match((await ask(page, 'saint sophia')).join(), /Selimiye Mosque \(Saint Sophia\) \| Landmark/); assert.match((await ask(page, 'selimiye camii')).join(), /Selimiye Mosque \(Saint Sophia\) \| Landmark/);
+  assert.match((await ask(page, 'κάστρο της κερύνειας')).join(), /Kyrenia Castle \| Landmark/);
+});
+T('search: a landmark by its English, Greek and Turkish name; it opens its text and flies to its own zoom', {calm: true, files: {...MADE, '3d/places.json': MADE_UP}}, async page => {
+  await loaded(page); await page.waitForFunction(() => LAYERS.landmarks.items.length > 0);
+  assert.deepEqual(await ask(page, 'alpha'), ['Alpha Castle | Landmark']); assert.deepEqual(await ask(page, 'καστρο αλφα'), ['Alpha Castle | Landmark']); assert.deepEqual(await ask(page, 'alfa kal'), ['Alpha Castle | Landmark']); assert.deepEqual(await ask(page, 'beta'), ['Beta <b>Gate</b> | Landmark']); assert.equal(await page.locator('#found b b').count(), 0);
+  await page.click(LM_ROW); await ask(page, 'gamma ab'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
+  assert.match(await cardText(page), /Gamma Abbey\s+Landmark\s+Gamma lies far away\./); assert(close(await view(page), 33.9, 35.3, 14), String(await view(page))); assert.equal(await page.evaluate(() => LAYERS.landmarks.on && map.getLayoutProperty('landmarks', 'visibility')), 'visible', 'what was found is switched on');
+});
+T('tour: the button opens a list; a tour flies to each stop, circles, shows its text and moves on; back, next, pause, continue, stop', {files: MADE}, async page => {
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('#tours').hidden, document.querySelector('#tour').hidden, document.querySelector('#places button:last-child').ariaExpanded]), [true, true, 'false']);
+  await page.focus(TOUR); await page.keyboard.press('Enter'); await page.waitForFunction(() => document.querySelectorAll('#tours button').length === 3);
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#tours button')].map(b => b.innerText.replace(/\s*\n\s*/g, ' | '))), ['First tour | 3 stops, with a short text at each', 'Second tour | 2 stops, with a short text at each', 'Round the island | the towns from above, without texts']);
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('#places button:last-child').ariaExpanded, document.activeElement.textContent.slice(0, 10)]), ['true', 'First tour']);
+  await page.keyboard.press('Escape'); assert.deepEqual(await page.evaluate(() => [document.querySelector('#tours').hidden, document.activeElement.textContent]), [true, 'Tour']);
+  await page.evaluate(() => { LAYERS.landmarks.pace = .25; }); await page.keyboard.press('Enter'); await page.keyboard.press('Enter');       // the first tour
+  // every picture drawn while the map stands over the first stop: when, and which way it looks. The page keeps the list, so a busy computer that asks late still gets the whole turn
+  await page.evaluate(() => { window.round = []; map.on('render', () => { const c = map.getCenter(); if (Math.abs(c.lng - 33.3) < 1e-3 && Math.abs(c.lat - 35.0) < 1e-3 && map.getBearing() > 9.9999 && document.querySelector('#tour .where').textContent.endsWith('1 of 3')) round.push([performance.now(), map.getBearing()]); }); });
+  assert.equal(await tourSays(page), 'First tour · 1 of 3 | Alpha Castle | Pause'); assert.match(await page.innerText('#tour'), /Alpha was built first\.[\s\S]*Our own words\. Facts: Wikipedia\. Place: © OpenStreetMap contributors\./); assert.equal(await page.isVisible('#tours'), false);
+  assert.deepEqual(await page.evaluate(() => [document.activeElement.textContent, document.querySelector('#tour button').disabled, map.isMoving(), document.body.classList.contains('touring')]), ['Pause', true, true, true]);
+  await page.waitForFunction(() => map.getBearing() > 10.3, null, {timeout: 15000}).catch(() => assert.fail('it does not circle'));
+  const v = await page.evaluate(() => [...map.getCenter().toArray(), map.getZoom(), map.getPitch(), map.getBearing()]); assert(close(v, 33.3, 35.0, 15) && Math.abs(v[3] - 60) < 1 && v[4] < 30, 'it circles before it has arrived: ' + v);
+  await page.waitForFunction(() => round.length > 1 && round.at(-1)[1] > round[0][1] + 3, null, {timeout: 15000}).catch(async () => assert.fail('it does not go on round: ' + await tourSays(page) + ' ' + await page.evaluate(() => JSON.stringify(round.slice(-3)))));
+  const rate = await page.evaluate(() => (round.at(-1)[1] - round[0][1]) / (round.at(-1)[0] - round[0][0]) * 1000); assert(rate > 2.5 && rate < 4.5, 'not slowly round: degrees a second ' + rate + ' ' + await page.evaluate(() => JSON.stringify(round.map(r => [Math.round(r[0]), +r[1].toFixed(3)]))));
+  await reaches(page, /2 of 3$/); assert.equal(await tourSays(page), 'First tour · 2 of 3 | Gamma Abbey | Pause'); assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Pause', 'the focus stays where it was');
+  await page.click('#tour button:has-text("Next")'); assert.equal(await tourSays(page), 'First tour · 3 of 3 | Delta Bridge | Pause'); assert.match(await page.innerText('#tour'), /Delta is no landmark\.[\s\S]*Facts: example\.org\./); assert.equal(await page.isDisabled('#tour button:has-text("Next")'), true);
+  await page.click('#tour button:has-text("Back")'); assert.equal(await tourSays(page), 'First tour · 2 of 3 | Gamma Abbey | Pause');
+  await page.click('#tour button:has-text("Pause")'); assert.equal(await tourSays(page), 'First tour · 2 of 3 · paused | Gamma Abbey | Continue'); await page.waitForTimeout(300); assert.equal(await page.evaluate(() => map.isMoving()), false, 'paused, and it still moves');
+  await page.click('#tour button:has-text("Next")'); assert.equal(await tourSays(page), 'First tour · 3 of 3 · paused | Delta Bridge | Continue'); await page.waitForFunction(() => !map.isMoving(), null, {timeout: 15000});
+  assert(close(await view(page), 33.6, 34.95, 14), 'Next did not fly while paused'); const still = await page.evaluate(() => map.getBearing()); await page.waitForTimeout(400); assert.equal(await page.evaluate(() => map.getBearing()), still, 'paused, and it circles');
+  await page.click('#tour button:has-text("Back")'); await page.click('#tour button:has-text("Continue")'); assert.equal(await tourSays(page), 'First tour · 2 of 3 | Gamma Abbey | Pause');
+  await reaches(page, /3 of 3$/); await reaches(page, /the end$/); assert.equal(await tourSays(page), 'First tour · 3 of 3 · the end | Delta Bridge | Start again'); await page.waitForTimeout(300); assert.equal(await page.evaluate(() => map.isMoving()), false);
+  await page.click('#tour button:has-text("Start again")'); assert.equal(await tourSays(page), 'First tour · 1 of 3 | Alpha Castle | Pause');
+  await page.click(TOUR); await page.locator('#tours button', {hasText: 'Second tour'}).click(); assert.equal(await tourSays(page), 'Second tour · 1 of 2 | Gamma Abbey | Pause', 'another tour takes over');
+  await page.click('#tour button:has-text("Stop")'); assert.deepEqual(await page.evaluate(() => [document.querySelector('#tour').hidden, document.activeElement.textContent, document.body.classList.contains('touring')]), [true, 'Tour', false]);
+  await page.waitForTimeout(1500); assert.equal(await page.evaluate(() => map.isMoving()), false, 'stopped, and it still moves'); assert.equal(await tourSays(page), null);
+});
+T('tour: touching the map pauses it, and so do a place button and a search; Escape ends it', {files: {...MADE, '3d/places.json': MADE_UP}}, async page => {
+  await startTour(page, 'First tour', .25); await page.evaluate(() => { LAYERS.landmarks.pace = 20; });      // the first flight is short; after it the tour is slow, so that it cannot move on by itself between two clicks on a busy computer
+  await page.waitForFunction(() => map.getBearing() > 10.3, null, {timeout: 15000}); await page.mouse.move(800, 300); await page.mouse.down(); await page.mouse.up();
+  assert.equal(await tourSays(page), 'First tour · 1 of 3 · paused | Alpha Castle | Continue'); await page.waitForTimeout(2500); assert.equal(await tourSays(page), 'First tour · 1 of 3 · paused | Alpha Castle | Continue', 'paused, and it moved on');
+  await page.click('#tour button:has-text("Continue")'); await page.waitForTimeout(300); assert.equal(await page.evaluate(() => map.isMoving()), true); await page.mouse.move(800, 300); await page.mouse.wheel(0, 100); await reaches(page, /paused$/);
+  await page.click('#tour button:has-text("Continue")'); await page.click('.mapboxgl-ctrl-zoom-in'); await reaches(page, /paused$/);
+  await page.click('#tour button:has-text("Continue")'); await page.locator('#places button', {hasText: 'Limassol'}).click(); assert.match(await tourSays(page), /1 of 3 · paused/); await page.waitForTimeout(300); assert.equal(await page.evaluate(() => map.isMoving()), true, 'the place button did not fly');
+  await page.click('#tour button:has-text("Continue")'); await page.fill('#q', 'old fort'); await page.waitForFunction(() => [...document.querySelectorAll('#found li')].some(l => l.offsetParent && /Old Fort/.test(l.innerText)), null, {timeout: 15000}); await page.keyboard.press('Enter');      // the places come when somebody first searches: Enter before the list is there finds nothing assert.match(await tourSays(page), /1 of 3 · paused/);
+  await page.focus('#tour button:has-text("Next")'); await page.keyboard.press('Escape'); assert.deepEqual(await page.evaluate(() => [document.querySelector('#tour').hidden, document.activeElement.textContent]), [true, 'Tour']);
+});
+T('tour with reduced motion: it jumps and does not circle', {calm: true, files: MADE}, async page => {
+  await startTour(page, 'First tour', .25); assert.equal(await page.evaluate(() => map.isMoving()), false); await page.waitForTimeout(500);
+  const v = await page.evaluate(() => [...map.getCenter().toArray(), map.getZoom(), map.getBearing()]); assert(close(v, 33.3, 35.0, 15) && Math.abs(v[3] - 10) < .01, 'it did not jump there: ' + v);
+  await page.waitForTimeout(500); assert.equal(await page.evaluate(() => map.getBearing()), v[3], 'it circles'); await reaches(page, /2 of 3$/); await page.waitForTimeout(300); assert(close(await view(page), 33.9, 35.3, 14)); assert.equal(await page.evaluate(() => map.isMoving()), false);
+});
+// a browser's voice, made up: it "speaks" each sentence for 60 ms and keeps what it was told. With window.slow a sentence takes that long, so that a test can pause in the middle
+const VOICE = voices => h => h.replace('<script>\n/* To publish', `<script>window.told = []; window.hushed = 0; Object.defineProperty(window, 'speechSynthesis', {configurable: true, value: {q: [], getVoices: () => ${voices}, addEventListener() {},
+  speak(u) { told.push(u.text + ' [' + u.lang + ']'); this.q.push(u); if (this.q.length === 1) this.run(); }, run() { const u = this.q[0]; if (u) this.t = setTimeout(() => { this.q.shift(); u.onend?.(); this.run(); }, window.slow || 60); }, cancel() { hushed++; clearTimeout(this.t); this.q = []; }}});
+  window.SpeechSynthesisUtterance = function (text) { this.text = text; };</script><script>\n/* To publish`);
+T('read aloud: off until it is pressed; then each stop is spoken and the tour moves on when the voice has finished', {files: MADE, edit: VOICE("[{lang: 'el-GR', default: true}, {lang: 'en-GB'}]")}, async page => {
+  await startTour(page, 'First tour', .25); const read = page.locator('#tour button', {hasText: 'Read aloud'}); assert.equal(await read.isVisible(), true); assert.equal(await read.getAttribute('aria-pressed'), 'false');
+  assert.equal(await page.evaluate(() => document.querySelector('#tour .text').getAttribute('aria-live')), 'polite'); await page.waitForTimeout(700); assert.deepEqual(await page.evaluate(() => told), [], 'it spoke before anybody asked');
+  await read.click(); assert.equal(await read.getAttribute('aria-pressed'), 'true'); assert.equal(await page.evaluate(() => document.querySelector('#tour .text').getAttribute('aria-live')), 'off');
+  assert.deepEqual(await page.evaluate(() => told.slice(0, 3)), ['Alpha Castle. [en-GB]', 'Alpha was built first. [en-GB]', LANDMARKS[0].text.split('. ')[1] + ' [en-GB]'], 'the name, then sentence by sentence, with the English voice');
+  await reaches(page, /2 of 3$/); await page.waitForFunction(() => told.includes('Gamma lies far away. [en-GB]')); assert.equal(await page.evaluate(() => told.filter(t => t.startsWith('Alpha Castle')).length), 1);
+  await page.evaluate(() => { window.slow = 5000; }); await reaches(page, /3 of 3$/); await page.waitForFunction(() => speechSynthesis.q.length > 0 && told.at(-1).startsWith('word')); const before = await page.evaluate(() => hushed);
+  await page.click('#tour button:has-text("Pause")'); assert.deepEqual(await page.evaluate(b => [hushed > b, speechSynthesis.q.length], before), [true, 0], 'paused, and it speaks on'); assert.match(await tourSays(page), /3 of 3 · paused/); await page.evaluate(() => { window.slow = 0; });
+  await page.click('#tour button:has-text("Continue")'); await page.waitForFunction(() => told.filter(t => t.startsWith('Delta Bridge')).length === 2); await read.click(); assert.equal(await read.getAttribute('aria-pressed'), 'false');
+  const n = await page.evaluate(() => told.length); await page.click('#tour button:has-text("Back")'); await page.waitForTimeout(400); assert.equal(await page.evaluate(() => told.length), n, 'switched off, and it speaks'); await page.click('#tour button:has-text("Stop")');
+});
+T('read aloud is hidden where the browser has no voice, and the tour runs without it', {files: MADE, edit: VOICE('[]')}, async page => {
+  await startTour(page, 'First tour', .25); assert.equal(await page.locator('#tour button', {hasText: 'Read aloud'}).isVisible(), false); await reaches(page, /2 of 3$/); assert.deepEqual(await page.evaluate(() => told), []);
+  await page.evaluate(() => { delete window.speechSynthesis; }); await page.click('#tour button:has-text("Next")'); assert.equal(await tourSays(page), 'First tour · 3 of 3 | Delta Bridge | Pause'); assert.equal(await page.locator('#tour button', {hasText: 'Read aloud'}).isVisible(), false);
+});
+T('tour on a phone, a tablet and a laptop: it fits, the keys are large enough, and nothing overlaps', {size: {width: 320, height: 568}, touch: true, calm: true, files: {...MADE, '3d/landmarks.json': LANDMARKS.map(l => ({...l, text: l.text && text(80)}))}}, async page => {
+  await page.tap(TOUR); await page.locator('#tours button', {hasText: 'Second tour'}).tap();
+  const boxes = () => page.evaluate(() => { const r = q => { const e = document.querySelector(q); return e && e.getClientRects().length ? e.getBoundingClientRect() : null; }, hit = (a, b) => !!a && !!b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, t = r('#tour');
+    return {clash: ['#side', '#look', '#light', '#places', '#credit', '#card', '.mapboxgl-ctrl-top-right .mapboxgl-ctrl-group', '.mapboxgl-ctrl-attrib'].filter(q => hit(t, r(q))), inside: t.left >= 0 && t.right <= innerWidth && t.top >= 0 && t.bottom <= innerHeight, wide: document.documentElement.scrollWidth <= innerWidth,
+      small: [...document.querySelectorAll('#tour button')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 34).map(b => b.textContent), seen: [...document.querySelectorAll('#tour button')].filter(b => b.offsetParent).map(b => b.textContent).join()}; });
+  for (const [w, h] of [[320, 568], [390, 844], [768, 1024], [1024, 768], [1280, 800]]) { await page.setViewportSize({width: w, height: h}); await page.waitForTimeout(300); await page.evaluate(() => CARDS.landmarks(LAYERS.landmarks.find('c'))); await page.waitForFunction(() => parseFloat(getComputedStyle(document.body).getPropertyValue('--card-height')) > 0 && parseFloat(getComputedStyle(document.body).getPropertyValue('--tour-height')) >= 0); await page.waitForTimeout(400);
+    if (w > 720) { const b = await boxes(); assert.deepEqual([b.clash, b.inside, b.wide, b.small, b.seen], [[], true, true, [], 'Back,Pause,Next,Stop'], `${w} x ${h} with a card: ${JSON.stringify(b)}`); }
+    else { assert.equal(await page.isVisible('#tour'), false, 'on a phone the card and the tour overlap'); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); }
+    await page.click('#card .close'); await page.waitForFunction(() => parseFloat(getComputedStyle(document.body).getPropertyValue('--card-height')) === 0); await page.waitForTimeout(200); const c = await boxes(); assert.deepEqual([c.clash, c.inside, c.wide, c.small, c.seen], [[], true, true, [], 'Back,Pause,Next,Stop'], `${w} x ${h}: ${JSON.stringify(c)}`); assert.equal(await page.isVisible('#tour .story'), true); }
+  await page.setViewportSize({width: 320, height: 568}); await page.waitForTimeout(300); assert.equal(await page.isVisible('#places'), false, 'on a phone the places make room');
+  await page.tap('#fold'); assert.equal(await page.isVisible('#tour'), false, 'the open menu and the tour overlap'); await page.tap('#fold'); assert.equal(await page.isVisible('#tour'), true);
+  await page.tap('#tour button:has-text("Stop")'); assert.equal(await page.isVisible('#places'), true);
 });
 
 (async () => {

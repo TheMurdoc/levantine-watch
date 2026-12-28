@@ -5,3 +5,8 @@
 under the same licence, the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).
 
 Made on 26 December 2026 from Geofabrik's extract of Cyprus of 25 December 2026 (https://download.geofabrik.de/europe/cyprus.html).
+
+`landmarks.json` holds the places of landmarks from OpenStreetMap, each the middle of the object named in its `osm` field: © OpenStreetMap
+contributors, under the same licence, the Open Database License 1.0. They were asked from the Overpass API on 28 December 2026 and are checked
+by `tools/landmarks.py`. The Greek and Turkish labels in `names` and the numbers in `wikidata` are from Wikidata (public domain, CC0). The
+texts are our own; each states facts from the English Wikipedia page in its `source` and copies no sentence of it.

@@ -104,6 +104,10 @@ sources:
     where: >-
       3d/places.json, made by tools/places.py (its rule is at the top of that file). 3d/CREDITS.md names the licence. The page credits it under
       the search results and in the card of a place. Mapbox's own credit on the map names OpenStreetMap too.
+      3d/landmarks.json (task M3): the place of each landmark is the middle of one OpenStreetMap object, named in its `osm` field and asked from
+      the Overpass API (https://overpass-api.de/api/interpreter) by tools/landmarks.py: one request for all of them. Overpass asks for no more
+      than about 10,000 requests and 1 GB a day (https://dev.overpass-api.de/overpass-doc/en/preface/commons.html, read 2026-12-28). The page
+      credits it in the map's credits while the layer "Landmarks" is on, and under every landmark's text.
     note: the address forwards to europe/cyprus/cyprus-latest.osm.pbf. The extract covers the whole island. No key, 38 MB
     read: 2026-12-26
     seen: 2026-12-26  # extract of 25 December 2026: 1,920 places, 560 of them north of 35.23 N
@@ -115,6 +119,42 @@ sources:
     credit: "Weather: Open-Meteo, CC BY 4.0, with a link"
     read: 2026-12-26
     seen: 2026-12-26  # the first two answered a web page directly; nobody has tried the third yet
+
+  - name: Wikipedia, in English (the facts in the texts of the landmarks and tour stops, task M3)
+    url: https://en.wikipedia.org/
+    terms: https://en.wikipedia.org/wiki/Wikipedia:Reusing_Wikipedia_content
+    allows: reuse of its text under CC BY-SA 4.0, with a link to the page and under the same licence
+    how_used: >-
+      No sentence is copied. Each text in 3d/landmarks.json is written anew, in 30 to 80 words, and states only what the page in its `source`
+      said on 28 December 2026. A fact is not under copyright; the link to the page is kept all the same.
+    credit: "Facts: Wikipedia, with a link to the page of each landmark, under its text; and in the map's credits while the layer is on"
+    where: 3d/landmarks.json (`source`), shown by 3d/landmarks.js and 3d/tours.js. docs/cyprus-3d/tours-report.md lists every page
+    limits: its API (https://en.wikipedia.org/w/api.php) was asked about 12 times while writing, with a pause of a second. The page itself never asks it
+    note: >-
+      Some of these pages use words for places and events that one community does not accept. The texts on the map do not repeat them:
+      see "Words" in the report. One rule for the whole island: the English page, whoever looks after the place.
+    read: 2026-12-28
+    seen: 2026-12-28
+
+  - name: Wikidata (the second opinion on each landmark's place; Greek and Turkish labels for the search box, task M3)
+    url: https://www.wikidata.org/w/api.php
+    terms: https://www.wikidata.org/wiki/Wikidata:Licensing
+    allows: everything. Its structured data is in the public domain (CC0)
+    credit: none is asked. The report names it
+    where: >-
+      3d/landmarks.json: `wikidata` is the item, `names` its Greek and Turkish labels as they were on 28 December 2026, cut at a comma or a
+      bracket. tools/landmarks.py compares the item's coordinate (P625) with OpenStreetMap's: one request for all landmarks
+    note: the labels are searched but not shown. Nobody who reads Greek or Turkish has checked them
+    read: 2026-12-28
+    seen: 2026-12-28
+
+  - name: The browser's own voice (Read aloud in a tour, task M3)
+    what: speechSynthesis, a part of the browser. Not a service of ours and not a file of ours
+    note: >-
+      Off until somebody presses "Read aloud". Hidden where the browser lists no voice. Some browsers make the voice on their maker's servers
+      and send the text there: it is the text that everybody can read on the page. Which voices a browser has, and whether they are made on
+      the device, was not checked.
+    seen: 2026-12-28  # in the tests, with a made-up voice. The test browser has none of its own
 
 not_used:
   - name: Google Photorealistic 3D Tiles
