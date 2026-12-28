@@ -51,8 +51,8 @@
       #find{display:block;min-height:40px;padding:0 6px;border:0;background:none;color:var(--accent);font-weight:500}
       #search{display:none;margin:8px 0 2px}
       #side.finding #search{display:block}
-      /* Leave room for the dock including two lines of ship credit at 320px. */
-      #side.finding{max-height:calc(100vh - 148px - env(safe-area-inset-bottom))}
+      /* Leave room for the dock including two lines of ship credit at 320px, and for the map's credits when they are open: every layer adds a line to them. */
+      #side.finding{max-height:calc(100vh - max(148px, var(--credits, 0px) + 34px) - env(safe-area-inset-bottom))}
       #side.finding~#top{display:none}
       #search input{min-height:44px;font-size:16px}
     }`}));
@@ -84,10 +84,26 @@
       return [{layer: k, item, name: names[0], keys: known.keys, order: 100 + (f.order ?? n)}];
     }));
   }
+  // Search a shared place under all its spellings, but open the landmark, not a second marker and a plain place card.
+  function combined() {
+    const layers = everything(), landmarks = layers.filter(x => x.layer === 'landmarks');
+    if (!landmarks.length) return [...places, ...layers];
+    const at = new Map(landmarks.map(x => [x.item.c.join(), x]));
+    const separate = places.filter(p => {
+      const {c, k} = p.place;
+      // The grounds and building can have different centres. Require a shared name too in that case.
+      const l = at.get(c.join()) || (['castle', 'ancient', 'monastery'].includes(k) && landmarks.find(x =>
+        Math.hypot((x.item.lon - c[0]) * .82, x.item.lat - c[1]) < 60 * METRE && p.keys.some(key => x.keys.includes(key))));
+      if (!l) return true;
+      l.keys = [...new Set([...l.keys, ...p.keys])]; l.order = Math.min(l.order, p.order); l.osm = true;
+      return false;
+    });
+    return [...separate, ...layers];
+  }
   function search(selected) {
     const q = fold(input.value), words = q.split(' ');
     searching = !!q;
-    found = !q ? [] : [...places, ...everything()].map(x => ({...x, fit: Math.min(...x.keys.map(k => fit(k, q, words)))})).filter(x => x.fit < 9)
+    found = !q ? [] : combined().map(x => ({...x, fit: Math.min(...x.keys.map(k => fit(k, q, words)))})).filter(x => x.fit < 9)
       .sort((a, b) => a.fit - b.fit || a.order - b.order || a.name.length - b.name.length || a.name.localeCompare(b.name)).slice(0, MOST);
     active = selected ? Math.max(0, found.findIndex(x => x.layer === selected.layer && x.name === selected.name && x.place === selected.place)) : 0;
     draw(found.length > 0);
@@ -102,7 +118,7 @@
       li.ariaSelected = String(i === active); li.onmousedown = e => e.preventDefault();          // the box keeps the focus
       return li;
     }));
-    list.hidden = !open; input.ariaExpanded = String(open); credit.hidden = !(open && found.some(x => x.place));     // the credit shows while names from OpenStreetMap do
+    list.hidden = !open; input.ariaExpanded = String(open); credit.hidden = !(open && found.some(x => x.place || x.osm));     // the credit shows while names from OpenStreetMap do
     if (open) { input.setAttribute('aria-activedescendant', 'found-' + active); list.children[active].scrollIntoView({block: 'nearest'}); } else input.removeAttribute('aria-activedescendant');
   }
   function fly(lon, lat, zoom, pitch = 62) {
