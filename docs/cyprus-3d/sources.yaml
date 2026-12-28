@@ -104,6 +104,8 @@ sources:
     where: >-
       3d/places.json, made by tools/places.py (its rule is at the top of that file). 3d/CREDITS.md names the licence. The page credits it under
       the search results and in the card of a place. Mapbox's own credit on the map names OpenStreetMap too.
+      The outlines of the landmarks in 3D (tools/landmarks/outlines.txt, 3d/models.json and the GLB files built from them) came through https://overpass-api.de on
+      28 December 2026. 3d/CREDITS.md names the licence, and every card of a landmark names the source.
     note: the address forwards to europe/cyprus/cyprus-latest.osm.pbf. The extract covers the whole island. No key, 38 MB
     read: 2026-12-26
     seen: 2026-12-26  # extract of 25 December 2026: 1,920 places, 560 of them north of 35.23 N
@@ -122,7 +124,10 @@ not_used:
   - name: Mapbox heights in another map engine
     why: its terms forbid it, see above
   - name: Real-time bus feed (http://20.19.98.194:8328/Api/api/gtfs-realtime)
-    why: plain http from a bare address. A web page on https cannot read it, and anyone on the way could change it
+    why: >-
+      not yet. It is plain http from a bare address, so a web page on https cannot read it: it needs a relay (task M11). The National Access Point lists it as "Public Transport
+      Real-Time Data (GTFS-RT)". Seen on 28 December 2026 at 04:34: real GPS positions of three buses of NPT, 21 to 69 seconds old, each with its trip, route, start time, direction,
+      speed and vehicle, and trip updates. /9 is NPT, /6 EMEL, /10 LPT, /2 OSYPA, /4 OSEA, /5 Intercity, /11 Pame Express. Empty at night
   - name: Smart Nicosia (counts of its traffic cameras, street air, parking bays; nokia.smartnicosia.eu)
     why: only with the municipality's permission. Its camera pictures are private
   - name: nicosia.abasis.ai

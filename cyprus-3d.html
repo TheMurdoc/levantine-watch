@@ -318,7 +318,7 @@ function glow() {
 }
 function houses() {
   if (!ready || map.getZoom() < HOUSES.from || map.isZooming() || !map.getSource('houses') || !map.isSourceLoaded('streets') || !map.isSourceLoaded('ground')) return;
-  const mid = map.getCenter(), metre = Math.cos(mid.lat * Math.PI / 180), best = new Map(), found = map.querySourceFeatures('streets', {sourceLayer: 'building', filter: BUILT});
+  const mid = map.getCenter(), metre = Math.cos(mid.lat * Math.PI / 180), best = new Map(), found = map.querySourceFeatures('streets', {sourceLayer: 'building', filter: HOUSES.filter || BUILT});
   let sum = 0;
   for (const f of found) sum += f.id || 0;
   const made = [found.length, sum, Math.round(map.queryTerrainElevation(mid) ?? 0), ...(found.length > HOUSES.most ? [mid.lng.toFixed(3), mid.lat.toFixed(3)] : [])].join();
@@ -630,5 +630,7 @@ else ask();
 <!-- features: one <script src="3d/name.js"></script> for each, here -->
 <script src="3d/search.js"></script>
 <script src="3d/buses.js"></script>
+<script src="3d/models.js"></script>
+<script src="3d/ride.js"></script>
 </body>
 </html>

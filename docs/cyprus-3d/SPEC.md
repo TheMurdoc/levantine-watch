@@ -18,7 +18,9 @@ the streets. Everything on top is ours.
 | Bus arrival times | Buses of all seven operators where their timetables put them, and the next departures at a stop. By timetable, not GPS | works |
 | An audio tour with 15 stops | Landmarks and three tours of the island, read aloud on request | M3 |
 | – | Woods and orchards, wind turbines, lighthouses | M9 |
-| – | Landmarks as real shapes | M6 |
+| – | Ten landmarks and two rings of city walls as models of our own, built in Blender | works, more in M6 |
+| – | A ride along with a bus or a ship, in three views | works |
+| – | Buses, ships and aircraft as 3D models close up | works |
 | Greek, English and Russian | English, Greek, Turkish and Russian | M5 |
 
 ## How the page is built
@@ -37,6 +39,13 @@ the streets. Everything on top is ours.
 - Buses: `3d/buses.js` reads `data/buses/index.json` and one file for each operator, made by `collector/buses.py` from the operators' timetables (GTFS) once a week at most.
   Nothing is loaded before the layer is switched on, except the index at the first search. A bus is drawn where its timetable puts it now, along its shape: no bus reports
   its position. Its clock is `LAYERS.buses.now`, so a later feature (the slider of M4) can move it. `docs/cyprus-3d/buses-report.md` has the numbers and what was left out.
+- Landmarks: `3d/models.js` places the GLB files of `3d/models/` that `3d/models.json` lists, near the middle of the map only, and takes Mapbox's buildings under them out of
+  `blocks` and `houses` (`HOUSES.filter`). Blender builds the files: `tools/landmarks/build.py`, one function for each landmark, on the shapes in `shapes.py`. The outlines are in
+  `outlines.txt` (OpenStreetMap, ODbL). The city walls are plain extrusions, because one stiff model cannot follow the ground over 1.6 km. The skill `add-a-3d-model` says how to add one.
+- Vehicles and the ride: `3d/ride.js`. It asks `LAYERS.buses.where(bus, time)` and `.next(bus, time)` where a bus is, so real positions can take over by answering the same two
+  questions and setting `gps` on the bus. The camera is Mapbox's free camera. The models come from `tools/vehicles/build.py`.
+- The map library swaps the object behind a source of the type `model` a moment after it was added, and it cannot say what lies under the mouse in such a layer. So call `map.getSource()` every
+  time, and keep such layers out of `ids`.
 - The address keeps the view: `#zoom/latitude/longitude/bearing/pitch`.
 - The Mapbox token is not in the repository. The workflow puts it in when it publishes. On any other computer the page asks for one.
 

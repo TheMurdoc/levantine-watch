@@ -10,6 +10,7 @@ description: Add a feature to the 3D map (cyprus-3d.html), such as a layer of po
    workflow already copies `3d/` to the site.
 2. **It shares the page's names.** Read the page's script first: `LAYERS`, `SOURCES`, `CARDS`, `EXTRAS`, `collection`, `feature`, `card`, `el`,
    `get`, `ago`, `go`, `rows`, `refresh`. Wrap your own names in `{ ... }` so that they do not clash.
+   Inside the braces use `const` and `let`, not `function name() {}`: such a function still becomes a name of the whole page.
    ```js
    {
      LAYERS.stops = {name: 'Bus stops', on: false, ids: ['stops'], colour: '#7fd1ff', note: 'by timetable', items: [],
