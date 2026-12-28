@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Cyprus as a miniature: every town and village in 3D, with live ships, aircraft, traffic cameras, road reports, weather and air quality.">
 <title>Cyprus in 3D</title>
+<link rel="preconnect" href="https://api.mapbox.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- the fonts do not hold up the page: it starts in the computer's own letters and changes when they have come -->
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://api.mapbox.com/mapbox-gl-js/v3.37.1/mapbox-gl.css" rel="stylesheet">
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.37.1/mapbox-gl.js"></script>
 <style>
@@ -152,6 +154,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const num = x => { const n = parseFloat(x); return Number.isFinite(n) ? n : null; };
 const METRE = 1 / 111320;                         // one metre in degrees of latitude
+const SMALL = innerWidth < 720 || Math.min(innerWidth, innerHeight) < 720 && matchMedia('(pointer: coarse)').matches;      // a phone, upright or on its side
+const kept = {get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* storage is blocked: forgotten with the page */ } }};
 let map, ready = false, fresh = !location.hash, live = null, ships = null, chosenLight = 'day', chosenLook = 'miniature', touring = 0;
 
 /* ---------- shapes ---------- */
@@ -305,7 +309,7 @@ const wind = fill => icon(g => { const p = new Path2D('M0-24L13-6H5V22H-5V-6H-13
 /* Mapbox knows the outline and the height of every building. From these the page builds small houses: a roof, windows in every wall, and a floor as high as the
    ground under it. Mapbox's building layer looks for a line along each wall to know where windows go, and has no such lines for Cyprus, so each outline is its own line.
    It leaves out buildings with a courtyard and those that cross the edge of a tile: the plain layer `blocks` below shows them. */
-const HOUSES = {from: 15, most: innerWidth < 720 ? 2500 : 6000, made: '', due: 0}, BUILT = ['==', ['get', 'extrude'], 'true'];
+const HOUSES = {from: 15, most: SMALL ? 2500 : 6000, made: '', due: 0, piece: 4, urls: []}, BUILT = ['==', ['get', 'extrude'], 'true'];
 const any = (n, ...colours) => ['match', ['%', ['to-number', ['id'], 0], n], ...colours.slice(1).flatMap((c, i) => [i, c]), colours[0]];     // a colour by the building's number, so it keeps it
 const GLOW = {day: ['#6f8799', 0, 0], dawn: ['#c9a873', .5, .15], dusk: ['#ffd08a', .8, .3], night: ['#ffd38a', 1, .4]};                      // windows: colour, strength, share that is lit
 function glow() {
@@ -316,13 +320,16 @@ function glow() {
   map.setPaintProperty('houses', 'building-emissive-strength', ['match', ['get', 'building-part'], 'window', strength, 0]);
   map.setPaintProperty('houses', 'building-facade-emissive-chance', share);
 }
-function houses() {
-  if (!ready || map.getZoom() < HOUSES.from || map.isZooming() || !map.getSource('houses') || !map.isSourceLoaded('streets') || !map.isSourceLoaded('ground')) return;
-  const mid = map.getCenter(), metre = Math.cos(mid.lat * Math.PI / 180), best = new Map(), found = map.querySourceFeatures('streets', {sourceLayer: 'building', filter: HOUSES.filter || BUILT});
-  let sum = 0;
-  for (const f of found) sum += f.id || 0;
+/* The work of building the houses, with a `yield` wherever the page may do something else in between. All at once it held the page up for 50 to 170 ms, and for that long
+   the map stood still under the hand that turned it. Each house goes to `send`: first the house, then a line along each wall. It ends with true if there is something new. */
+function* housesWork(send) {
+  if (!ready || map.getZoom() < HOUSES.from || map.isZooming() || !map.getSource('houses') || !map.isSourceLoaded('streets') || !map.isSourceLoaded('ground')) return false;
+  const began = performance.now(), mid = map.getCenter(), metre = Math.cos(mid.lat * Math.PI / 180), best = new Map(), found = map.querySourceFeatures('streets', {sourceLayer: 'building', filter: HOUSES.filter || BUILT});
+  HOUSES.asked = performance.now() - began;                                      // the one part that cannot be cut: Mapbox hands over all outlines in one go
+  let sum = 0, k = 0;
+  for (const f of found) { sum += f.id || 0; if (!(++k & 2047)) yield; }
   const made = [found.length, sum, Math.round(map.queryTerrainElevation(mid) ?? 0), ...(found.length > HOUSES.most ? [mid.lng.toFixed(3), mid.lat.toFixed(3)] : [])].join();
-  if (made === HOUSES.made) return;                                              // nothing new in sight
+  if (made === HOUSES.made) return false;                                        // nothing new in sight
   HOUSES.made = made;
   for (const f of found) {                                                       // a building on the edge of a tile comes in pieces: the largest is kept
     const outlines = (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates);
@@ -330,16 +337,56 @@ function houses() {
     for (const [ring] of outlines) for (const [x, y] of ring) { corners++; if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; }
     const box = (e - w) * metre * (n - s) / METRE ** 2, size = box * (1 + corners / 1000);
     if (!(best.get(f.id)?.size >= size)) best.set(f.id, {f, outlines, box, size, away: Math.hypot(((w + e) / 2 - mid.lng) * metre, (s + n) / 2 - mid.lat)});
+    if (!(++k & 63)) yield;
   }
-  const list = best.size > HOUSES.most ? [...best].sort((a, b) => a[1].away - b[1].away).slice(0, HOUSES.most) : [...best], out = [];
+  let list = [...best];
+  if (best.size > HOUSES.most) {                                                 // the nearest. Only they are put in order: the same list as sorting all and cutting, in a fraction of the time
+    const edge = Float64Array.from(list, x => x[1].away).sort()[HOUSES.most - 1];
+    let room = HOUSES.most - list.reduce((k, x) => k + (x[1].away < edge), 0);
+    yield;
+    list = list.filter(x => x[1].away < edge || x[1].away === edge && room-- > 0).sort((a, b) => a[1].away - b[1].away);
+    yield;
+  }
   for (const [id, {f, outlines, box}] of list) {
     const ground = outlines[0][0].map(c => map.queryTerrainElevation(c) ?? 0), middle = ground.reduce((a, b) => a + b) / ground.length, {height: high, min_height: above = 0} = f.properties;
-    out.push({type: 'Feature', id, geometry: f.geometry, properties: {source_id: id, high, tiles: high < 9 && box < 700 && id % 7 > 0, from: Math.max(0, above ? middle + above : Math.min(...ground) - 1), to: Math.max(1, middle + high)}});
-    for (const [ring] of outlines) out.push({type: 'Feature', id, geometry: {type: 'LineString', coordinates: ring}, properties: {source_id: id, cross_perc: .5, distance_to_road: 5}});
+    send({type: 'Feature', id, geometry: f.geometry, properties: {source_id: id, high, tiles: high < 9 && box < 700 && id % 7 > 0, from: Math.max(0, above ? middle + above : Math.min(...ground) - 1), to: Math.max(1, middle + high)}});
+    for (const [ring] of outlines) send({type: 'Feature', id, geometry: {type: 'LineString', coordinates: ring}, properties: {source_id: id, cross_perc: .5, distance_to_road: 5}});
+    if (!(++k & 15)) yield;
   }
-  map.getSource('houses').setData(collection(out));
+  return true;
 }
-const housesSoon = () => { clearTimeout(HOUSES.due); HOUSES.due = setTimeout(houses, 250); };
+/* All at once. The page itself never does this any more: it is what the houses are, and what the tests ask. */
+function houses() {
+  const out = [], work = housesWork(f => out.push(f));
+  let step; do step = work.next(); while (!step.done);
+  if (step.value) map.getSource('houses').setData(collection(out));
+}
+/* The same in pieces of a few milliseconds, with room for a picture of the map between them. Mapbox turns what it is given into text before its worker gets it, 60 ms for
+   6,000 houses in one go. So the pieces write that text themselves, house by house, and Mapbox gets the address of the finished text (a blob of the browser's own) and reads it
+   in its worker. Where a browser cannot do that, `HOUSES.plain` hands over the houses as before. HOUSES.last says how the last time went: read it in the console. */
+function housesInPieces() {
+  if (HOUSES.busy) { HOUSES.again = true; return; }                             // one at a time; what was asked meanwhile comes right after
+  const out = [], text = [], took = {pieces: 0, longest: 0, all: 0}; let count = 0;
+  const pack = () => { if (text.length) out.push(new Blob([text.join('')])); text.length = 0; };       // a few hundred houses to a block, as it goes: to put thousands of small texts together at the end took the browser 30 to 70 ms, and 5 MB in one go still 10
+  const work = housesWork(HOUSES.plain ? f => out.push(f) : f => { text.push((count++ ? ',' : '') + JSON.stringify(f)); if (text.length > 255) pack(); });
+  const piece = () => {
+    const from = performance.now(), until = from + HOUSES.piece; let step;
+    try { do step = work.next(); while (!step.done && performance.now() < until); } catch (e) { step = {done: true}; HOUSES.made = ''; console.warn('Map: houses', e); }
+    const ms = performance.now() - from; took.pieces++; took.all += ms; took.longest = Math.max(took.longest, ms);
+    if (!step.done) { HOUSES.busy = setTimeout(piece); return; }
+    HOUSES.busy = 0;
+    const source = map.getSource('houses');                                     // gone for a moment if the look has changed meanwhile: then they are built again anyway
+    if (step.value && source) {
+      const t = performance.now();
+      if (HOUSES.plain) source.setData(collection(out));
+      else { pack(); const url = URL.createObjectURL(new Blob(['{"type":"FeatureCollection","features":[', ...out, ']}'], {type: 'application/json'})); HOUSES.urls.push(url); source.setData(url); }
+      HOUSES.last = {...took, asked: HOUSES.asked, handing: performance.now() - t, features: HOUSES.plain ? out.length : count};
+    }
+    if (HOUSES.again) { HOUSES.again = false; housesSoon(); }
+  };
+  HOUSES.busy = setTimeout(piece);
+}
+const housesSoon = () => { clearTimeout(HOUSES.due); HOUSES.due = setTimeout(housesInPieces, 250); };
 
 function addLayers() {
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), empty = collection([]), top = {slot: 'top'};
@@ -588,18 +635,24 @@ function ask(problem) {
     saved.set(t); location.reload();
   };
 }
+/* What is decided when the map is made and cannot change later. Smoothing of edges costs four times the memory of the picture, and a screen with small pixels (a phone, a
+   good laptop) hardly shows it: so only where pixels are large, and not where the visitor chose low quality or the page had to give up sharpness last time (3d/speed.js).
+   A phone keeps 8 tiles of each kind that it no longer shows, not about 30: after twenty places in a row that is the difference. Going back to a place loads them again from the browser's own store. */
+const SPARE = {smooth: devicePixelRatio < 2 && kept.get('quality') !== 'low' && !(kept.get('quality') !== 'high' && kept.get('quality-step') >= 4), tiles: 8};
 function begin(token) {
   mapboxgl.accessToken = token;
   const {padding, ...first} = camera(PLACES[0]);
   map = new mapboxgl.Map({container: 'map', style: LOOKS[chosenLook][0], config: settings(), ...first, maxBounds: BOUNDS, minZoom: 6, maxPitch: 80,
-    projection: 'mercator', hash: true, antialias: true, customAttribution: 'Aircraft: adsb.lol. GNSS: Wingbits. Notices: FAA. Sea warnings: SeaLagom. Cameras and roads: <a href="https://www.traffic4cyprus.org.cy/en/" target="_blank" rel="noopener">CyNAP</a>, Waze. Weather: Department of Meteorology, <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Air: <a href="https://www.airquality.dli.mlsi.gov.cy/" target="_blank" rel="noopener">Department of Labour Inspection</a>'});
+    projection: 'mercator', hash: true, antialias: SPARE.smooth, ...(SMALL ? {maxTileCacheSize: SPARE.tiles} : {}), customAttribution: 'Aircraft: adsb.lol. GNSS: Wingbits. Notices: FAA. Sea warnings: SeaLagom. Cameras and roads: <a href="https://www.traffic4cyprus.org.cy/en/" target="_blank" rel="noopener">CyNAP</a>, Waze. Weather: Department of Meteorology, <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Air: <a href="https://www.airquality.dli.mlsi.gov.cy/" target="_blank" rel="noopener">Department of Labour Inspection</a>'});
   map.setPadding(padding);
   map.addControl(new mapboxgl.NavigationControl({visualizePitch: true}), 'top-right');
   new ResizeObserver(([e]) => { document.body.style.setProperty('--card-height', e.target.offsetHeight + 'px'); }).observe($('#card'));
   // on a phone the credits open at a button, right where the places are: the places move up and leave them free
   new ResizeObserver(([e]) => { const open = e.target.classList.contains('mapboxgl-compact-show'); $('#dock').style.bottom = open ? e.target.offsetHeight + 16 + 'px' : '';
     document.body.style.setProperty('--credits', (open ? e.target.offsetHeight : 0) + 'px'); }).observe($('#map .mapboxgl-ctrl-attrib'));      // --credits: how high the opened credits are, for whatever must end above them
-  map.on('error', e => { if (![401, 403].includes(e.error?.status)) return console.warn('Map:', e.error);
+  map.on('error', e => {
+    if (e.sourceId === 'houses' && !HOUSES.plain) { HOUSES.plain = true; HOUSES.made = ''; return housesSoon(); }      // this browser's worker cannot read the houses at an address: hand them over themselves
+    if (![401, 403].includes(e.error?.status)) return console.warn('Map:', e.error);
     if ($('#ask').open) return;
     if (MAPBOX_TOKEN) $('#trouble').hidden = false;
     else { saved.set(''); ask('Mapbox did not accept this token. Copy it again, or check that it is allowed for this address.'); }
@@ -607,11 +660,14 @@ function begin(token) {
   wire();
 }
 function wire() {
-  map.on('style.load', () => { ready = true; light(); addLayers(); refresh(); if (fresh) { fresh = false; go(0, 0); } });
+  const dress = () => { ready = true; light(); addLayers(); refresh(); if (fresh) { fresh = false; go(0, 0); } };
+  // on a slow connection Mapbox's style can be there before the last script of 3d/: the layers wait for them, or a feature would be missing until the look changes
+  map.on('style.load', () => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', dress, {once: true}) : dress());
   let drawn = map.getZoom();
   map.on('zoom', () => { if (Math.abs(map.getZoom() - drawn) > .25 && LAYERS.aircraft.on) { drawn = map.getZoom(); map.getSource('aircraft-stem')?.setData(aircraftData()[1]); } });
   for (const type of ['mousedown', 'touchstart', 'wheel']) map.on(type, () => { if ($('#places').lastChild.textContent === 'Stop') stopTour(); go(-1); });
   for (const type of ['idle', 'moveend']) map.on(type, housesSoon);
+  map.on('idle', () => { while (HOUSES.urls.length > 1) URL.revokeObjectURL(HOUSES.urls.shift()); });      // the texts of earlier houses: the map has read them
   map.on('sourcedata', e => { if (e.sourceId === 'streets' && e.tile) housesSoon(); });
   map.on('moveend', wet);
   clicks(); loadLive(); loadShips(); loadCameras(); loadRoads();
@@ -629,6 +685,7 @@ else if (MAPBOX_TOKEN || saved.get()) begin(MAPBOX_TOKEN || saved.get());
 else ask();
 </script>
 <!-- features: one <script src="3d/name.js"></script> for each, here -->
+<script src="3d/speed.js"></script>
 <script src="3d/search.js"></script>
 <script src="3d/buses.js"></script>
 <script src="3d/models.js"></script>

@@ -12,7 +12,7 @@ the streets. Everything on top is ours.
 | Real weather and air quality | Weather stations, air quality stations, a model's value where there is none | works |
 | – | Ships, aircraft, airspace notices, sea warnings, GNSS interference | works |
 | – | A search box for places, ships, aircraft, cameras and stations | works |
-| – | Smooth on weak computers | M10 |
+| – | Smooth on weak computers: the page counts its own pictures and leaves things out when they come too slowly. A setting "Quality" | works, never measured on Mapbox's real map (`speed-report.md`) |
 | Moving cars | Cars by the real state of the traffic | M8 |
 | – | The next 24 hours on a slider | M4 |
 | Bus arrival times | Buses of all seven operators where their timetables put them, and the next departures at a stop. By timetable, not GPS | works |
@@ -30,6 +30,9 @@ the streets. Everything on top is ours.
   windows, and the height of the ground under each. From zoom 15, the 6,000 nearest (2,500 on a phone). The layer `blocks` shows what that layer cannot
   draw (courtyards, outlines that cross the edge of a tile). A `building` layer needs a line along each wall to put windows in; it ignores the ground; and the source's
   tiles stop at zoom 14, so a layer that starts above 14 would never show anything. `glow()` lights the windows.
+  The work is one function with pauses in it, `housesWork()`. `houses()` runs it in one go: that is what the houses are, and what the tests ask. The page itself only ever
+  calls `housesSoon()` or `housesInPieces()`: the same work in pieces of 4 ms with room for a picture of the map in between, handed to Mapbox as text at an address of the
+  browser's own, which Mapbox's worker reads. A feature never calls `houses()`. `HOUSES.last` says how the last time went.
 - Ground: `mapbox-terrain-dem-v1`, three times its height from afar and true to scale from zoom 14.
 - Live in the page itself: ships (Open Waters AIS, every two minutes), traffic (Mapbox), cameras and road reports (National Access Point, DATEX II). Everything else comes
   from `data/live.json` and is as old as the collector's last run, often hours. The page shows that age.
@@ -57,8 +60,41 @@ the streets. Everything on top is ours.
   questions and setting `gps` on the bus. The camera is Mapbox's free camera. The models come from `tools/vehicles/build.py`.
 - The map library swaps the object behind a source of the type `model` a moment after it was added, and it cannot say what lies under the mouse in such a layer. So call `map.getSource()` every
   time, and keep such layers out of `ids`.
+- Smooth: `3d/speed.js`, see "Smooth" below. What is decided when the map is made is in `SPARE` in the page: no smoothing of edges where pixels are small or the quality is low,
+  and on a phone 8 unseen tiles of each kind instead of about 30.
 - The address keeps the view: `#zoom/latitude/longitude/bearing/pitch`.
 - The Mapbox token is not in the repository. The workflow puts it in when it publishes. On any other computer the page asks for one.
+
+## Smooth: what every feature that draws must know
+`3d/speed.js` counts the map's real pictures while it moves, and nothing while it stands still. A picture is the time from one to the next as the browser reports it
+(`requestAnimationFrame`), counted only if something moved in it, and not during a flight or a zoom, when any computer is busy with new tiles. When the typical picture (the one in the middle) of the last two seconds of movement takes longer than
+40 ms, the page leaves one thing out, and waits a second of movement before it counts again. It never puts anything back by itself.
+
+| Step | What goes | How |
+|---|---|---|
+| 1 | the shadows of the houses | `building-cast-shadows` of the layer `houses` |
+| 2 | the farther houses: 2,400 of 6,000 stay, on a phone 1,000 of 2,500 | `HOUSES.most` |
+| 3 | Mapbox's own landmark models while the map moves; they are back after a second of rest | `show3dLandmarks` of the basemap. Each change makes Mapbox load those tiles again |
+| 4 | some sharpness: three quarters of the pixels in each direction, never fewer than one a point, 1.5 at the most | the page answers for `devicePixelRatio`, because Mapbox has no switch |
+| 5 | our own landmark models. Mapbox's plain buildings come back in their place; pins, names and cards stay, and the row says so | `3d/models.js` |
+
+"Quality" under the layers: **Automatic** as above. **High**: everything, whatever it costs. **Low**: steps 1 to 4 from the start, and no further. The choice is kept in the
+browser (`quality`), and so is the step that automatic ended on (`quality-step`): the next visit starts one step better, so a slow phone is slow for two seconds and not
+for ten, and one bad afternoon is forgotten after a few visits. Pressing "Automatic" again starts with everything. If the graphics memory runs out
+(`webglcontextlost`), automatic goes to step 4 at once. Nothing here ends a ride along or a tour.
+
+| For a feature | |
+|---|---|
+| `SPEED.level` | 0 (everything) to 5 |
+| `SPEED.share` | how much of a decoration there is room for: 1 at steps 0 and 1, 0.5 at 2 and 3, 0.25 from 4. Cars and trees draw that share of what they would |
+| `speed-changed` on `document` | the step has changed: draw again |
+| `SPEED.moved()` | call it in every picture in which you moved something on a map that stands still (a car, a bus). Then those pictures count too. The camera's own movement counts by itself |
+| `SPEED.frame` | the typical picture of the last two seconds of movement, in ms; `null` before the map has moved |
+| `SPEED.quality` | `automatic`, `high`, `low`, or `held` |
+| `SPEED.hold(3)` | in the console: holds a step until the page is loaded again, to compare steps. The tests hold step 0, because their browser draws without a graphics chip |
+| `SPEED.count(ms)` | what the counter calls for each picture. A test calls it to play a slow computer |
+
+A feature draws nothing while its layer is off, moves many small things in one go, asks `SPEED.share` how many, and never calls `houses()`.
 
 ## Good views, seen on Mapbox's real data on 26 December 2026
 | What | Address |
@@ -73,7 +109,7 @@ the streets. Everything on top is ours.
 | Troodos | `#11.3/34.93/32.88/-25/70` |
 
 ## Done means
-1. All tests pass: `bash tests/cyprus-3d/run.sh`. Each feature added its own.
+1. All tests pass: `bash tests/cyprus-3d/run.sh`. Each feature added its own. `node tests/cyprus-3d/measure.js` measures the first view, the houses and the memory.
 2. No error in the console, on a laptop and on a phone.
 3. The page says for every moving thing how old it is and where it comes from.
 4. Every source is in `sources.yaml` with its terms, and credited on the page.

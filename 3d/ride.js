@@ -43,7 +43,7 @@
   document.addEventListener('layers-refreshed', () => { if (ready) { fleet(); flights(); wake(); } });
 
   EXTRAS.push(add => {
-    for (const k of ['airliner', 'light-plane', ...Object.keys(SIZE)]) map.addModel(k, here(`models/${k}.glb`));
+    fetched = false; fetch3d();
     for (const id of ['ships-3d', 'aircraft-3d']) map.getSource(id) || map.addSource(id, {type: 'geojson', data: collection([])});
     for (const id of ['buses-3d', 'ride-3d']) map.getSource(id) || map.addSource(id, {type: 'model', models: {}});
     const three = k => ['array', 'number', 3, ['get', k]], shade = {'model-cast-shadows': true, 'model-receive-shadows': true}, bigger = (...stops) => ['interpolate', ['linear'], ['zoom'], ...stops.map((s, i) => i % 2 ? ['literal', [s, s, s]] : s)];
@@ -54,10 +54,12 @@
     // the plain shapes stay, unseen, because a click finds them
     for (const id of ['buses-box', 'ships-hull']) map.getLayer(id) && map.setPaintProperty(id, 'fill-extrusion-opacity', 0);
     map.getLayer('aircraft') && map.setPaintProperty('aircraft', 'icon-opacity', ['interpolate', ['linear'], ['zoom'], 12, 1, 13, 0]);
-    fleet(); flights(); if (!wired) { wired = true; for (const t of ['moveend', 'idle']) map.on(t, wake); for (const t of ['mousedown', 'touchstart', 'wheel']) map.on(t, () => ride && stop()); }
+    fleet(); flights(); if (!wired) { wired = true; for (const t of ['moveend', 'idle']) map.on(t, wake); map.on('zoom', fetch3d); for (const t of ['mousedown', 'touchstart', 'wheel']) map.on(t, () => ride && stop()); }
     if (ride) dress(); wake();
   });
-  let wired = false;
+  let wired = false, fetched = false;
+  // the first view is the whole island, where no ship and no aircraft is a model yet: their seven files wait until the map comes nearer
+  const fetch3d = () => { if (fetched || !ready || map.getZoom() < 10.5) return; fetched = true; for (const k of ['airliner', 'light-plane', ...Object.keys(SIZE)]) map.addModel(k, here(`models/${k}.glb`)); };
   ship.ids.push('ships-3d'); plane.ids.push('aircraft-3d');              // `buses-3d` is no such layer: the map library cannot be asked what lies under the mouse in it, so it is emptied instead
   $('.layers').addEventListener('click', () => setTimeout(() => { if (ready && !ride) traffic(); wake(); }));
   const glowBefore = glow; glow = () => { glowBefore(); if (ready && !ride) traffic(); if (ride) dress(); };
@@ -100,7 +102,7 @@
       r.told = t; const [title, text] = r.words(p); if (line.textContent !== title) line.textContent = title; if (more.textContent !== text) more.textContent = text;
     }
     if (bus.on && t - r.others > 250) { r.others = t; traffic(); }                 // the other buses go on
-    if (t - r.houses > 3500) { r.houses = t; houses(); }                            // the page builds houses when the map rests, and now it never rests
+    if (t - r.houses > 3500) { r.houses = t; housesInPieces(); }                    // the page builds houses when the map rests, and now it never rests. In pieces, between the pictures
     r.frame = calm ? setTimeout(() => step(performance.now()), 1000) : requestAnimationFrame(step);
   };
   addEventListener('keydown', e => { if (!ride || /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === 'Escape') stop(); if (e.key === 'v') turn(); });

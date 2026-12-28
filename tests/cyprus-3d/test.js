@@ -766,6 +766,144 @@ T('ride along on a phone: the bar fits the screen, the card goes', {files: BUSES
   await page.evaluate(() => CARDS.buses(LAYERS.buses.items.find(b => b.bus))); await page.tap('#card .ride'); await page.waitForTimeout(900); const r = await page.evaluate(() => { const b = document.querySelector('#ride').getBoundingClientRect(); return [b.left >= 0, b.right <= innerWidth, b.bottom <= innerHeight, document.querySelector('#card').hidden, [...document.querySelectorAll('#ride button')].every(x => x.getBoundingClientRect().height >= 40)]; }); assert.deepEqual(r, [true, true, true, true, true]);
 });
 
+/* ---------- smooth on a laptop and on a phone (3d/speed.js) ---------- */
+const AUTO = {quality: 'automatic'}, slow = (page, n, ms = 50) => page.evaluate(([n, ms]) => { for (let i = 0; i < n; i++) SPEED.count(ms); return SPEED.level; }, [n, ms]);
+const down = page => page.evaluate(() => { const from = SPEED.level; for (let i = 0; i < 400 && SPEED.level === from; i++) SPEED.count(50); return SPEED.level; });      // slow pictures until something goes
+const turned = (page, ms) => page.evaluate(ms => new Promise(r => { map.once('moveend', r); map.easeTo({bearing: map.getBearing() + 60, duration: ms, easing: t => t, essential: true}); }), ms);
+T('speed: pictures are counted while the map moves, and nothing runs while it stands still', AUTO, async page => {
+  await page.evaluate(() => { window.counted = 0; const count = SPEED.count; SPEED.count = ms => { counted++; count(ms); }; });
+  await page.waitForFunction(() => !SPEED.watching, null, {timeout: 5000}); const before = await page.evaluate(() => counted);
+  await page.evaluate(() => new Promise(r => { let n = 0; const again = () => { map.triggerRepaint(); if (++n < 20) requestAnimationFrame(again); else r(); }; again(); }));      // the map draws, but nothing moves
+  assert.deepEqual(await page.evaluate(() => [counted, SPEED.watching]), [before, false], 'counted on a still map');
+  for (let i = 0; i < 20 && await page.evaluate(n => counted - n < 14, before); i++) await turned(page, 1500);      // the test browser draws 60 pictures a second, or 2 when another test runs beside it
+  const a = await page.evaluate(() => [counted, SPEED.frame]); assert(a[0] - before >= 14, 'only ' + (a[0] - before) + ' pictures counted while turning'); assert(a[1] > 0 && a[1] < 2000, 'a typical picture of ' + a[1] + ' ms');
+  assert.match(await page.innerText('#quality small'), /Measured while the map moved: \d+ ms for a picture, \d+ a second/);
+  await page.waitForFunction(() => !SPEED.watching, null, {timeout: 15000}); const still = await page.evaluate(() => counted); await page.waitForTimeout(400); assert.equal(await page.evaluate(() => counted), still, 'counted after the map had stopped');
+  await page.evaluate(() => new Promise(r => { map.once('moveend', r); map.flyTo({zoom: map.getZoom() + 1.5, duration: 2500, essential: true}); })); await page.waitForFunction(() => !SPEED.watching, null, {timeout: 15000});
+  assert(await page.evaluate(() => counted) <= still + 2, 'pictures of a flight were counted: then new tiles come in, and that is slow on any computer');
+  await page.evaluate(() => new Promise(r => { let n = 0; const again = () => { SPEED.moved(); if (++n < 20) requestAnimationFrame(again); else r(); }; again(); }));              // a feature that moves things on a still map
+  assert(await page.evaluate(() => counted) > still + 10, 'a feature said that something moved, and nothing was counted');
+});
+T('speed: slow pictures take one thing away at a time, the cheapest first, and nothing comes back', {...AUTO, ratio: 2}, async page => {
+  const state = () => page.evaluate(() => ({level: SPEED.level, shadows: map.getPaintProperty('houses', 'building-cast-shadows'), most: HOUSES.most, landmarks: map.getConfigProperty('basemap', 'show3dLandmarks'), wide: map.getCanvas().width / innerWidth, note: LAYERS.models.note, kept: localStorage.getItem('quality-step')}));
+  assert.deepEqual(await state(), {level: 0, shadows: true, most: 6000, landmarks: true, wide: 2, note: 'our own models, simplified', kept: null});
+  await page.locator('#quality button', {hasText: 'Automatic'}).click();      // forgets the pictures of the test browser itself, which say nothing
+  await page.evaluate(() => { for (let i = 0; i < 300; i++) SPEED.count(i % 60 ? 16 : 1500); }); assert.equal((await state()).level, 0, 'a long stop now and then is not a slow map');
+  assert.equal(await slow(page, 30, 50), 0, 'one and a half seconds are not two'); assert.equal(await down(page), 1); let s = await state(); assert.deepEqual([s.shadows, s.most, s.kept], [false, 6000, '1']);
+  assert.equal(await slow(page, 20 + 39, 50), 1, 'the second after a change is not counted, and then it takes two seconds again'); assert.equal(await slow(page, 6, 50), 2); s = await state(); assert.deepEqual([s.most, s.landmarks, s.wide], [2400, true, 2]);
+  assert.equal(await down(page), 3); assert.equal((await state()).landmarks, true, 'the map stands still: Mapbox\u2019s landmarks stay');
+  const moving = await page.evaluate(() => new Promise(r => { map.easeTo({bearing: 40, duration: 600, essential: true}); setTimeout(() => r(map.getConfigProperty('basemap', 'show3dLandmarks')), 300); }));
+  assert.equal(moving, false, 'Mapbox\u2019s landmarks are drawn while the map moves'); await page.waitForFunction(() => !map.isMoving()); assert.equal((await state()).landmarks, false, 'they came back at once, between two strokes');
+  await page.waitForFunction(() => map.getConfigProperty('basemap', 'show3dLandmarks') === true, null, {timeout: 20000});
+  await page.evaluate(() => look('satellite')); await page.waitForFunction(() => ready && map.getLayer('houses'), null, {timeout: 20000}); s = await state(); assert.deepEqual([s.shadows, s.most], [false, 2400], 'a new look brought the shadows back');
+  assert.equal(await down(page), 4); s = await state(); assert.equal(s.wide, 1.5, 'the picture has as many pixels as before'); assert.equal(await page.evaluate(() => map.getCanvas().clientWidth), 1280);
+  assert.equal(await down(page), 5); s = await state(); assert.deepEqual([s.note, s.kept], ['left out, to keep the map smooth', '5']); assert.match(await page.innerText('.layer:has-text("Landmarks in 3D")'), /left out, to keep the map smooth/);
+  assert.match(await page.innerText('#quality small'), /Left out: the shadows of the houses, the farther houses, Mapbox\u2019s landmarks while the map moves, some sharpness, our own landmark models\./);
+  assert.equal(await slow(page, 200, 50), 5); assert.equal(await slow(page, 600, 8), 5, 'fast pictures put something back'); assert((await page.evaluate(() => SPEED.frame)) < 10); assert.equal(await page.evaluate(() => SPEED.share), .25);
+  await page.reload(); await page.waitForFunction(() => ready && map.getLayer('houses') && map.isStyleLoaded(), null, {timeout: 30000}); await page.waitForTimeout(500);
+  s = await state(); assert.deepEqual([s.level, s.shadows, s.most, s.wide], [4, false, 2400, 1.5], 'the next visit starts one step better than the last one ended, not with everything');
+});
+T('speed: our own landmark models go last, and Mapbox\u2019s plain buildings come back in their place', AUTO, async page => {
+  await spy(page);
+  const found = [{id: 71, properties: {height: 20, extrude: 'true'}, geometry: {type: 'Polygon', coordinates: [[[33.3644, 35.1764], [33.3647, 35.1764], [33.3647, 35.1766], [33.3644, 35.1766], [33.3644, 35.1764]]]}}];
+  await page.evaluate(found => { map.querySourceFeatures = (id) => id === 'streets' ? found : []; map.isSourceLoaded = () => true; }, found);
+  await jump(page, {center: PLACE.selimiye, zoom: 16.5}); await until(page, () => HOUSES.filter && Object.keys(window.sent?.models || {}).includes('selimiye'));
+  assert(await page.evaluate(() => Object.keys(sent.models).includes('selimiye') && JSON.stringify(HOUSES.filter).includes('71')), 'the model stands, and the building under it is left out');
+  for (let i = 0; i < 4; i++) await down(page); assert.equal(await page.evaluate(() => SPEED.level), 4); assert(await page.evaluate(() => Object.keys(sent.models).includes('selimiye')), 'our own landmark went before the last step');
+  assert.equal(await down(page), 5); await until(page, () => !Object.keys(sent.models).length && !JSON.stringify(HOUSES.filter).includes('71'));
+  assert.deepEqual(await page.evaluate(() => [Object.keys(sent.models).length, JSON.stringify(HOUSES.filter).includes('71'), JSON.stringify(map.getFilter('blocks')).includes('71')]), [0, false, false]);
+  await page.evaluate(() => CARDS.models(LAYERS.models.items.find(m => m.id === 'selimiye'))); assert.match(await cardText(page) || '', /Selimiye/);
+  await page.locator('#quality button', {hasText: 'High'}).click(); await until(page, () => Object.keys(sent.models).includes('selimiye') && HOUSES.filter);
+  assert(await page.evaluate(() => Object.keys(sent.models).includes('selimiye') && JSON.stringify(HOUSES.filter).includes('71') && LAYERS.models.note === 'our own models, simplified'), '"High" brings the model back');
+});
+T('speed: the setting is obeyed, remembered, and works with the keyboard', AUTO, async page => {
+  const pressed = () => page.evaluate(() => [...document.querySelectorAll('#quality button')].map(b => b.ariaPressed).join()), kept = () => page.evaluate(() => [localStorage.getItem('quality'), localStorage.getItem('quality-step')]);
+  assert.equal(await pressed(), 'true,false,false'); assert.equal(await page.evaluate(() => document.querySelector('#quality [role=group]').getAttribute('aria-label')), 'Quality');
+  assert(await page.evaluate(() => [...document.querySelectorAll('#quality button')].every(b => b.getBoundingClientRect().height >= 34 && b.scrollWidth <= b.clientWidth)), 'a button is too low, or its word does not fit');
+  await slow(page, 60, 50); assert.equal(await page.evaluate(() => SPEED.level), 1);
+  await page.locator('#quality button', {hasText: 'High'}).focus(); await page.keyboard.press('Enter'); assert.equal(await pressed(), 'false,true,false'); assert.equal(await page.evaluate(() => document.activeElement.textContent), 'High');
+  assert.equal(await slow(page, 400, 80), 0, '"High" gave something up'); assert.deepEqual(await kept(), ['high', null]); assert.equal(await page.evaluate(() => map.getPaintProperty('houses', 'building-cast-shadows')), true);
+  await page.locator('#quality button', {hasText: 'Low'}).click(); assert.equal(await pressed(), 'false,false,true');
+  assert.deepEqual(await page.evaluate(() => [SPEED.level, map.getPaintProperty('houses', 'building-cast-shadows'), HOUSES.most, map.getCanvas().width / innerWidth, LAYERS.models.note]), [4, false, 2400, .75, 'our own models, simplified']);
+  assert.equal(await slow(page, 400, 80), 4, '"Low" went further than it says'); assert.deepEqual(await kept(), ['low', null]);
+  await page.reload(); await page.waitForFunction(() => ready && map.getLayer('houses') && map.isStyleLoaded(), null, {timeout: 30000}); await page.waitForTimeout(500);
+  assert.equal(await pressed(), 'false,false,true'); assert.deepEqual(await page.evaluate(() => [SPEED.level, map.getPaintProperty('houses', 'building-cast-shadows'), HOUSES.most, map.getCanvas().width / innerWidth, map.getCanvas().getContext('webgl2').getContextAttributes().antialias]), [4, false, 2400, .75, false]);
+  await page.locator('#quality button', {hasText: 'Automatic'}).click(); assert.equal(await pressed(), 'true,false,false'); assert.deepEqual(await kept(), [null, null]);
+  assert.deepEqual(await page.evaluate(() => [SPEED.level, map.getPaintProperty('houses', 'building-cast-shadows'), HOUSES.most, map.getCanvas().width / innerWidth]), [0, true, 6000, 1], '"Automatic" starts again with everything');
+  assert.match(await page.innerText('#quality small'), /Everything is drawn\./);
+});
+T('speed: the setting works where the browser keeps nothing', {...AUTO, token: null, edit: h => h.replace("const MAPBOX_TOKEN = '';", "const MAPBOX_TOKEN = 'pk.a.b';"), before: "Object.defineProperty(window, 'localStorage', {get() { throw new Error('blocked'); }});"}, async page => {
+  await page.waitForFunction(() => ready && map.getLayer('houses'), null, {timeout: 30000}); await page.locator('#quality button', {hasText: 'Low'}).click();
+  assert.deepEqual(await page.evaluate(() => [SPEED.quality, SPEED.level, map.getPaintProperty('houses', 'building-cast-shadows')]), ['low', 4, false]); assert.equal(await slow(page, 60, 50), 4);
+});
+T('speed: on a phone the setting is under "Layers", fits, and the map is made to spare memory', {...AUTO, size: {width: 320, height: 640}, touch: true, ratio: 3}, async page => {
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#quality')).display), 'none'); await page.tap('#fold');
+  const fit = await page.evaluate(() => { const q = document.querySelector('#quality').getBoundingClientRect(), s = document.querySelector('#side'); return [q.left >= 0, q.right <= innerWidth, s.scrollHeight <= s.clientHeight || getComputedStyle(s).overflowY === 'auto', [...document.querySelectorAll('#quality button')].every(b => b.getBoundingClientRect().height >= 34 && b.scrollWidth <= b.clientWidth)]; });
+  assert.deepEqual(fit, [true, true, true, true]); await page.tap('#quality button:has-text("Low")'); assert.equal(await page.evaluate(() => SPEED.level), 4);
+  assert.deepEqual(await page.evaluate(() => [HOUSES.most, map.getCanvas().width / innerWidth, map.getCanvas().getContext('webgl2').getContextAttributes().antialias, SMALL, map._maxTileCacheSize]), [1000, 1.5, false, true, 8]);
+});
+T('speed: real slow pictures step down by themselves, and a ride along goes on through every step', {...AUTO, files: BUSES}, async page => {
+  await moving(page, '2027-03-10T03:00:00+02:00'); await page.click('#places button:has-text("Ride along")'); await page.waitForFunction(() => document.body.classList.contains('riding'), null, {timeout: 20000});
+  await page.evaluate(() => map.on('render', () => { const t = performance.now(); while (performance.now() - t < 55); }));      // every picture takes 55 ms and more
+  await page.waitForFunction(() => SPEED.level >= 1, null, {timeout: 20000}); assert((await page.evaluate(() => SPEED.frame)) > 40); assert.equal((await ride(page)).on, true);
+  while (await page.evaluate(() => SPEED.level) < 5) await down(page); await page.waitForTimeout(1500);
+  const r = await ride(page); assert.equal(r.on, true, 'the ride ended when the page gave something up'); assert.match(r.text, /BIG CARGO/);
+  assert.equal(await page.evaluate(() => map.getConfigProperty('basemap', 'show3dLandmarks')), false, 'during a ride the map never stands still');
+});
+T('speed: when the graphics memory runs out, automatic goes to low at once and says so', AUTO, async page => {
+  await page.evaluate(() => map.fire('webglcontextlost')); assert.deepEqual(await page.evaluate(() => [SPEED.level, SPEED.lost, SPEED.quality]), [4, 1, 'automatic']); assert.match(await page.innerText('#quality small'), /The graphics memory ran out once\./);
+  await page.locator('#quality button', {hasText: 'High'}).click(); await page.evaluate(() => map.fire('webglcontextlost')); assert.deepEqual(await page.evaluate(() => [SPEED.level, SPEED.lost]), [0, 2]);
+});
+T('houses in pieces: the same houses as all at once, the page is free in between, and Mapbox reads them as text', {}, async (page, log) => {
+  await jump(page, {center: [33.36, 35.17], zoom: 16, pitch: 0, bearing: 0});
+  const r = await page.evaluate(async () => {
+    let seed = 7; const any = () => (seed = seed * 16807 % 2147483647) / 2147483647, found = [];
+    for (let i = 0; i < 4000; i++) {            // every tenth twice, in two pieces of different size; every fifth exactly as far away as its neighbour; some with two outlines
+      const x = 33.36 + (Math.floor(any() * 60) - 30) * 3e-4, y = 35.17 + (Math.floor(any() * 60) - 30) * 2.5e-4, w = (i % 5 ? 8 + any() * 14 : 12) * 1.1e-5, h = (i % 5 ? 8 + any() * 14 : 12) * 9e-6;
+      const ring = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]], f = (rings, multi) => ({id: 1000 + i, properties: {height: 3 + i % 20, extrude: 'true', ...(i % 9 ? {} : {min_height: 3})}, geometry: multi ? {type: 'MultiPolygon', coordinates: rings.map(r => [r])} : {type: 'Polygon', coordinates: rings}});
+      found.push(i % 13 ? f([ring(x, y, w, h)]) : f([ring(x, y, w, h), ring(x + 2 * w, y, w / 2, h / 2)], true)); if (!(i % 10)) found.push(f([ring(x, y, w / 2, h)]));
+    }
+    Object.assign(map, {querySourceFeatures: (id, o) => id === 'streets' ? found : mapboxgl.Map.prototype.querySourceFeatures.call(map, id, o), isSourceLoaded: id => id === 'houses' ? mapboxgl.Map.prototype.isSourceLoaded.call(map, id) : true, queryTerrainElevation: c => Array.isArray(c) ? 100 + (c[0] - 33.36) * 1e4 : 100});
+    const source = map.getSource('houses'), real = source.setData.bind(source), out = {}; let sent;
+    source.setData = d => { sent = d; };
+    const pieces = () => new Promise(done => { let beats = 0; const beat = setInterval(() => beats++, 1); HOUSES.made = ''; sent = null; housesInPieces(); const wait = () => sent ? (clearInterval(beat), done(beats)) : setTimeout(wait, 5); wait(); });
+    for (const most of [6000, 1500]) {
+      HOUSES.most = most; HOUSES.made = ''; houses(); const whole = JSON.stringify(sent);
+      const beats = await pieces(), text = typeof sent === 'string' && await (await fetch(sent)).text();
+      const naive = [...new Map(JSON.parse(whole).features.filter(f => f.geometry.type !== 'LineString').map(f => [f.id, f])).keys()];
+      out[most] = {same: text === whole, address: String(sent).slice(0, 5), features: JSON.parse(whole).features.length, houses: naive.length, beats, last: HOUSES.last};
+    }
+    // the nearest 1,500 are the first 1,500 of all, sorted by how far away they are, as before
+    HOUSES.most = 6000; HOUSES.made = ''; houses(); const all = sent.features.filter(f => f.geometry.type !== 'LineString'), mid = map.getCenter(), metre = Math.cos(mid.lat * Math.PI / 180);
+    const away = f => { const p = (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).flatMap(o => o[0]), xs = p.map(c => c[0]), ys = p.map(c => c[1]); return Math.hypot(((Math.min(...xs) + Math.max(...xs)) / 2 - mid.lng) * metre, (Math.min(...ys) + Math.max(...ys)) / 2 - mid.lat); };
+    const nearest = all.map(f => [f.id, away(f)]).sort((a, b) => a[1] - b[1]).slice(0, 1500).map(x => x[0]);
+    HOUSES.most = 1500; HOUSES.made = ''; houses(); out.order = JSON.stringify(sent.features.filter(f => f.geometry.type !== 'LineString').map(f => f.id)) === JSON.stringify(nearest);
+    // twice at once: one after the other, and the second finds nothing new
+    let times = 0; source.setData = d => { times++; sent = d; }; HOUSES.made = ''; housesInPieces(); housesInPieces(); await new Promise(r => setTimeout(r, 1500)); out.times = times; out.busy = !!HOUSES.busy;
+    // and for real: Mapbox's worker reads the text
+    source.setData = real; HOUSES.made = ''; housesInPieces();
+    return out;
+  });
+  for (const most of [6000, 1500]) { const x = r[most]; assert.equal(x.same, true, 'not the same houses with at most ' + most); assert.equal(x.address, 'blob:'); assert(x.last.pieces >= 3 && x.beats >= 2, `the page was not free in between: ${x.last.pieces} pieces, ${x.beats} beats`); assert(x.last.longest < 60, 'a piece took ' + x.last.longest + ' ms'); }
+  assert.equal(r[6000].houses, 4000); assert.equal(r[1500].houses, 1500); assert.equal(r.order, true, 'not the nearest, or not in their order'); assert.deepEqual([r.times, r.busy], [1, false]);
+  await page.waitForFunction(() => map.isSourceLoaded('houses') && map.querySourceFeatures('houses').length > 0, null, {timeout: 20000});
+  assert.equal(await page.evaluate(() => HOUSES.plain), undefined); assert(await page.evaluate(() => new Promise(r => map.once('idle', () => r(HOUSES.urls.length))) ) <= 1, 'the texts of earlier houses are kept');
+});
+T('houses in pieces: a browser whose worker cannot read them as text gets the houses themselves', {}, async page => {
+  await jump(page, {center: [33.36, 35.17], zoom: 16, pitch: 0, bearing: 0});
+  await page.evaluate(() => { const found = [{id: 8, properties: {height: 6, extrude: 'true'}, geometry: {type: 'Polygon', coordinates: [[[33.36, 35.17], [33.3602, 35.17], [33.3602, 35.1702], [33.36, 35.1702], [33.36, 35.17]]]}}];
+    Object.assign(map, {querySourceFeatures: (id, o) => id === 'streets' ? found : mapboxgl.Map.prototype.querySourceFeatures.call(map, id, o), isSourceLoaded: id => id === 'houses' ? mapboxgl.Map.prototype.isSourceLoaded.call(map, id) : true});
+    URL.createObjectURL = () => 'blob:http://page.test/nothing-there'; HOUSES.made = ''; housesInPieces(); });
+  await page.waitForFunction(() => HOUSES.plain && map.isSourceLoaded('houses') && map.querySourceFeatures('houses').length > 0, null, {timeout: 20000});
+});
+T('the first view: none of the vehicles\u2019 files, no model, less than 2 MB of our own, and the fonts hold nothing up', {}, async (page, log) => {
+  const ours = [...new Set(log.asked.filter(u => u.startsWith('http://page.test/')).map(u => u.slice(17)))], path = require('path'), size = f => fs.statSync(path.join(__dirname, '../..', f)).size;
+  assert.deepEqual(ours.filter(f => /\.glb$|models\.json|places\.json|tours\.json|buses\//.test(f)), [], 'asked for before anybody could see it');
+  const bytes = ours.reduce((a, f) => a + size(f), 0); assert(bytes < 2e6, `the first view needs ${bytes} bytes of our own files`); assert(ours.includes('3d/speed.js') && ours.includes('3d/landmarks.json'));
+  assert.deepEqual(await page.evaluate(() => { const l = document.querySelector('link[href*="fonts.googleapis"]'); return [l.getAttribute('media'), l.getAttribute('onload')]; }), ['print', "this.media='all'"], 'the fonts hold up the first picture');      // the test browser gets no fonts, so they stay as they began
+  await jump(page, {center: [33.02, 34.64], zoom: 12}); await until(page, () => false); assert.deepEqual(log.asked.filter(u => u.endsWith('.glb')).map(u => u.split('/').pop()).sort(), ['airliner.glb', 'light-plane.glb', 'ship-cargo.glb', 'ship-passenger.glb', 'ship-sail.glb', 'ship-small.glb', 'ship-tanker.glb']);
+});
+
 (async () => {
   let bad = 0; const list = results.filter(r => !only || r[0].includes(only)); const queue = [...list];
   await Promise.all([0, 1].map(async () => { for (let r; (r = queue.shift());) { const [name, options, body] = r; let b; try { b = await open(options); await body(b.page, b.log); const e = quiet(b.log.errors); if (e.length) throw Error('page errors: ' + e.join(' | ')); console.log('ok   ' + name); } catch (e) { bad++; console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n').slice(0, 60).join('\n     ')); } finally { await b?.browser.close(); } } }));

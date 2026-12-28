@@ -1,0 +1,84 @@
+# Smooth on a laptop and on a phone: what was measured, and what was not (task M10)
+
+Read this first: **nothing here was measured on Mapbox's real map.** On 28 December 2026 Mapbox refused the token in `$WORK/mapbox-token` for the style
+(`403: This API requires a token with styles:read scope`). So `look.js` gave no picture, and the time of a picture with the real streets, houses and landmarks is
+not known after this task. What was measured, was measured on the tests' stand-in: our own page and files, the real map library (3.37.1), but made-up outlines and
+empty tiles, in a browser that draws without a graphics chip. The numbers "before" for a picture are the owner's own of 26 December.
+
+## Before and after
+
+| What | Before | After | How measured |
+|---|---|---|---|
+| One picture over Nicosia at zoom 16.4, owner's laptop | 45 to 50 ms with everything; 20 ms without Mapbox's landmark models; shadows of the houses about 3 ms | **not measured** | the owner, 26 December. After: see "Three things to look at" |
+| The page held up while the houses of a new view are built, 6,000 houses | 125 to 185 ms in one go (building 67 to 133 ms, then Mapbox turns them into text: 48 to 58 ms) | pieces of 4 ms, the longest 6 to 16 ms; then 5 ms to hand them over | `measure.js houses`, five times each, 9,000 made-up outlines, this computer (Ryzen 9 6900HX) |
+| The same while the map turns for 9 s and the houses are built 6 times | held up 110 to 175 ms each time | 33 to 68 ms at the worst, which is what one picture costs in that browser | the same run: the longest gaps between two turns of the page's own loop |
+| Asking Mapbox for the outlines (`querySourceFeatures`) | part of the above | **not measured**: one call that cannot be cut | needs the real map. `HOUSES.last.asked` in the console says it |
+| Our own files for the first view | 238 kB in 15 files | 179 kB in 9 files | `measure.js first`, sizes on the disk. The site sends text compressed |
+| Fonts | held up the first picture of the page | loaded beside it | the page's source |
+| Phone, twenty places of the tours in a row: tiles the map holds | about 600 | about 170 | `measure.js memory phone` and `memory phone before`, window 390 x 844, pixel ratio 3 |
+| Phone, the same: memory of the process that draws | 404 MB at the start, 384 to 494 MB on the way, 414 MB at the end | 311 MB at the start, 346 to 396 MB on the way, 369 MB at the end | the same. Empty tiles: read it as "does not grow", not as megabytes on a phone |
+| Phone, the same: the page's own process | 225 MB at the first place, 263 MB at the twentieth | 229 MB at the first place, 237 MB at the twentieth | the same |
+| Phone, the same: JavaScript of the page | 12 to 15 MB | 12 to 15 MB | the same |
+
+Lines that say "this computer" are about the processor only. They are the same kind of work on the owner's laptop, and slower on a phone.
+
+### What the numbers do not say
+- The 0.45 to 0.85 s in which the page stands once after new houses arrive are Mapbox's own work with the finished houses (and its workers' "about 3 seconds" before).
+  It is there before and after. Fewer houses (step 2) should shorten it. Not measured.
+- With empty tiles, memory says only that our own parts do not pile up: the models of the landmarks, the houses, the lists. The large part on a real phone is
+  Mapbox's: tiles, its landmark models, the picture itself. For those the page now does three things without having seen their effect: a phone keeps 8 unseen tiles
+  of each kind instead of about 30; edges are not smoothed where a point of the screen has two pixels or more (smoothing takes four times the picture's memory);
+  and if the graphics memory runs out, automatic goes to low at once and the line under "Quality" says "The graphics memory ran out once".
+
+## What was built
+1. **A counter of real pictures** (`3d/speed.js`, `SPEED`). It runs only while something moves, and counts the time from one picture to the next. Flights and
+   zooms are left out, because new tiles make them slow on any computer. `docs/cyprus-3d/SPEC.md`, "Smooth", says how cars and trees use it.
+2. **Stepping down.** When the typical picture of two seconds of movement takes more than 40 ms: 1 the shadows of the houses, 2 the farther houses (2,400 of 6,000
+   stay), 3 Mapbox's landmark models only while the map stands still, 4 three quarters of the pixels, 5 our own landmark models. One at a time, a second of
+   movement between two steps, and never back up by itself. A ride along and a tour go on through every step.
+3. **"Quality: Automatic, High, Low"** at the end of the list of layers, kept in the browser, working where storage is blocked. Under it the page says what it
+   left out and what it measured.
+4. **The houses in pieces.** `houses()` is unchanged in what it makes, and its test passes as it was. The page itself now does the same work in pieces of 4 ms.
+5. **The first view.** The seven files of ships and aircraft wait until the map is nearer than zoom 10.5. The fonts no longer hold up the page. The address of
+   Mapbox is opened early. If Mapbox's style arrives before the last script of `3d/`, the layers now wait for it, where before a feature could have been missing.
+6. **Tests**: 11 new ones. It steps down when pictures are slow, in the right order; stays down when they are fast again; obeys High and Low; remembers; a ride goes on.
+
+## How to read the numbers on your own laptop
+1. Open the page, go to Nicosia, and scroll the list of layers to the end. Under **Quality** stands, for example:
+   `Left out: the shadows of the houses. Measured while the map moved: 38 ms for a picture, 26 a second.`
+2. The number is the typical picture of the last two seconds in which the map moved. Turn the map with the right mouse button for five seconds, then read it.
+   A flight to another town is not counted. Below 17 ms the screen is the limit, not the computer. Above 40 ms the page leaves the next thing out.
+3. To see what each thing costs, press **High**, turn, read. Then open the console (F12) and type `SPEED.hold(1)`, turn, read; then `SPEED.hold(2)` and so on to 5.
+   The difference between two steps is what that thing costs on your graphics chip. `SPEED.hold` keeps nothing: load the page again and it is gone.
+4. `HOUSES.last` in the console says how the last building of houses went: `asked` (ms for Mapbox to hand over the outlines, in one go), `pieces`, `longest`
+   (ms of the longest piece), `handing`. If `asked` is above 30, tell the next task: that part cannot be cut, only asked for less often.
+5. On a computer with a working token: `node tests/cyprus-3d/measure.js houses real`, `first real` and `memory phone real` measure the same on the real map. They have never
+   run against it.
+
+## Three things to look at
+1. **Laptop: does step 3 do what your measurement promised?** Nicosia, zoom 16.4, Quality on Automatic, turn the map for ten seconds. With 45 to 50 ms before, it
+   should go down to step 3 within about ten seconds of turning and then show about 20 ms. Then watch a stop: Mapbox's landmarks come back one second after
+   the map rests. Each time Mapbox loads their tiles again, because that is how its setting works. If they come back with a jolt, or flicker, say so: the other way
+   is to leave them out entirely from step 3 on.
+2. **Laptop: is the turning free of jolts while houses come in?** Fly to Limassol, and start turning the moment you arrive. Before, the map stood for a tenth of a
+   second or more each time new houses were built. Now a jolt should come only once, when the finished houses appear. Then type `HOUSES.last` (see 4 above).
+3. **Phone: twenty places.** Start the tour "Walls, castles and harbours", then "Ancient cities", and let them run. The page must not load itself again, and the line under
+   Quality (open "Layers") must not say that the graphics memory ran out. Look at the edges of the houses too: on the phone they are no longer smoothed. If that
+   looks rough, it is one word to change (`SPARE.smooth` in the page), at the price of memory.
+
+## Decisions for the owner
+- **The token.** `$WORK/mapbox-token` needs the scope `styles:read` (and the page needs tiles and fonts too: a default public token has all of them). Until then no
+  task can look at the real map or measure it.
+- **Low keeps our own landmark models**, automatic may drop them as its fifth and last step. So automatic can end lower than "Low". The other way round is one
+  number (`LOW` in `3d/speed.js`).
+- **The next visit starts one step better** than the last one ended. Without that, a slow phone would be slow for ten seconds on every visit; with it, a laptop that
+  was busy once gets everything back after a few visits. Pressing "Automatic" does it at once.
+- **Step 4 changes what the browser answers** when Mapbox asks for the pixel ratio, because Mapbox GL JS has no switch for it. It is undone by "High" or
+  "Automatic". If you would rather not have that, step 4 can be removed and the steps end at 3 and our landmarks.
+- **Edges are not smoothed on screens with small pixels, and with Low.** This is decided when the map is made, so a change of "Quality" changes it at the next load.
+- **Where "Quality" stands.** At the end of the list of layers, so on a laptop it needs a scroll. It could stand with the look and the time of day instead.
+
+## Left out
+- No worker of our own for the houses. The pieces were enough for our part, and the part that is left (Mapbox handing over the outlines) could not go to a worker anyway.
+- Nothing was done about the three seconds in Mapbox's workers, except that step 2 gives them less to do.
+- The models of the vehicles close up (`3d/ride.js`) and of the landmarks were not measured on a graphics chip, and no step touches the vehicles.

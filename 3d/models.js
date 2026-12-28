@@ -16,7 +16,7 @@
   const NIGHT = {day: [0, 0], dawn: [.45, .05], dusk: [.9, .14], night: [1, .3]};
   const place = () => {                              // the models near the middle of the map, dressed for the hour
     const source = ready && map.getSource('models'); if (!source || !L.items) return;
-    const near = L.on && map.getZoom() >= FROM ? L.items.filter(m => m.hide && far(m) < REACH) : [], key = near.map(m => m.id) + preset();
+    const near = L.on && SPEED.level < 5 && map.getZoom() >= FROM ? L.items.filter(m => m.hide && far(m) < REACH) : [], key = near.map(m => m.id) + preset();
     if (key !== placed) {
       const [lit, flood] = NIGHT[preset()];
       placed = key;
@@ -29,7 +29,7 @@
   /* Mapbox's buildings under a model: their numbers are found once, when their tile is there, and stay out from then on */
   const inside = (x, y, ring) => { let is = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [a, b] = ring[i], [c, d] = ring[j]; if (b > y !== d > y && x < (c - a) * (y - b) / (d - b) + a) is = !is; } return is; };
   const leave = () => {                           // without the layer, the plain buildings come back
-    const filter = L.on && gone.size ? ['all', BUILT, ['!', ['in', ['id'], ['literal', [...gone]]]]] : BUILT;
+    const filter = L.on && SPEED.level < 5 && gone.size ? ['all', BUILT, ['!', ['in', ['id'], ['literal', [...gone]]]]] : BUILT;
     if (JSON.stringify(filter) === JSON.stringify(HOUSES.filter || BUILT)) return;
     HOUSES.filter = filter; HOUSES.made = '';
     map.getLayer('blocks') && map.setFilter('blocks', filter); housesSoon();
@@ -69,6 +69,8 @@
     place();
   });
   let wired = false;
+  // the last thing the page gives up when the map is too slow (3d/speed.js): the models go, Mapbox's plain buildings come back in their place, the names and the cards stay
+  document.addEventListener('speed-changed', () => { if (!L.lost) L.note = SPEED.level < 5 ? 'our own models, simplified' : 'left out, to keep the map smooth'; rows(); if (ready) { place(); leave(); } });
   const glowBefore = glow; glow = () => { glowBefore(); place(); };       // the page calls glow() whenever the light changes
   L.start = () => { load(); setTimeout(place); };                         // switched on again
   $('.layers').addEventListener('click', () => setTimeout(() => { if (ready) { place(); leave(); } }));

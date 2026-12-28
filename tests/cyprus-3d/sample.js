@@ -27,7 +27,7 @@ now('ships', () => ({type: 'FeatureCollection', attribution: {aishub: 'Open Wate
   ship(212000001, 33.02, 34.64, {name: 'BIG CARGO', type: 70, sog: 11.4, cog: 200, heading: 202, length: 180, beam: 28, destination: 'LIMASSOL', flag: 'CY'}), ship(212000002, 33.644, 34.915, {name: 'SS SAILOR', type: 37, sog: .2, cog: 321, length: 13, beam: 4, flag: 'CY'}),
   ship(212000003, 33.95, 35.12, {name: 'MOORED TANKER', type: 80, sog: 0, cog: 10, heading: 11, length: 140, beam: 22})]}));
 // Mapbox Standard is a "fragment" style with settings such as lightPreset; this is the smallest style of that kind
-exports.style = {version: 8, name: 'stand-in', fragment: true, schema: {lightPreset: {type: 'string', default: 'day', values: ['dawn', 'day', 'dusk', 'night']}, densityPointOfInterestLabels: {type: 'number', default: 3}},
+exports.style = {version: 8, name: 'stand-in', fragment: true, schema: {lightPreset: {type: 'string', default: 'day', values: ['dawn', 'day', 'dusk', 'night']}, densityPointOfInterestLabels: {type: 'number', default: 3}, show3dLandmarks: {type: 'boolean', default: true}},
   sources: {}, layers: [{id: 'land', type: 'background', paint: {'background-color': ['match', ['config', 'lightPreset'], 'night', '#1b2433', '#dfe7ea']}}, {id: 'bottom', type: 'slot'}, {id: 'middle', type: 'slot'}, {id: 'top', type: 'slot'}]};
 
 /* The National Access Point's answers (DATEX II), seen on 26 December 2026, with made-up content */
