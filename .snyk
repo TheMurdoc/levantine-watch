@@ -1,0 +1,9 @@
+version: v1.25.0
+ignore:
+  SNYK-PYTHON-FEEDPARSER-23775780:
+    - '*':
+        reason: >-
+          No fixed feedparser release exists. The collector only keeps each entry's title, link and date; feed
+          HTML (summary/content) is never stored or rendered, so the XSS cannot reach the page. Re-check when
+          a fix ships.
+        expires: 2027-03-31T00:00:00.000Z

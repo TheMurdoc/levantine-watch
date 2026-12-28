@@ -1,0 +1,37 @@
+name: Monitor activity and scan
+
+on:
+  push:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+  issues:
+    types: [opened, edited, closed, reopened, labeled]
+  issue_comment:
+    types: [created]
+  create:
+  delete:
+
+permissions:
+  contents: read
+
+jobs:
+  snyk:
+    # Fork pull requests do not receive repository secrets.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies and Snyk
+        run: |
+          python -m pip install -r collector/requirements.txt
+          npm install -g snyk
+
+      - name: Scan dependencies
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: snyk test --file=collector/requirements.txt --package-manager=pip
