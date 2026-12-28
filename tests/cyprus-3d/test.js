@@ -653,8 +653,8 @@ T('a landmark whose model arrives later: the card that is open gets the model as
 
 /* ---------- landmarks in 3D (3d/models.js, made by tools/landmarks/build.py) ---------- */
 const MODELS = '.layer:has-text("Landmarks in 3D")', spy = page => page.evaluate(() => {         // the map library first gives a stand-in for such a source and swaps it later, so the listener sits at getSource
-  window.sent = {}; const own = map.getSource.bind(map);
-  map.getSource = id => { const s = own(id); if (s && /^(models|buses-3d|ride-3d)$/.test(id) && !s.heard) { const f = s.setModels.bind(s); s.heard = true; s.setModels = m => { sent[id] = m; f(m); }; } return s; };
+  window.sent = {}; window.sentAt = {}; const own = map.getSource.bind(map);       // sentAt: when it was sent. A busy computer shows a picture long after, and a clock read then is late
+  map.getSource = id => { const s = own(id); if (s && /^(models|buses-3d|ride-3d)$/.test(id) && !s.heard) { const f = s.setModels.bind(s); s.heard = true; s.setModels = m => { sent[id] = m; sentAt[id] = Date.now(); f(m); }; } return s; };
 });
 const PLACE = {selimiye: [33.364546, 35.176515], kolossi: [32.934115, 34.665241]};
 T('landmarks: a model is loaded only when the map comes near, stands in its place, and leaves with the switch', {}, async (page, log) => {
@@ -699,7 +699,8 @@ T('ride along with a bus: the camera goes with it, turns through three views, an
   await until(page, () => Object.keys(window.sent['buses-3d'] || {}).length); const free = await page.evaluate(() => Object.values(sent['buses-3d'])); assert(free.length >= 1 && free.every(m => /models\/bus\.glb$/.test(m.uri) && m.materialOverrides.paint['model-color']), 'buses are models close up');
   await page.click('#places button:has-text("Ride along")'); await page.waitForFunction(() => document.body.classList.contains('riding'), null, {timeout: 8000}); await page.waitForTimeout(1500);
   const a = await page.evaluate(() => sent['ride-3d'].one.position), r = await ride(page); assert(r.on && r.places === 'none'); assert.match(r.text, /Line 7 to Delta[\s\S]*km\/h, next stop [\s\S]*By timetable, not GPS/); assert.match(await cardText(page), /Line 7/);
-  await page.waitForTimeout(2500); const b = await page.evaluate(() => [sent['ride-3d'].one.position, map.getCenter().toArray(), map.getPitch(), map.getBearing()]); assert(b[0][0] > a[0] + 1e-5, 'the bus stands still'); assert(Math.hypot(b[0][0] - b[1][0], b[0][1] - b[1][1]) < 4e-4, 'the camera is elsewhere'); assert.equal(Math.round(b[2]), 70); assert.equal(Math.round(b[3]), 90, 'line 7 goes east here');
+  await until(page, a => sent['ride-3d'].one.position[0] > a[0] + 1e-5, a); await page.waitForTimeout(600);       // it moves with every picture, and a busy computer may take seconds over one
+  const b = await page.evaluate(() => [sent['ride-3d'].one.position, map.getCenter().toArray(), map.getPitch(), map.getBearing()]); assert(b[0][0] > a[0] + 1e-5, 'the bus stands still'); assert(Math.hypot(b[0][0] - b[1][0], b[0][1] - b[1][1]) < 4e-4, 'the camera is elsewhere'); assert.equal(Math.round(b[2]), 70); assert.equal(Math.round(b[3]), 90, 'line 7 goes east here');
   const tilt = async n => { await until(page, n => Math.round(map.getPitch()) === n, n); return page.evaluate(() => Math.round(map.getPitch())); };       // the camera turns with the next picture, and a busy computer takes its time over one
   await page.click('#ride button:has-text("View")'); assert.equal(await tilt(80), 80); await page.keyboard.press('v'); assert.equal(await tilt(20), 20);
   await page.keyboard.press('Escape'); const s = await ride(page); assert(!s.on && s.places !== 'none'); assert.deepEqual(await page.evaluate(() => [Object.keys(sent['ride-3d']).length, map.getMaxZoom()]), [0, 22]);
@@ -712,7 +713,8 @@ T('ride along: it ends at the last stop and says so; a hand on the map lets go',
   await page.mouse.move(640, 300); await page.mouse.down(); await page.mouse.move(700, 320); await page.mouse.up(); assert.equal((await ride(page)).on, false);
 });
 T('ride along: a ship keeps its course and speed; a moored one and an aircraft seen hours ago cannot be followed', {}, async page => {
-  await spy(page); await page.evaluate(() => CARDS.ships(LAYERS.ships.items.find(v => v.name === 'BIG CARGO'))); await page.click('#card .ride'); await page.waitForTimeout(800); const a = await page.evaluate(() => [Date.now(), sent['ride-3d'].one]); await page.waitForTimeout(3000); const b = await page.evaluate(() => [Date.now(), sent['ride-3d'].one]);
+  await spy(page); await page.evaluate(() => CARDS.ships(LAYERS.ships.items.find(v => v.name === 'BIG CARGO'))); await page.click('#card .ride'); await page.waitForFunction(() => window.sent['ride-3d']?.one, null, {timeout: 8000}); await page.waitForTimeout(800); const a = await page.evaluate(() => [sentAt['ride-3d'], sent['ride-3d'].one]);
+  await page.waitForTimeout(2000); await until(page, t => sentAt['ride-3d'] > t + 2000, a[0]); const b = await page.evaluate(() => [sentAt['ride-3d'], sent['ride-3d'].one]);
   assert.match(a[1].uri, /ship-cargo\.glb$/); const k = 111319.49, east = (b[1].position[0] - a[1].position[0]) * k * Math.cos(34.64 * Math.PI / 180), north = (b[1].position[1] - a[1].position[1]) * k, knots = Math.hypot(east, north) / ((b[0] - a[0]) / 1000) / .5144;
   assert(Math.abs(knots - 11.4) < 1.6, 'speed ' + knots); assert(Math.abs((Math.atan2(east, north) * 180 / Math.PI + 360) % 360 - 200) < 2); assert.match((await ride(page)).text, /BIG CARGO[\s\S]*11\.4 knots[\s\S]*last reported course/); await page.click('#ride button:has-text("Stop")');
   await page.evaluate(() => CARDS.ships(LAYERS.ships.items.find(v => v.name === 'MOORED TANKER'))); assert.equal(await page.locator('#card .ride').count(), 0);
@@ -724,7 +726,7 @@ T('ride along: what we ride with is not drawn a second time, and the other buses
   await spy(page); await moving(page, '2027-03-10T08:03:20+02:00'); await jump(page, {center: B, zoom: 16.2}); await page.evaluate(() => { LAYERS.buses.on = true; LAYERS.buses.start(); show(); });
   await page.waitForFunction(() => LAYERS.buses.items?.filter(b => b.bus).length === 2 && Object.keys(window.sent['buses-3d'] || {}).length === 2, null, {timeout: 20000});
   await page.evaluate(() => CARDS.buses(LAYERS.buses.items.find(b => b.bus && LAYERS.buses.next(b, LAYERS.buses.now()).line === '7'))); const old = await page.evaluateHandle(() => LAYERS.buses.items);
-  await page.waitForFunction(o => LAYERS.buses.items !== o, old, {timeout: 5000}); await page.click('#card .ride');                                  // the card holds a bus of a second ago, the page has made new ones since
+  await page.waitForFunction(o => LAYERS.buses.items !== o, old, {timeout: 15000}); await page.click('#card .ride');                                  // the card holds a bus of a second ago, the page has made new ones since
   const both = () => page.evaluate(() => ({one: sent['ride-3d']?.one?.position, others: Object.values(sent['buses-3d']).map(m => m.position)}));
   await page.waitForFunction(() => window.sent['ride-3d']?.one, null, {timeout: 8000}); await page.waitForTimeout(700); const a = await both(); assert.equal(a.others.length, 1, 'the bus we ride with stands there a second time'); await page.waitForTimeout(2500);
   const b = await both(); assert.equal(b.others.length, 1); assert.notDeepEqual(b.others, a.others, 'the other bus stands still'); await page.keyboard.press('Escape'); await until(page, () => Object.keys(window.sent['buses-3d']).length === 2);
