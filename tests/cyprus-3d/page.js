@@ -24,6 +24,7 @@ exports.open = async (o = {}) => {
       const name = decodeURIComponent(u.slice(base.length).split(/[?#]/)[0]), file = path.join(ROOT, name);
       if (o.files?.[name]) return json(o.files[name]);
       if (name === 'data/live.json') return o.noLive ? r.abort() : json(sample.live);
+      if (name.startsWith('data/') && !o.real) return r.abort();      // what the collector makes is not in the repository: a test brings its own in `files`, whatever lies in data/ here
       if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return r.fulfill({status: 404, headers: open, body: 'not found'});
       const body = fs.readFileSync(file);
       return r.fulfill({contentType: KIND[path.extname(file)] || 'application/octet-stream', headers: open, body: name === 'cyprus-3d.html' && o.edit ? o.edit(body.toString()) : body});

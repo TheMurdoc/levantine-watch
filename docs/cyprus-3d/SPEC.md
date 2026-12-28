@@ -15,7 +15,7 @@ the streets. Everything on top is ours.
 | – | Smooth on weak computers | M10 |
 | Moving cars | Cars by the real state of the traffic | M8 |
 | – | The next 24 hours on a slider | M4 |
-| Bus arrival times | Buses of all operators, and the next departures at a stop | M2 |
+| Bus arrival times | Buses of all seven operators where their timetables put them, and the next departures at a stop. By timetable, not GPS | works |
 | An audio tour with 15 stops | Landmarks and three tours of the island, read aloud on request | M3 |
 | – | Woods and orchards, wind turbines, lighthouses | M9 |
 | – | Landmarks as real shapes | M6 |
@@ -34,6 +34,9 @@ the streets. Everything on top is ours.
 - Weather: a station's reading if it is younger than 90 minutes, otherwise Open-Meteo's value for now, in grey. The Department of Meteorology lists no station in the north.
 - Search: `3d/search.js` looks through `3d/places.json` (OpenStreetMap, made by `tools/places.py`, loaded when somebody first searches) and through the layers' `items`.
   It asks no search service. A feature adds its own things with `FINDS`.
+- Buses: `3d/buses.js` reads `data/buses/index.json` and one file for each operator, made by `collector/buses.py` from the operators' timetables (GTFS) once a week at most.
+  Nothing is loaded before the layer is switched on, except the index at the first search. A bus is drawn where its timetable puts it now, along its shape: no bus reports
+  its position. Its clock is `LAYERS.buses.now`, so a later feature (the slider of M4) can move it. `docs/cyprus-3d/buses-report.md` has the numbers and what was left out.
 - The address keeps the view: `#zoom/latitude/longitude/bearing/pitch`.
 - The Mapbox token is not in the repository. The workflow puts it in when it publishes. On any other computer the page asks for one.
 

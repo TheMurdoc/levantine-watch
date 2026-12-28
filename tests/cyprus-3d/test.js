@@ -268,6 +268,215 @@ for (const key of ['Enter', 'Escape', 'Tab']) T('review: slow places respect ' +
   else assert.equal(await cardText(page), null);
 });
 
+/* ---------- buses (3d/buses.js), on the made-up timetables of collector/tests/test_buses.py: what the collector makes of them is tests/cyprus-3d/buses.json.
+   March 2027: line 7 of "NPT" runs A, B, C, D on weekdays at 08:00 (B and C in the same minute) and D to A on Sundays at 10:00; line N1 on Saturdays 23:50 to 24:20;
+   line 20 of "Intercity Buses" from B at 08:03 and 08:07:30 every day; the timetable of "Pame Express" ended in February. The clock is fixed in every test. ---------- */
+const BUSES = Object.fromEntries(Object.entries(require('./buses.json')).map(([k, v]) => [`data/buses/${k}.json`, v])), BUS_ROW = '.layer:has-text("Buses")';
+const A = [33.36, 35.17], B = [33.37, 35.17], C = [33.38, 35.17], D = [33.38, 35.18];
+const clock = (page, t) => page.evaluate(t => { LAYERS.buses.now = () => Date.parse(t); if (LAYERS.buses.on) refresh('buses'); }, t);
+// The layer is on when every operator's file has been answered, not when the first one is in: until then the row says "Loading: ..."
+const settled = () => LAYERS.buses.note && !/Loading/.test(LAYERS.buses.note);
+const busesOn = async (page, t, n) => { await clock(page, t); await page.click(BUS_ROW); await page.waitForFunction(`LAYERS.buses.count === ${n} && (${settled})()`, null, {timeout: 10000}); };
+// Waits for what the assertion after it expects, however slow the machine is. If it never comes, that assertion says what is wrong.
+const until = (page, f, arg) => page.waitForFunction(f, arg, {timeout: 8000}).catch(() => {});
+const hold = async (page, file) => { let go; const gate = new Promise(done => { go = done; }); await page.route('**/data/buses/' + file, async r => { await gate; await r.fallback(); }); return go; };      // this file waits until go() is called
+const running = page => page.evaluate(() => LAYERS.buses.items.filter(x => x.bus).map(b => [b.op.name, b.op.routes[b.op.patterns[b.op.times[b.t][0]][0]][0], +b.lon.toFixed(5), +b.lat.toFixed(5), Math.round(b.way)]));
+const nearly = (a, b) => a.length === b.length && a.every((x, i) => typeof x === 'number' ? Math.abs(x - b[i]) < 2e-5 + (Math.abs(b[i]) > 1 && Number.isInteger(b[i]) ? 1 : 0) : x === b[i]);
+const solo = d => ({'data/buses/index.json': {operators: [BUSES['data/buses/index.json'].operators[0]]}, 'data/buses/npt.json': {...BUSES['data/buses/npt.json'], ...d}});
+T('M2 review: last service day still has a 24:10 departure', {files: solo({trips: [[1, 0, [1430]]]})}, async page => {
+  await busesOn(page, '2027-04-01T00:05:00+03:00', 1);
+  assert.doesNotMatch(await page.innerText(BUS_ROW), /ended/i);
+  await page.evaluate(() => CARDS.buses(LAYERS.buses.items.find(x => x.id === 'C')));
+  assert.match(await cardText(page), /00:10/);
+  assert.doesNotMatch(await cardText(page), /has ended/);
+  await clock(page, '2027-04-01T00:20:01+03:00');
+  assert.match(await page.innerText(BUS_ROW), /timetables ended 31 Mar 2027/);
+});
+T('M2 review: Sunday service starts before wall midnight at spring clock change', {files: solo({trips: [[2, 2, [30]]]})}, async page => {
+  await clock(page, '2027-03-27T23:35:00+02:00'); await page.click(BUS_ROW);
+  await page.waitForFunction(settled);
+  assert.equal((await running(page)).length, 1);
+});
+T('M2 review: late file cannot put a route behind a closed card', {files: BUSES}, async page => {
+  const release = await hold(page, 'npt.json');
+  await clock(page, '2027-03-01T08:02:30+02:00'); await page.click(BUS_ROW);
+  await page.waitForFunction(() => /Loading: NPT\./.test(LAYERS.buses.note));
+  await page.evaluate(() => { FINDS.lines.open(FINDS.lines.items()[0]); $('#card .close').click(); });
+  release(); await page.waitForFunction(settled);
+  await page.waitForTimeout(450); // let the pending 300ms route lookup run
+  assert.equal(await page.evaluate(() => map.getSource('buses-route').serialize().data.features.length), 0);
+});
+T('M2 review: a bad route reference must not disable shared stop cards', {files: {...BUSES, 'data/buses/intercity.json': {...BUSES['data/buses/intercity.json'], patterns: [[99, 0, '', [0, 1], [0, 1439]]]}}}, async page => {
+  await busesOn(page, '2027-03-01T08:02:30+02:00', 1);
+  await page.evaluate(() => CARDS.buses(LAYERS.buses.items.find(x => x.id === 'B')));
+  assert.match(await cardText(page), /08:05/);
+  assert.match(await page.innerText(BUS_ROW), /Not loaded: Intercity Buses/);
+});
+T('buses: nothing is asked for until the layer is switched on; then a bus stands where the timetable says, and its card says line, destination and next stops', {files: BUSES}, async (page, log) => {
+  assert.match(await page.innerText(BUS_ROW), /Buses\s+by timetable, not GPS\s*$/); assert.deepEqual(log.asked.filter(u => u.includes('/buses/')), [], 'asked before the layer was on');
+  assert.equal(await page.evaluate(() => map.getLayoutProperty('buses', 'visibility')), 'none');
+  await busesOn(page, '2027-03-01T08:02:30+02:00', 1);                 // a Monday, two and a half minutes after the bus left A: half way to B
+  assert.deepEqual(log.asked.filter(u => u.includes('/buses/')).map(u => u.split('/buses/')[1]).sort(), ['index.json', 'intercity.json', 'npt.json', 'pame.json']);
+  assert.match(await page.innerText(BUS_ROW), /Buses\s+by timetable, not GPS\. Ended: Pame Express 28 Feb 2027\s+1$/);
+  let now = await running(page); assert(now.length === 1 && nearly(now[0], ['NPT', '7', 33.365, 35.17, 90]), JSON.stringify(now));
+  await jump(page, {center: [33.365, 35.17], zoom: 12, pitch: 0, bearing: 0}); await until(page, () => map.queryRenderedFeatures({layers: ['buses']}).length === 1);
+  assert.deepEqual(await page.evaluate(() => [map.queryRenderedFeatures({layers: ['buses']}).length, map.queryRenderedFeatures({layers: ['buses-box']}).length, map.queryRenderedFeatures({layers: ['buses-stops']}).length]), [1, 0, 0], 'from afar: a dot, no box, no stops');
+  await page.mouse.click(...await at(page, 33.365, 35.17));
+  let t = await cardText(page); assert.match(t || '', /^×?\s*Line 7\s+Bus of NPT, by timetable, not GPS\s+To\s+Delta\s+Route\s+Alpha - Delta\s+Next stop\s+Beta <b>Street<\/b>, 08:05\s+Then\s+Gamma Avenue, 08:05\s+Then\s+Delta Station, 08:10\s+Started\s+08:00\s+Source\s+Timetable of NPT, 1 Mar 2027 to 31 Mar 2027, fetched 1 Mar 2027\. National Access Point, CC BY 4\.0/);
+  assert.match(t, /The real bus may be early, late or not running/); assert.equal(await page.locator('#card b').count(), 0, 'a name from a timetable became markup');
+  assert.deepEqual(await page.evaluate(() => map.getSource('buses-route').serialize().data.features.map(f => [f.properties.c, f.geometry.coordinates.length])), [['#0000FF', 3]], 'the line of the chosen bus is drawn, in its own colour');
+  await page.click('#card .close'); await until(page, () => map.getSource('buses-route').serialize().data.features.length === 0); assert.equal(await page.evaluate(() => map.getSource('buses-route').serialize().data.features.length), 0, 'and goes with its card');
+  await jump(page, {center: [33.365, 35.17], zoom: 16.5, pitch: 0, bearing: 0}); await until(page, () => map.queryRenderedFeatures({layers: ['buses-box']}).length === 1 && map.queryRenderedFeatures({layers: ['buses']}).length === 0);
+  assert.deepEqual(await page.evaluate(() => [map.queryRenderedFeatures({layers: ['buses']}).length, map.queryRenderedFeatures({layers: ['buses-box']}).length, map.getPaintProperty('buses-box', 'fill-extrusion-color'), map.getSource('buses-box').serialize().data.features[0].properties.c]), [0, 1, ['get', 'c'], '#ff6b9d'], 'near: a box in the colour of its operator');
+  await page.mouse.click(...await at(page, 33.365, 35.17)); assert.match(await cardText(page) || '', /Line 7/);
+  // B and C share a minute: the bus is at B when it begins and passes C during it, on the way to D
+  await clock(page, '2027-03-01T08:05:30+02:00');
+  await page.evaluate(() => CARDS.buses(LAYERS.buses.items.find(x => x.bus && x.op.key === 'npt')));
+  assert.match(await cardText(page), /Next stop\s+Gamma Avenue, 08:05/, 'still approaching the second stop in the same minute');
+  await clock(page, '2027-03-01T08:06:00+02:00');
+  assert((await running(page))[0][2] >= 33.38, 'must have passed C within its published minute');
+  await clock(page, '2027-03-01T08:07:30+02:00'); now = await running(page);
+  assert(now.length === 3 && nearly(now[0], ['NPT', '7', 33.38, 35.17 + .01 * 91 / 241, 0]) && nearly(now[1], ['Intercity Buses', '20', 33.37 + .01 * 4.5 / 17, 35.17 + .01 * 4.5 / 17, 39]) && nearly(now[2], ['Intercity Buses', '20', 33.37, 35.17, 39]), JSON.stringify(now));
+  assert.match(await page.innerText(BUS_ROW), /\s3$/);
+  await clock(page, '2027-03-01T08:10:01+02:00'); assert.deepEqual((await running(page)).map(b => b[1]), ['20', '20'], 'the bus of line 7 has arrived');
+  await page.evaluate(() => CARDS.buses(LAYERS.buses.items.find(x => x.bus))); assert.match(await cardText(page), /Line 20\s+Bus of Intercity Buses, by timetable, not GPS\s+To\s+Delta Station, the long way round\s+Route\s+Beta - Delta\s+Next stop\s+Delta Station, 08:20\s+Started\s+08:03/);
+});
+T('buses: after midnight, on a Sunday, on a holiday, and when the clocks change', {files: BUSES}, async page => {
+  await busesOn(page, '2027-03-07T00:15:00+02:00', 1);                 // Sunday, a quarter past midnight: Saturday's night bus, between C (24:10) and D (24:20)
+  let now = await running(page); assert(nearly(now[0], ['NPT', 'N1', 33.38, 35.175, 0]), JSON.stringify(now));
+  await page.evaluate(() => CARDS.buses(LAYERS.buses.items.find(x => x.bus)));
+  assert.match(await cardText(page), /Line N1\s+Bus of NPT, by timetable, not GPS\s+To\s+Delta Station\s+Route\s+Night line\s+Next stop\s+Delta Station, 00:20\s+Started\s+23:50/, 'a headsign that the publisher cut gives way to the last stop');
+  const at = async t => { await clock(page, t); return (await running(page)).map(b => b[0] + ' ' + b[1]); };
+  assert.deepEqual(await at('2027-03-06T00:15:00+02:00'), [], 'no night bus on Friday');
+  assert.deepEqual(await at('2027-03-06T23:55:00+02:00'), ['NPT N1', 'Intercity Buses 20'].slice(0, 1));
+  assert.deepEqual(await at('2027-03-07T10:05:00+02:00'), ['NPT 7'], 'the Sunday bus'); assert(nearly((await running(page))[0], ['NPT', '7', 33.37, 35.175, -121]));
+  assert.deepEqual(await at('2027-03-08T10:05:00+02:00'), [], 'not on a Monday'); assert.deepEqual(await at('2027-03-06T08:02:00+02:00'), [], 'no weekday bus on a Saturday');
+  assert.deepEqual(await at('2027-03-25T08:04:00+02:00'), ['Intercity Buses 20'], 'the holiday: no weekday bus'); assert.deepEqual(await at('2027-03-25T10:05:00+02:00'), ['NPT 7'], 'the holiday runs as a Sunday');
+  assert.deepEqual(await at('2027-03-26T06:02:00Z'), ['NPT 7'], '08:02 in winter'); assert.deepEqual(await at('2027-03-29T05:02:00Z'), ['NPT 7'], '08:02 in summer'); assert.deepEqual(await at('2027-03-26T05:02:00Z'), []);
+  assert.deepEqual(await at('2027-03-27T22:15:00Z'), ['NPT N1'], 'the night bus before the clocks change'); assert.deepEqual(await at('2027-03-28T07:05:00Z'), ['NPT 7'], '10:05 summer time'); assert.deepEqual(await at('2027-03-28T08:05:00Z'), []);
+});
+T('buses: stops from zoom 14, and a click shows the next five departures of every operator there, in Cyprus time', {files: BUSES}, async page => {
+  await busesOn(page, '2027-03-01T08:02:30+02:00', 1);
+  const stopsSeen = () => page.evaluate(() => map.queryRenderedFeatures({layers: ['buses-stops']}).length);
+  await jump(page, {center: B, zoom: 13.6, pitch: 0, bearing: 0}); await page.waitForTimeout(500); assert.equal(await stopsSeen(), 0);
+  await jump(page, {center: B, zoom: 14.2, pitch: 0, bearing: 0}); await until(page, () => map.queryRenderedFeatures({layers: ['buses-stops']}).length === 4); assert.equal(await stopsSeen(), 4, 'a stop that three operators use is one stop');
+  await page.mouse.click(...await at(page, ...B));
+  let t = await cardText(page); assert.match(t || '', /Beta <b>Street<\/b>\s+Bus stop 102\. Next departures by timetable, not GPS\s+08:03\s+Line 20 to Delta Station, the long way round · Intercity Buses\s+08:05\s+Line 7 to Delta · NPT\s+08:07\s+Line 20 to Delta Station, the long way round · Intercity Buses\s+09:06\s+Line 7 to Delta · NPT\s+tomorrow 08:03\s+Line 20 to Delta Station, the long way round · Intercity Buses\s+Lines\s+7, 20\s+Source\s+Timetables of NPT, Intercity Buses, Pame Express\. National Access Point, CC BY 4\.0\s+Cyprus time, after 08:02\. A real bus may be early or late\. The timetable of Pame Express has ended\./);
+  assert.equal(await page.locator('#card dt').count(), 7, 'five departures, the lines, the source'); assert.equal(await page.locator('#card b').count(), 0);
+  const card = async (id, t) => { await clock(page, t); await page.evaluate(id => CARDS.buses(LAYERS.buses.items.find(x => x.id === id)), id); return (await cardText(page)).replace(/\s*\n\s*/g, ' | '); };
+  assert.match(await card('A', '2027-03-06T23:45:00+02:00'), /Alpha Square \| Bus stop 101\. [^|]+\| 23:50 \| Line N1 to Delta Station · NPT \| Mon 08:00 \| Line 7 to Delta · NPT \| Mon 09:01 \| Line 7 to Delta · NPT \| Tue 08:00 \| [^|]+\| Tue 09:01 \| [^|]+\| Greek \| Πλατεία Άλφα \| Lines \| 7, N1 \|/);
+  assert.match(await card('C', '2027-03-07T00:05:00+02:00'), /Gamma Avenue \| [^|]+\| 00:10 \| Line N1 to Delta Station · NPT \| tomorrow 08:05 \| Line 7 to Delta · NPT \|/, 'ten past midnight belongs to the day before');
+  assert.match(await card('D', '2027-03-06T12:00:00+02:00'), /Delta Station \| [^|]+\| tomorrow 10:00 \| Line 7 to Alpha · NPT \| 14 Mar 10:00 .*21 Mar 10:00 .*25 Mar 10:00 .*28 Mar 10:00 \| Line 7 to Alpha · NPT \| Lines \| 7, 20, N1 \|/, 'five departures even for a weekly service; no arrivals');
+  assert.match(await card('A', '2027-03-24T09:01:01+02:00'), /\| Fri 08:00 \| Line 7 to Delta · NPT \| Fri 09:01 \| [^|]+\| Sat 23:50 \| Line N1 [^|]+\| Mon 08:00 \| [^|]+\| Mon 09:01 \|/, 'over the holiday and the weekend');
+  assert.match(await card('A', '2027-03-28T02:30:00+02:00'), /\| tomorrow 08:00 \| Line 7 to Delta · NPT \|/); assert.match(await card('D', '2027-03-28T08:00:00+03:00'), /\| 10:00 \| Line 7 to Alpha · NPT \|/, 'the day the clocks change');
+});
+T('buses: a timetable that has run out is named in the row; missing files are too', {files: BUSES}, async page => {
+  await busesOn(page, '2027-03-31T23:00:00+03:00', 0); assert.match(await page.innerText(BUS_ROW), /by timetable, not GPS\. Ended: Pame Express 28 Feb 2027\s+0$/);
+  await clock(page, '2027-04-01T08:02:00+03:00'); assert.match(await page.innerText(BUS_ROW), /Buses\s+timetables ended 31 Mar 2027\s+0$/); assert.deepEqual(await running(page), []);
+  await page.evaluate(() => CARDS.buses(LAYERS.buses.items.find(x => x.id === 'A'))); assert.match(await cardText(page), /Departures\s+none: the timetable ended on 31 Mar 2027/);
+  await clock(page, '2027-02-27T08:02:00+02:00'); assert.match(await page.innerText(BUS_ROW), /by timetable, not GPS\. Not yet: NPT from 1 Mar 2027, Intercity Buses from 1 Mar 2027\s+0$/); assert.deepEqual(await running(page), [], 'that Saturday the old timetable has no bus at 08:02');
+  await clock(page, '2027-02-26T08:02:00+02:00'); assert.deepEqual((await running(page)).map(b => b[0]), ['Pame Express']);
+});
+T('buses: without the files the row says so and nothing breaks; one missing file is named', {files: {'data/buses/index.json': BUSES['data/buses/index.json'], 'data/buses/npt.json': BUSES['data/buses/npt.json'], 'data/buses/pame.json': '{"key":"pame","trips":"nonsense"}'}}, async (page, log) => {
+  await busesOn(page, '2027-03-01T08:02:30+02:00', 1);
+  assert.match(await page.innerText(BUS_ROW), /by timetable, not GPS\. Ended: Pame Express 28 Feb 2027\. Not loaded: Intercity Buses, Pame Express\s+1$/);
+  await page.evaluate(() => CARDS.buses(LAYERS.buses.items.find(x => x.id === 'B'))); assert.match(await cardText(page), /08:05\s+Line 7 to Delta · NPT\s+09:06/);
+});
+T('buses: while a file is on its way the row names it, and the end is the same whichever file came first', {files: BUSES}, async page => {
+  const go = await hold(page, 'npt.json'); await clock(page, '2027-03-01T08:02:30+02:00'); await page.click(BUS_ROW);      // the first operator of the list comes last
+  const stops = () => page.evaluate(() => LAYERS.buses.items.filter(x => x.stop).map(s => [s.id, s.uses.map(u => u[0].name).join(', ')]));
+  await page.waitForFunction(() => /Loading: NPT\./.test(LAYERS.buses.note || ''), null, {timeout: 10000});       // the two other files are in, in whichever order
+  assert.match(await page.innerText(BUS_ROW), /Buses\s+by timetable, not GPS\. Loading: NPT\. Ended: Pame Express 28 Feb 2027\s+0$/); assert.deepEqual(await running(page), [], 'the bus of that minute is in the file that has not come');
+  assert.deepEqual(await stops(), [['B', 'Intercity Buses, Pame Express'], ['D', 'Intercity Buses, Pame Express'], ['A', 'Pame Express'], ['C', 'Pame Express']]);
+  const b = await page.evaluateHandle(() => LAYERS.buses.items.find(x => x.id === 'B'));
+  await page.evaluate(b => CARDS.buses(b), b);
+  assert.doesNotMatch(await cardText(page), /08:05/);
+  go(); await page.waitForFunction(`LAYERS.buses.count === 1 && (${settled})()`, null, {timeout: 10000});
+  assert.match(await page.innerText(BUS_ROW), /Buses\s+by timetable, not GPS\. Ended: Pame Express 28 Feb 2027\s+1$/); assert.deepEqual(await running(page), [['NPT', '7', 33.365, 35.17, 90]]);
+  assert.deepEqual(await stops(), [['A', 'NPT, Pame Express'], ['B', 'NPT, Intercity Buses, Pame Express'], ['C', 'NPT, Pame Express'], ['D', 'NPT, Intercity Buses, Pame Express']], 'operators and stops in the order of the list');
+  assert(await page.evaluate(b => LAYERS.buses.items.find(x => x.id === 'B') === b, b), 'a stop stays the same thing when another file comes');
+  assert.match(await cardText(page), /08:05/, 'the open card must include the late operator');
+  assert.match(await cardText(page), /08:03\s+Line 20 to Delta Station, the long way round · Intercity Buses\s+08:05\s+Line 7 to Delta · NPT\s+08:07[^]*Timetables of NPT, Intercity Buses, Pame Express\. National Access Point, CC BY 4\.0/);
+});
+T('buses: retry one missing operator without duplicating the rest', {files: BUSES}, async page => {
+  await page.route('**/data/buses/npt.json', r => r.abort(), {times: 1});
+  await busesOn(page, '2027-03-01T08:02:30+02:00', 0);
+  assert.match(await page.innerText(BUS_ROW), /Not loaded: NPT/);
+  await page.click(BUS_ROW); await page.click(BUS_ROW);
+  await until(page, () => LAYERS.buses.count === 1);
+  assert.deepEqual(await page.evaluate(() => LAYERS.buses.items.find(x => x.id === 'B').uses.map(([o]) => o.key)), ['npt', 'intercity', 'pame']);
+});
+T('buses: malformed stops must not break other operators', {files: {...BUSES, 'data/buses/intercity.json': {...BUSES['data/buses/intercity.json'], stops: null}}}, async page => {
+  await busesOn(page, '2027-03-01T08:02:30+02:00', 1);
+  assert.match(await page.innerText(BUS_ROW), /Not loaded: Intercity Buses\s+1$/);
+  assert.equal(await page.evaluate(() => LAYERS.buses.items.find(s => s.id === 'B').uses.length), 2);
+});
+const north = JSON.parse(JSON.stringify(BUSES['data/buses/npt.json']));
+north.stops[0] = ['A', '101', 'Çınar <b>Meydanı</b>', 33.32, 35.338, 'Πλατεία Άλφα'];
+T('buses: keyboard search at night on a 320px phone, Turkish and Greek', {size: {width: 320, height: 568}, touch: true, calm: true,
+  files: {...BUSES, 'data/buses/npt.json': north, '3d/places.json': MADE_UP}}, async page => {
+  await clock(page, '2027-03-07T00:00:00+02:00');
+  await page.evaluate(() => light('night'));
+  await page.focus('#fold'); await page.keyboard.press('Enter');
+  await page.focus(BUS_ROW); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => LAYERS.buses.count === 1 && !LAYERS.buses.note.includes('Loading'));
+  await page.keyboard.press('/');
+  await page.keyboard.insertText('cinar');
+  await page.waitForSelector('#found li');
+  assert.match(await page.innerText('#found'), /Çınar <b>Meydanı<\/b>/);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  await page.keyboard.insertText('πλατεια αλφα'); await page.waitForSelector('#found li');
+  await page.keyboard.press('Enter'); await page.waitForSelector('#card');
+  assert.match(await cardText(page), /Çınar <b>Meydanı<\/b>/);
+  assert.deepEqual(await page.evaluate(() => [preset(), map.isMoving(), $('#card').scrollWidth <= $('#card').clientWidth, document.documentElement.scrollWidth, $('#card b')]), ['night', false, true, 320, null]);
+});
+T('buses: no timetables on the site at all', {}, async (page, log) => {
+  await page.evaluate(() => { LAYERS.buses.now = () => Date.parse('2027-03-01T08:02:30+02:00'); }); await page.click(BUS_ROW);
+  await page.waitForFunction(() => LAYERS.buses.lost, null, {timeout: 10000}); assert.match(await page.innerText(BUS_ROW), /Buses\s+not available\s*$/);
+  await page.click(BUS_ROW); await page.click(BUS_ROW); await until(page, () => LAYERS.buses.lost);       // switched off and on again: it asks again, and the answer may be slow assert.match(await page.innerText(BUS_ROW), /Buses\s+not available\s*$/);
+  assert.equal(log.asked.filter(u => u.endsWith('/buses/index.json')).length, 2, 'asked once when switched on, and once more when switched on again');
+});
+T('buses: both looks, the credit while the layer is on, and nothing drawn once it is off', {files: BUSES}, async page => {
+  const credit = () => page.evaluate(() => document.querySelector('.mapboxgl-ctrl-attrib').textContent);
+  assert.doesNotMatch(await credit(), /Bus timetables/); await busesOn(page, '2027-03-01T08:02:30+02:00', 1); await jump(page, {center: B, zoom: 15, pitch: 0, bearing: 0});
+  await page.waitForFunction(() => /Bus timetables: Ministry of Transport, Communications and Works, through CyNAP, CC BY 4\.0/.test(document.querySelector('.mapboxgl-ctrl-attrib').textContent), null, {timeout: 10000});
+  assert.equal(await page.locator('.mapboxgl-ctrl-attrib a[href="https://www.traffic4cyprus.org.cy/en/dataset/publictransportstatic"]').count(), 1);
+  await page.locator('#look button', {hasText: 'Satellite'}).click();
+  await page.waitForFunction(() => ready && ['buses-stops', 'buses-names', 'buses', 'buses-box', 'buses-line', 'buses-route'].every(id => map.getLayer(id)) && map.querySourceFeatures('buses-stops').length > 0 && map.querySourceFeatures('buses').length > 0, null, {timeout: 20000});
+  assert.equal(await page.evaluate(() => map.getLayoutProperty('buses-box', 'visibility')), 'visible'); await page.mouse.click(...await at(page, ...C)); assert.match(await cardText(page) || '', /Gamma Avenue\s+Bus stop 103/);
+  await page.click(BUS_ROW); await until(page, () => map.getLayoutProperty('buses', 'visibility') === 'none' && !map.getSource('buses').serialize().data.features.length && !map.getSource('buses-box').serialize().data.features.length);
+  assert.deepEqual(await page.evaluate(() => [map.getLayoutProperty('buses', 'visibility'), map.getLayoutProperty('buses-stops', 'visibility'), map.getSource('buses').serialize().data.features.length, map.getSource('buses-box').serialize().data.features.length]), ['none', 'none', 0, 0]);
+  await page.waitForFunction(() => !/Bus timetables/.test(document.querySelector('.mapboxgl-ctrl-attrib').textContent), null, {timeout: 10000}); assert.match(await page.innerText(BUS_ROW), /Buses\s+by timetable, not GPS\. Ended: Pame Express 28 Feb 2027\s*$/);
+  const calls = await page.evaluate(() => new Promise(done => { let n = 0; const s = map.getSource('buses'), real = s.setData.bind(s); s.setData = d => { n++; return real(d); }; setTimeout(() => done(n), 2500); })); assert.equal(calls, 0, 'the layer is off and still draws');
+});
+// 300 buses at once: 30 lines with 10 buses each, a minute apart, round a square
+const MANY = (() => {
+  const d = JSON.parse(JSON.stringify(BUSES['data/buses/npt.json'])), index = JSON.parse(JSON.stringify(BUSES['data/buses/index.json'])); index.operators = index.operators.filter(e => e.key === 'npt');
+  d.patterns = Array.from({length: 30}, (_, i) => [0, 0, 'Line ' + i, [0, 1, 2, 3], [0, 912, 1824, 2937]]); d.times = d.patterns.map((_, i) => [i, [5, 5, 5]]); d.trips = d.times.map((_, i) => [i, 0, Array.from({length: 10}, (_, k) => 470 + k)]);
+  return {'data/buses/index.json': index, 'data/buses/npt.json': d};
+})();
+T('buses: 300 at once are drawn in a few milliseconds, and the map gets new data once a second at most', {files: MANY}, async page => {
+  await busesOn(page, '2027-03-01T08:02:30+02:00', 300); await jump(page, {center: B, zoom: 15.5, pitch: 50, bearing: 0});
+  const took = await page.evaluate(() => { const t = performance.now(); for (let i = 0; i < 20; i++) SOURCES.buses[0](); return (performance.now() - t) / 20; }); assert(took < 25, `one drawing of 300 buses took ${took.toFixed(1)} ms`);
+  assert.equal(await page.evaluate(() => map.getSource('buses-box').serialize().data.features.length), 300);
+  const calls = await page.evaluate(() => new Promise(done => { const n = {}; for (const id of ['buses', 'buses-box', 'buses-stops', 'buses-route']) { const s = map.getSource(id), real = s.setData.bind(s); n[id] = 0; s.setData = d => { n[id]++; return real(d); }; } setTimeout(() => done(n), 3600); }));
+  assert(calls.buses >= 2 && calls.buses <= 4 && calls['buses-box'] <= 4 && calls['buses-stops'] === 0 && calls['buses-route'] === 0, JSON.stringify(calls));
+});
+T('search: a line is found before the layer is on, a stop once it is, in Greek and by its number too', {calm: true, files: {...BUSES, '3d/places.json': MADE_UP}}, async (page, log) => {
+  await page.evaluate(() => { LAYERS.buses.now = () => Date.parse('2027-03-01T08:02:30+02:00'); }); await loaded(page);
+  await page.waitForFunction(() => FINDS.lines.items().length > 0, null, {timeout: 10000}); assert.deepEqual(log.asked.filter(u => u.includes('/buses/')).map(u => u.split('/buses/')[1]), ['index.json'], 'only the small list of lines');
+  assert.deepEqual(await ask(page, 'line 7'), ['Line 7 | Bus line of NPT: Alpha - Delta', 'Line 7 | Bus line of Pame Express: Alpha - Delta']); assert.deepEqual(await ask(page, 'beta - delta'), ['Line 20 | Bus line of Intercity Buses: Beta - Delta']); assert.deepEqual(await ask(page, 'delta'), ['Line 7 | Bus line of NPT: Alpha - Delta', 'Line 7 | Bus line of Pame Express: Alpha - Delta', 'Line 20 | Bus line of Intercity Buses: Beta - Delta'], 'a place on the way finds its lines');
+  assert.deepEqual(await ask(page, 'gamma'), [], 'stops come with the layer'); await ask(page, 'n1'); await page.keyboard.press('Enter');
+  assert.match(await cardText(page), /Line N1\s+Bus line of NPT, Nicosia\. Buses run by timetable, not GPS\s+Route\s+Night line\s+Timetable\s+1 Mar 2027 to 31 Mar 2027\s+Source\s+National Access Point, CC BY 4\.0/);
+  await page.waitForFunction(`LAYERS.buses.on && LAYERS.buses.count === 1 && (${settled})() && map.getSource('buses-route').serialize().data.features.length === 1`, null, {timeout: 10000});
+  assert.equal(await page.evaluate(() => map.getLayoutProperty('buses', 'visibility')), 'visible'); let v = await view(page); assert(close(v, 33.37, 35.175) && v[2] > 12.5 && v[2] <= 15, 'the whole line in sight: ' + v);
+  assert.deepEqual(await page.evaluate(() => map.getSource('buses-route').serialize().data.features[0].properties), {c: '#8899AA'});
+  assert.deepEqual(await ask(page, 'gamma'), ['Gamma Avenue | Bus stop']); assert.deepEqual(await ask(page, 'πλατεια αλφα'), ['Alpha Square | Bus stop']); assert.deepEqual(await ask(page, 'plateia'), ['Alpha Square | Bus stop']); assert.deepEqual(await ask(page, '104'), ['Delta Station | Bus stop']);
+  assert.deepEqual(await ask(page, 'beta'), ['Beta <b>Street</b> | Bus stop', 'Line 20 | Bus line of Intercity Buses: Beta - Delta']); assert.equal(await page.locator('#found b b').count(), 0);
+  await page.keyboard.press('Enter'); await until(page, ([lon, lat]) => Math.abs(map.getCenter().lng - lon) < .02 && Math.abs(map.getCenter().lat - lat) < .02 && Math.abs(map.getZoom() - 16.5) < .05 && !document.querySelector('#card').hidden, B); assert(close(await view(page), ...B, 16.5), String(await view(page)));
+  assert.match(await cardText(page), /Beta <b>Street<\/b>\s+Bus stop 102\. Next departures by timetable, not GPS\s+08:03\s+Line 20/); assert.equal(await page.evaluate(() => map.getSource('buses-route').serialize().data.features.length), 0, 'the line went with its card');
+});
+
 (async () => {
   let bad = 0; const list = results.filter(r => !only || r[0].includes(only)); const queue = [...list];
   await Promise.all([0, 1].map(async () => { for (let r; (r = queue.shift());) { const [name, options, body] = r; let b; try { b = await open(options); await body(b.page, b.log); const e = quiet(b.log.errors); if (e.length) throw Error('page errors: ' + e.join(' | ')); console.log('ok   ' + name); } catch (e) { bad++; console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n').slice(0, 60).join('\n     ')); } finally { await b?.browser.close(); } } }));

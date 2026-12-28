@@ -4,6 +4,7 @@
 Runs on a schedule (GitHub Actions) and writes:
   <out>/live.json   what the dashboard loads (aircraft, vessels, GNSS hexes, headlines, source status)
   <out>/state.json  rolling state carried between runs (GNSS window, vessel details)
+  <out>/buses/      bus timetables for the 3D map, made by buses.py from the operators' zips once a week
 
 Every source is optional and fails soft: a broken source is reported in `sources`
 and the rest of the file is still written.
@@ -38,6 +39,7 @@ from pathlib import Path
 import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import buses  # noqa: E402
 import cyprus  # noqa: E402
 import extra  # noqa: E402
 import navtex  # noqa: E402
@@ -509,6 +511,13 @@ def main() -> int:
         if data_ is not None:
             live[key] = data_
         live["sources"].extend(st_ if isinstance(st_, list) else [st_])
+
+    # Bus timetables for the 3D map: files of their own in <out>/buses. Nothing goes into live.json. The zips come once a week at most, see buses.py
+    try:
+        _, st_ = buses.fetch_buses(state, out)
+    except Exception as e:
+        st_ = {"name": "Bus timetables", "note": f"failed: {e}", "ok": False, "live": False}
+    live["sources"].append(st_)
 
     state["updated"] = iso(t_now)
     scrub_private(live, state)
