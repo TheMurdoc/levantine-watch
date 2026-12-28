@@ -264,6 +264,12 @@
     wait();
   };
   CARDS.buses = x => x && (x.bus ? busCard(x) : stopCard(x));
+  /* for 3d/ride.js: where a bus is at some moment (longitude, latitude, heading), and its next stop. Null when its trip is over. */
+  L.where = (b, ms) => { const s = ms / 1000 - b.start; return s < 0 || s > b.op.at[b.t].at(-1) ? null : place(b.op, b.t, s); };
+  L.next = (b, ms) => {
+    const row = b.op.times[b.t], p = b.op.patterns[row[0]], i = knot(b.op, b.t).findIndex(([s]) => b.start + s >= ms / 1000);
+    return i < 0 ? null : {name: b.op.stops[p[3][i]][2], at: hm(b.start + b.op.at[b.t][i]), line: b.op.routes[p[0]][0], to: goal(b.op, row[0])};
+  };
 
   /* ---------- search: stops while the layer is on, lines as soon as somebody searches ---------- */
   FINDS.buses = {kind: 'Bus stop', zoom: 16.5, names: x => x.stop ? [x.name, x.el, x.code] : []};

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Checks the place of every landmark in 3d/landmarks.json, and of every tour stop in 3d/tours.json that is not a landmark.
 
-    python3 tools/landmarks.py            # asks OpenStreetMap (Overpass) and Wikidata, prints a table for docs/cyprus-3d/tours-report.md
-    python3 tools/landmarks.py --offline  # only what needs no network: the fields, the island, the length of the texts, the tours
+    python3 tools/landmarks/places.py            # asks OpenStreetMap (Overpass) and Wikidata, prints a table for docs/cyprus-3d/tours-report.md
+    python3 tools/landmarks/places.py --offline  # only what needs no network: the fields, the island, the length of the texts, the tours
 
 Only Python itself is needed. It changes no file. Three requests in all, with a pause between them.
 
@@ -14,6 +14,7 @@ A landmark names its own evidence: `osm` is the OpenStreetMap object whose middl
 - Does the OpenStreetMap object carry the same Wikidata number in its own `wikidata` tag? Then two projects agree that it is the same thing.
 - Is `source` the English Wikipedia page that Wikidata links to that item?
 It ends with an error if a coordinate has moved, if Wikidata is more than 1 km away, or if a field is wrong.
+It also reads 3d/models.json: a landmark that stands there as a 3D model must have the same id, and its pin must be within 5 m of the model.
 """
 import json
 import math
@@ -23,7 +24,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 ISLAND = (32.2, 34.5, 34.7, 35.75)                      # west, south, east, north
 AGENT = {"User-Agent": "LevantineWatch-landmarks/1.0 (https://github.com/TheMurdoc/levantine-watch)"}
 WORDS = (30, 80)
@@ -78,7 +79,20 @@ def main():
     for x in everything:
         for b in fields(x):
             errors.append(f"{x.get('name') or x.get('id')}: {b}")
-    print(f"{len(landmarks)} landmarks, {len(tours)} tours, {len(extra)} stops that are not landmarks", file=sys.stderr)
+    # A place that also stands on the map as a 3D model (3d/models.json) has the same id in both files, so that the page gives it one pin and one card
+    models_file = ROOT / "3d/models.json"
+    models = json.loads(models_file.read_text(encoding="utf-8")) if models_file.exists() else {}
+    shared = 0
+    for m in models.get("models", []) + models.get("walls", []):
+        twin = by.get(m["id"])
+        if twin:
+            shared += 1
+            if metres(twin["c"], m["at"]) > 5:
+                errors.append(f"{twin['name']}: the pin is {metres(twin['c'], m['at']):.0f} m from the model with the same id")
+        for x in landmarks:
+            if x is not twin and metres(x["c"], m["at"]) < 60:
+                errors.append(f"{x['name']} ({x.get('id')}) and the model {m['id']} are the same place under two ids")
+    print(f"{len(landmarks)} landmarks, {len(tours)} tours, {len(extra)} stops that are not landmarks, {shared} landmarks with a model", file=sys.stderr)
     if "--offline" in sys.argv:
         return finish(errors)
 

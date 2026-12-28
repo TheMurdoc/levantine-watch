@@ -1,7 +1,7 @@
 # Landmarks and tours of the 3D map: sources, places and the texts to read first (task M3)
 
 Written on 28 December 2026. 39 landmarks, 16 of them north of the UN buffer zone and 23 south of it. 3 tours with 11, 11, 11 stops.
-Every stop of a tour is a landmark. Make the table of places again with `python3 tools/landmarks.py`.
+Every stop of a tour is a landmark. Make the table of places again with `python3 tools/landmarks/places.py`.
 
 ## The rules I followed
 
@@ -14,7 +14,7 @@ Every stop of a tour is a landmark. Make the table of places again with `python3
 - **Words.** The texts place a landmark by geography: a town, a coast, a mountain range, "the northern part of Nicosia". They do not say who governs a place, and they do not
   use "Northern Cyprus", "occupied", "invasion", "intervention" or "Green Line", although several of the pages do. A test refuses these words in `3d/landmarks.json`.
   Places are named in English, as on the page. Where a town has two names and English has none of its own, the text leaves the town out.
-- **Places.** `c` is the middle of one OpenStreetMap object, named in `osm`. I chose each object by hand, and `tools/landmarks.py` then asked OpenStreetMap and Wikidata about
+- **Places.** `c` is the middle of one OpenStreetMap object, named in `osm`. I chose each object by hand, and `tools/landmarks/places.py` then asked OpenStreetMap and Wikidata about
   each one. The table below is what it printed. No coordinate is typed in by hand or taken from memory.
 - **Names in Greek and Turkish.** `names` holds the labels that Wikidata gives each item, so that the search box finds "Girne Kalesi" or "Κάστρο της Κερύνειας". The page does
   not show them: 6 landmarks lack one of the two or both, some labels are descriptions rather than names, and nobody who reads Greek or Turkish has checked them.
@@ -152,6 +152,36 @@ is the task's "ancient cities", from the west to the north-west by way of the so
 mountains and the Karpas, so that it is not a tour of one side only: the UNESCO painted churches are all south of the buffer zone. "Round the island", the old tour of ten
 views, is the fourth entry of the list and is unchanged.
 
+## Landmarks that also stand on the map in 3D
+
+While this task ran, `main` gained ten landmarks and two rings of city walls as 3D models (`3d/models.json`, `3d/models.js`, the layer "Landmarks in 3D"). Nine of the ten
+are landmarks of this list too. Each of the nine has the same `id` in both files, and `tools/landmarks/places.py` and a test refuse a landmark that lies within 60 m of a
+model under another id, or more than 5 m from the model with its own id.
+
+| id | Name on the pin and the card (this list) | Name in `3d/models.json` | The model's own line, shown under our text |
+|---|---|---|---|
+| `selimiye` | Selimiye Mosque (Saint Sophia) | Selimiye Mosque | Built as the Cathedral of Saint Sophia, the largest and oldest Gothic church left on the island. Its minarets came in 1570 |
+| `kyrenia-castle` | Kyrenia Castle | Kyrenia Castle | Castle at the old harbour of Kyrenia |
+| `lala-mustafa` | Lala Mustafa Pasha Mosque (Saint Nicholas) | Lala Mustafa Pasha Mosque | Built as the Cathedral of Saint Nicholas, the largest medieval building in Famagusta. A mosque since 1571 |
+| `tekke` | Hala Sultan Tekke | Hala Sultan Tekke | Mosque and tomb by the salt lake of Larnaca |
+| `kolossi` | Kolossi Castle | Kolossi Castle | Tower of the Knights Hospitaller, built in 1454 |
+| `paphos-castle` | Paphos Castle | Paphos Castle | Fort at the harbour of Paphos |
+| `lazarus` | Church of Saint Lazarus | Church of Saint Lazarus | Church in the old town of Larnaca |
+| `buyuk-han` | Büyük Han (Great Inn) | Great Inn | Inn for travellers, with two floors around a yard |
+| `othello` | Othello Castle | Othello's Tower | Castle in the harbour wall of Famagusta |
+
+What the page does with such a place, while both layers are on:
+- **One pin and one name.** The pin and the name of this list stay, lifted above the roof of the model, and the model's own name is not drawn. Seen from afar a pin
+  gives way to more important ones near it (the Büyük Han beside Selimiye shows from zoom 14.3 only); until its pin shows, the model keeps its own name.
+- **One card.** A click on the pin or on the model opens the same card: the name of this list, the text, its source, and under them everything the model's card
+  says (its line above, the Greek and the Turkish name from `3d/models.json`, what is known and what is estimated about the shape, the credit for the outline).
+- **One line in the search**, as "Landmark", found by every name that either file knows: "Great Inn", "Büyük Han", "Μεγάλο Χάνι" all lead to it.
+- With "Landmarks" switched off, the model has its own name and its own card, as on `main`. With "Landmarks in 3D" switched off, the pin stands on the ground and the card
+  shows the text alone.
+
+The GSP Stadium and the two rings of walls are models only: this list has no landmark there. None of my texts contradicts the model's line beside it. The model's lines
+are not mine and name no source; two of them state a year (1570 for the minarets, 1454 for Kolossi).
+
 ## Every landmark: its place and how it was checked
 
 "Apart" is the distance between the middle of the OpenStreetMap object and the coordinate in Wikidata. "Same thing by" says why I take the two to be the same thing:
@@ -166,7 +196,7 @@ page in `source` is the English Wikipedia page that Wikidata links to that item.
 | Nea Paphos (Paphos Archaeological Park) | 32.40664, 34.75982 | [relation/13970997](https://www.openstreetmap.org/relation/13970997) "Paphos Archaeological Park" | [Q12065255](https://www.wikidata.org/wiki/Q12065255) | 85 m | the tag in OpenStreetMap | yes |
 | Kourion | 32.88568, 34.66564 | [way/24698251](https://www.openstreetmap.org/way/24698251) "Curium" | [Q1785592](https://www.wikidata.org/wiki/Q1785592) | 245 m | the tag in OpenStreetMap | yes |
 | Salamis | 33.90263, 35.18567 | [node/1317119944](https://www.openstreetmap.org/node/1317119944) "Salamis" | [Q767089](https://www.wikidata.org/wiki/Q767089) | 353 m | the tag in OpenStreetMap | yes |
-| Hala Sultan Tekke | 33.60994, 34.88536 | [way/1492777202](https://www.openstreetmap.org/way/1492777202) "Hala Sultan Tekke" | [Q1570185](https://www.wikidata.org/wiki/Q1570185) | 12 m | the tag in OpenStreetMap | yes |
+| Hala Sultan Tekke | 33.61024, 34.88523 | [way/264921716](https://www.openstreetmap.org/way/264921716) "Hala Sultan Tekke Mosque" | [Q1570185](https://www.wikidata.org/wiki/Q1570185) | 22 m | name and place (no tag in OpenStreetMap) | yes |
 | Kykkos Monastery | 32.74123, 34.98388 | [node/60192575](https://www.openstreetmap.org/node/60192575) "Kykkos Monastery" | [Q225373](https://www.wikidata.org/wiki/Q225373) | 14 m | the tag in OpenStreetMap | yes |
 | Apostolos Andreas Monastery | 34.57422, 35.65935 | [way/193187864](https://www.openstreetmap.org/way/193187864) "Apostolos Andreas" | [Q2578745](https://www.wikidata.org/wiki/Q2578745) | 257 m | the tag in OpenStreetMap | yes |
 | Limassol Castle | 33.04167, 34.67225 | [way/175830695](https://www.openstreetmap.org/way/175830695) "Limassol Medieval Castle" | [Q2247315](https://www.wikidata.org/wiki/Q2247315) | 7 m | the tag in OpenStreetMap | yes |
@@ -204,6 +234,8 @@ What a person should know about this table:
 - **Large sites are farther apart, and that is expected.** Salamis (353 m), Apostolos Andreas (257 m), Kourion (245 m), Amathus (242 m), Pano Lefkara (147 m), Kalopanagiotis (104 m)
   and the Sanctuary of Aphrodite (101 m): a ruined city or a village has no single middle. For Apostolos Andreas the OpenStreetMap object is the monastery building itself
   (`building=monastery`), so I trust it over Wikidata's point, which lies 257 m to the west.
+- **Hala Sultan Tekke** is the mosque building (`way/264921716`), the same object that the 3D model of main was built on, so that the pin stands at the model. The building
+  has no `wikidata` tag; the grounds around it (`way/1492777202`, 31 m away) carry the tag of the same item, and Wikidata's point lies 22 m from the building.
 - **Kition** has no `wikidata` tag in OpenStreetMap. The object is named "Ancient Kition", is tagged as an archaeological site, and lies 16 m from Wikidata's coordinate.
 - **Enkomi**: OpenStreetMap's object is tagged as an archaeological site named "Enkomi" but carries the number of the village (Q1343280), not of the site (Q22987223).
   It lies 44 m from the coordinate of the site in Wikidata and 1.2 km from the village, so it is the site.
@@ -264,7 +296,11 @@ of it; all 39 show from zoom 14.3. Saint Hilarion and Bellapais give way to Kyre
 - **Vouni**, the palace above Soli: the English Wikipedia has no page for it ("Vouni" is a village near Limassol), so there was no source of the kind the task allows.
 - **Panagia Asinou** and **Saint John Lampadistis** have no page of their own. Lampadistis is named in the text of Kalopanagiotis, whose page describes it. Asinou is left out.
 - **Omodos**: its page has 26 words. Platres took its place as the mountain village of the Limassol hills.
-- **Pictures, shapes of buildings, opening hours, entrance fees**: not asked for, or not on the pages.
+- **A ride as a stop of a tour.** `3d/ride.js` can follow a bus or a ship, and the task says that a stop can be such a ride of 20 seconds. No tour has one. A ride needs a bus
+  on the road or a moving ship near the stop at that minute, it switches the layer of the buses on and loads their timetables, and I could not see one on the real map. What
+  is done: a ride pauses a tour, and a tour that goes on ends the ride, so that the two never hold the camera together.
+- **Landmarks for the city walls and the GSP Stadium.** They are models with a card of their own, and no text of this list.
+- **Pictures, opening hours, entrance fees**: not asked for, or not on the pages.
 - **Translations**: the texts are in English only. Task M5 brings the other languages.
 - **A fourth tour of the two walled towns**, Nicosia and Famagusta, would use six landmarks that are in no tour now (Selimiye Mosque, Büyük Han, Shacolas Tower, Lala Mustafa
   Pasha Mosque, Hala Sultan Tekke and the Church of Saint Lazarus are pins only). It needs two or more new stops and their texts.
@@ -274,6 +310,7 @@ of it; all 39 show from zoom 14.3. Saint Hilarion and Bellapais give way to Kyre
 - **The real map.** `node tests/cyprus-3d/look.js` printed "No map: Mapbox could not be reached, or it refused the token" with status 403, twice. So nobody has seen a pin,
   a flight or a view of a stop on Mapbox's real ground. The `view` of each landmark (zoom, tilt, direction) is my estimate. Four of them (Kyrenia, Limassol, Larnaca and Paphos
   castles) reuse the direction and tilt of the views that the SPEC lists as seen on 26 December 2026. A view may look into a hillside or put a tall building in front of a landmark.
+- **A pin above a model.** The test browser draws no letters and Mapbox refused the real map, so nobody has seen how the lifted pin and its name sit above a model's roof.
 - **A real voice.** The test browser has none. "Read aloud" was tested with a made-up voice that records what it is told. How it sounds, which voice a phone picks, and whether
   a browser sends the text to its maker to make the sound, I do not know.
 - **A real phone.** Sizes from 320 by 568 pixels up were tested in the test browser, with touch. No real device.
@@ -298,4 +335,11 @@ of it; all 39 show from zoom 14.3. Saint Hilarion and Bellapais give way to Kyre
    no room for all of them on a small screen.
 9. **Read aloud** may send the text to the maker of the browser, where the browser makes its voices on a server. The text is public. If that is not wanted, the button must go.
 10. **A fourth tour** of the walled towns would give the six landmarks that are in no tour a place.
+11. **Two names for one place.** Three of the nine landmarks with a model are named differently in the two files: "Büyük Han (Great Inn)" here and "Great Inn" there, "Othello
+    Castle" and "Othello's Tower", and the two mosques with and without the name of the former cathedral. The page shows the name of this list wherever both layers are on.
+    Choose one name for each and put it in both files.
+12. **Greek and Turkish names on the card.** For these nine the card now shows the Greek and Turkish names of `3d/models.json`, as the model's card did on `main`. They differ
+    in places from Wikidata's labels in this list ("Kolossi Kalesi" there, "Koloş Kalesi" here; "Πύργος του Οθέλλου" there, "Κάστρο της Αμμοχώστου" here). The other thirty
+    landmarks still show no Greek or Turkish name. See decision 4.
+13. **A ride in a tour.** Should a tour stop for a ride with a bus or a ship? It would make the tours depend on the hour: see "Left out".
 

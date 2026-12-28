@@ -1,7 +1,8 @@
 /* Tours: the button "Tour" opens a list. A tour from 3d/tours.json flies from stop to stop, circles slowly and shows the stop's text, with
    back, next, pause and stop. "Round the island" is the page's own tour of its towns, without texts.
    A tour is {title, stops: [...]}. A stop is the id of a landmark in 3d/landmarks.json, or an object with the fields of a landmark.
-   - Touching the map, a place button or a search pauses the tour. "Continue" flies back to the stop and goes on.
+   - Touching the map, a place button, a search or a ride along (3d/ride.js) pauses the tour. "Continue" flies back to the stop and goes on.
+   - A tour that takes the camera ends a ride along first: the two cannot both hold it.
    - While it is paused nothing moves by itself: "Back" and "Next" fly to the stop and wait there.
    - With reduced motion it jumps and does not circle.
    - On a phone a card covers the tour until it is closed, and so do the open list of layers and the search box.
@@ -112,9 +113,11 @@
     if (!now?.playing) return;
     now.playing = false; step++; clearTimeout(timer); clearTimeout(ahead); hush(); map.stop(); draw();
   }
+  const letGo = () => { if (document.body.classList.contains('riding')) $('#ride button:last-child')?.click(); };      // the "Stop" of a ride along
   /* Go to a stop. `play` says whether the tour runs on from there; left out, it stays as it is. */
   function to(i, play = now.playing) {
     if (!now || !now.tour.stops[i]) return;
+    letGo();
     Object.assign(now, {i, playing: play, done: false, there: false});
     const mine = ++step, s = stop();
     clearTimeout(timer); clearTimeout(ahead); hush(); draw(); go(-1);
