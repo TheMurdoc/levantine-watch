@@ -12,7 +12,7 @@ the streets. Everything on top is ours.
 | Real weather and air quality | Weather stations, air quality stations, a model's value where there is none | works |
 | – | Ships, aircraft, airspace notices, sea warnings, GNSS interference | works |
 | – | A search box for places, ships, aircraft, cameras and stations | works |
-| – | Smooth on weak computers: the page counts its own pictures and leaves things out when they come too slowly. A setting "Quality" | works, never measured on Mapbox's real map (`speed-report.md`) |
+| – | Smooth on weak computers: the page counts its own pictures and leaves things out when they come too slowly. A setting "Quality" | measured with real tiles in software; hardware check pending (`speed-report.md`) |
 | Moving cars | Cars by the real state of the traffic | M8 |
 | – | The next 24 hours on a slider | M4 |
 | Bus arrival times | Buses of all seven operators by GPS, by timetable where a line does not report, and the next departures at a stop, by timetable | works; how late each bus is: M11 |
@@ -82,7 +82,7 @@ the streets. Everything on top is ours.
 | 1 | the shadows of the houses | `building-cast-shadows` of the layer `houses` |
 | 2 | the farther houses: 2,400 of 6,000 stay, on a phone 1,000 of 2,500 | `HOUSES.most` |
 | 3 | Mapbox's own landmark models while the map moves; they are back after a second of rest | `show3dLandmarks` of the basemap. Each change makes Mapbox load those tiles again |
-| 4 | some sharpness: three quarters of the pixels in each direction, never fewer than one a point, 1.5 at the most | the page answers for `devicePixelRatio`, because Mapbox has no switch |
+| 4 | some sharpness: ratio 0.75 on a 1× display; above 1×, three quarters of the native ratio clamped to 1–1.5 | the page answers for `devicePixelRatio`, because Mapbox has no switch |
 | 5 | our own landmark models. Mapbox's plain buildings come back in their place; pins, names and cards stay, and the row says so | `3d/models.js` |
 
 "Quality" under the layers: **Automatic** as above. **High**: everything, whatever it costs. **Low**: steps 1 to 4 from the start, and no further. The choice is kept in the

@@ -4,6 +4,15 @@ const fs = require('fs'), path = require('path'), {chromium} = require('playwrig
 const ROOT = path.resolve(__dirname, '../..'), LIBRARY = path.dirname(require.resolve('mapbox-gl'));
 const HERE = 'http://page.test/', SITE = 'https://themurdoc.github.io/levantine-watch/';
 exports.SITE = SITE;                  // the page is SITE + 'cyprus3d'
+// Use the published address with this checkout's files. Never print a credential or save it to disk.
+exports.openReal = async ({view = '', ...options}) => {
+  let token;
+  for (const name of ['cyprus3d', 'cyprus-3d.html']) token ??= await fetch(SITE + name, {signal: AbortSignal.timeout(30000)}).then(r => r.ok ? r.text() : '').then(t => t.match(/^const MAPBOX_TOKEN = '(pk\.[\w.-]+)';/m)?.[1]).catch(() => undefined);
+  if (!token) throw Error('No map: the published page or its public map configuration was unavailable.');
+  const result = await exports.open({...options, real: token, url: SITE + 'cyprus3d' + view});
+  if (!await result.page.evaluate(() => ready)) { await result.browser.close(); throw Error('No map: Mapbox could not be reached or refused the request.'); }
+  return result;
+};
 const KIND = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary'};
 const open = {'access-control-allow-origin': '*'};
 const tiles = u => ({tilejson: '2.2.0', name: 'stand-in', minzoom: 0, maxzoom: 14, bounds: [-180, -85, 180, 85], vector_layers: ['building', 'traffic'].map(id => ({id, fields: {}})),

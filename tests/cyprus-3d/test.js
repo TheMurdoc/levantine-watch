@@ -6,7 +6,15 @@ const quiet = e => e.filter(x => !/ERR_FAILED|401|403/.test(x));
 const T = (name, options, body) => results.push([name, options, body]);
 const at = (page, lon, lat, high = 0) => page.evaluate(([x, y]) => { const p = map.project([x, y]); return [p.x, p.y]; }, [lon, lat]);
 const cardText = page => page.evaluate(() => document.querySelector('#card').hidden ? null : document.querySelector('#card').innerText);
-const jump = (page, o) => page.evaluate(o => new Promise(r => { map.once('idle', r); map.jumpTo(o); setTimeout(r, 4000); }), o);
+// A busy renderer can still show the previous view after four seconds. Moving buses
+// may prevent idle, so accept a rendered frame with the new tiles in that case.
+const jump = (page, o) => page.evaluate(o => new Promise((resolve, reject) => {
+  const start = performance.now();
+  const done = () => { clearTimeout(timer); map.off('idle', done); map.off('render', drawn); resolve(); };
+  const drawn = () => { if (performance.now() - start >= 4000 && map.areTilesLoaded()) done(); };
+  const timer = setTimeout(() => reject(Error('The new map view did not render in 30 seconds')), 30000);
+  map.on('idle', done); map.on('render', drawn); map.jumpTo(o);
+}), o);
 
 T('asks for a token, refuses a secret one, accepts a public one', {token: null}, async (page, log) => {
   assert(await page.evaluate(() => document.querySelector('#ask').open && !map));

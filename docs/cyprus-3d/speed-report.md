@@ -1,11 +1,23 @@
 # Smooth on a laptop and on a phone: what was measured, and what was not (task M10)
 
-Read this first: **nothing here was measured on Mapbox's real map.** On 28 December 2026 Mapbox refused the token in `$WORK/mapbox-token` for the style
-(`403: This API requires a token with styles:read scope`). So `look.js` gave no picture, and the time of a picture with the real streets, houses and landmarks is
-not known after this task. What was measured, was measured on the tests' stand-in: our own page and files, the real map library (3.37.1), but made-up outlines and
-empty tiles, in a browser that draws without a graphics chip. The numbers "before" for a picture are the owner's own of 26 December.
+**Real tiles now work at the published address.** The 29 December integration used the checkout's own files at
+https://themurdoc.github.io/levantine-watch/cyprus3d with Mapbox GL JS 3.37.1. Chromium used SwiftShader, not a laptop GPU or a physical phone.
+The owner's 26 December figures remain the only hardware frame measurements.
 
-## Review on 29 December 2026
+## After merging GPS buses and the new map address, 29 December
+
+| Test | Result |
+|---|---|
+| `measure.js first real`, 1022 × 904, ratio 1.25 | Nine local files, 191 KiB including the larger GPS bus script. The dashboard feed was separate (83 KiB transferred). No vehicle GLBs. Map load event at 8.019 s and tiles ready at 8.131 s in this run, not a network guarantee. |
+| `measure.js houses real`, Nicosia 16.4, five trials, 12,005 features | Synchronous build plus serialization: 114.5–190.3 ms. Split: 38–49 pieces; longest individual piece 9.3–24.1 ms, including the indivisible outline query (9.0–23.8 ms). Final handoff 5.5–13.9 ms. Total piece time 174.6–247.5 ms. Splitting reduces the longest uninterrupted task, not total CPU work. |
+| `measure.js memory phone real`, 390 × 844, ratio 3 | All 20 stops completed. From stop 1 to 20: collected JS heap 24 → 27 MiB, renderer RSS 389 → 494 MiB, drawing process RSS 486 → 644 MiB. Sampled peaks 35, 596 and 668 MiB respectively. Tiles at stop 20: 198. Automatic reached step 1 at stop 9 and stayed there. |
+
+The two tours were paused at their first stops and advanced with Next to avoid skipping places while real tiles loaded. This exercises travel and loading,
+not continuous circling. Drawing-process RSS stayed between 630 and 651 MiB over the last ten stops. These process figures are not additive or a phone memory
+budget. The test does not prove a low-memory phone will survive. The two turning trials recorded just one and two frame intervals respectively, including a
+39-second gap in software. They cannot establish a frame-rate improvement. Test turning on real hardware using the three checks below.
+
+## Earlier review on 29 December 2026, before the address change
 
 The real style again returned HTTP 403. The public dashboard snapshot (401,956 bytes) did load separately in a 320 × 568 reduced-motion browser with the stand-in map:
 23 aircraft and 39 landmarks. The first-view benchmark counts the page and its assets separately from that feed. It previously hung waiting for an already-fired
@@ -23,7 +35,7 @@ fonts). The earlier measurements below are retained for comparison, not a guaran
 
 Automatic now checks at the two-second crossing (40 frames of 50 ms) and saves the recovered step at startup, so successive fast visits no longer stay at step 4.
 
-## Before and after
+## Original before and after with stand-in tiles
 
 | What | Before | After | How measured |
 |---|---|---|---|
@@ -73,8 +85,8 @@ Lines that say "this computer" are about the processor only. They are the same k
    The difference between two steps is what that thing costs on your graphics chip. `SPEED.hold` keeps nothing: load the page again and it is gone.
 4. `HOUSES.last` in the console says how the last building of houses went: `asked` (ms for Mapbox to hand over the outlines, in one go), `pieces`, `longest`
    (ms of the longest piece), `handing`. If `asked` is above 30, tell the next task: that part cannot be cut, only asked for less often.
-5. On a computer with a working token: `node tests/cyprus-3d/measure.js houses real`, `first real` and `memory phone real` measure the same on the real map. They have never
-   run against it.
+5. Set `NODE_PATH="$WORK/node/node_modules"` in the environment. Run `node tests/cyprus-3d/measure.js houses real`, replacing `houses real` with
+   `first real` or `memory phone real` for the other measurements. Each uses one real map load. Omit `real` for offline fixtures.
 
 ## Three things to look at
 1. **Laptop: does step 3 do what your measurement promised?** Nicosia, zoom 16.4, Quality on Automatic, turn the map for ten seconds. With 45 to 50 ms before, it
@@ -88,8 +100,7 @@ Lines that say "this computer" are about the processor only. They are the same k
    looks rough, it is one word to change (`SPARE.smooth` in the page), at the price of memory.
 
 ## Decisions for the owner
-- **The token.** `$WORK/mapbox-token` needs the scope `styles:read` (and the page needs tiles and fonts too: a default public token has all of them). Until then no
-  task can look at the real map or measure it.
+- **Map address.** Keep the address restriction. The benchmark now uses the same published address as `look.js`; no local token file or broader permissions are needed.
 - **Low keeps our own landmark models**, automatic may drop them as its fifth and last step. So automatic can end lower than "Low". The other way round is one
   number (`LOW` in `3d/speed.js`).
 - **The next visit starts one step better** than the last one ended. Without that, a slow phone would be slow for ten seconds on every visit; with it, a laptop that
