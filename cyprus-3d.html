@@ -368,8 +368,11 @@ function housesInPieces() {
   if (HOUSES.busy) { HOUSES.again = true; return; }                             // one at a time; what was asked meanwhile comes right after
   const out = [], text = [], took = {pieces: 0, longest: 0, all: 0}; let count = 0;
   const pack = () => { if (text.length) out.push(new Blob([text.join('')])); text.length = 0; };       // a few hundred houses to a block, as it goes: to put thousands of small texts together at the end took the browser 30 to 70 ms, and 5 MB in one go still 10
-  const work = housesWork(HOUSES.plain ? f => out.push(f) : f => { text.push((count++ ? ',' : '') + JSON.stringify(f)); if (text.length > 255) pack(); });
+  const plain = HOUSES.plain;
+  const work = housesWork(plain ? f => out.push(f) : f => { text.push((count++ ? ',' : '') + JSON.stringify(f)); if (text.length > 255) pack(); });
   const piece = () => {
+    // An earlier worker request failed between pieces. Packed blobs are not GeoJSON features.
+    if (plain !== HOUSES.plain) { HOUSES.busy = 0; HOUSES.again = false; HOUSES.made = ''; housesSoon(); return; }
     const from = performance.now(), until = from + HOUSES.piece; let step;
     try { do step = work.next(); while (!step.done && performance.now() < until); } catch (e) { step = {done: true}; HOUSES.made = ''; console.warn('Map: houses', e); }
     const ms = performance.now() - from; took.pieces++; took.all += ms; took.longest = Math.max(took.longest, ms);
@@ -667,8 +670,13 @@ function wire() {
   map.on('zoom', () => { if (Math.abs(map.getZoom() - drawn) > .25 && LAYERS.aircraft.on) { drawn = map.getZoom(); map.getSource('aircraft-stem')?.setData(aircraftData()[1]); } });
   for (const type of ['mousedown', 'touchstart', 'wheel']) map.on(type, () => { if ($('#places').lastChild.textContent === 'Stop') stopTour(); go(-1); });
   for (const type of ['idle', 'moveend']) map.on(type, housesSoon);
-  map.on('idle', () => { while (HOUSES.urls.length > 1) URL.revokeObjectURL(HOUSES.urls.shift()); });      // the texts of earlier houses: the map has read them
-  map.on('sourcedata', e => { if (e.sourceId === 'streets' && e.tile) housesSoon(); });
+  const release = () => { while (HOUSES.urls.length > 1) URL.revokeObjectURL(HOUSES.urls.shift()); };
+  map.on('idle', release);
+  map.on('sourcedata', e => {
+    if (e.sourceId === 'streets' && e.tile) housesSoon();
+    // A ride may never go idle. Once the source is loaded only its current URL is needed.
+    if (e.sourceId === 'houses' && HOUSES.urls.length > 1 && map.isSourceLoaded('houses')) release();
+  });
   map.on('moveend', wet);
   clicks(); loadLive(); loadShips(); loadCameras(); loadRoads();
   setInterval(() => { if (!document.hidden) loadShips(); }, 120000);

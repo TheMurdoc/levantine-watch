@@ -5,6 +5,24 @@ Read this first: **nothing here was measured on Mapbox's real map.** On 28 Decem
 not known after this task. What was measured, was measured on the tests' stand-in: our own page and files, the real map library (3.37.1), but made-up outlines and
 empty tiles, in a browser that draws without a graphics chip. The numbers "before" for a picture are the owner's own of 26 December.
 
+## Review on 29 December 2026
+
+The real style again returned HTTP 403. The public dashboard snapshot (401,956 bytes) did load separately in a 320 × 568 reduced-motion browser with the stand-in map:
+23 aircraft and 39 landmarks. The first-view benchmark counts the page and its assets separately from that feed. It previously hung waiting for an already-fired
+load event; it now listens from startup and uses the same page clock for both times. A repeat gave 180 KiB in nine local files, with the fixture feed counted separately.
+
+The simulated phone (390 × 844, ratio 3) completed twenty stops. From stop 1 to stop 20, heap went from 12 to 14 MiB, renderer RSS from 237 to 232 MiB,
+and drawing-process RSS from 399 to 385 MiB. It reached step 5 at stop 3. This run started before the review fixes. Empty tiles do not exercise a steady supply
+of new houses. A separate regression suppressed idle events: four more builds previously left five blob URLs alive. Finished house sources now release superseded
+URLs even on a continuous ride. A late worker error also used to deliver a packed blob instead of 320 features; the page now restarts that build in the fallback format.
+
+With other browser tests running, five 9,000-outline trials took 164 to 313 ms in one go versus 8 to 24 ms for the longest individual piece, plus 13 to 20 ms
+for handoff. These are not frame times. In the nine-second turning runs the longest event-loop gap was **worse** in pieces (1,171 ms versus 318 ms), with
+only 8 versus 12 frames in software. The runs are too busy to establish smoothness. The stand-in also reported a failed resource request (it blocks external
+fonts). The earlier measurements below are retained for comparison, not a guarantee on hardware.
+
+Automatic now checks at the two-second crossing (40 frames of 50 ms) and saves the recovered step at startup, so successive fast visits no longer stay at step 4.
+
 ## Before and after
 
 | What | Before | After | How measured |

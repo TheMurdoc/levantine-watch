@@ -22,9 +22,10 @@ const SPEED = {level: 0, quality: 'automatic', frame: null, lost: 0};
   /* One picture took `ms`. The loop below calls this; a test may call it too. */
   SPEED.count = ms => {
     if (rest > 0) { rest -= ms; return; }           // right after a change the map has work to do that says nothing about how it runs from now on
+    const crossing = span < SPAN && span + ms >= SPAN;
     frames.push(ms); span += ms;
     while (frames.length > LEAST && span - frames[0] >= SPAN) span -= frames.shift();       // the last two seconds of movement, and never fewer than eight pictures
-    if (frames.length < LEAST || ++since < 5) return;
+    if (frames.length < LEAST || (++since < 5 && !crossing)) return;
     since = 0; SPEED.frame = typical(frames);       // the one in the middle: a single long stop for new tiles does not count as slowness
     if (span >= SPAN && SPEED.frame > SLOW && SPEED.quality === 'automatic' && SPEED.level < LAST) to(SPEED.level + 1);
     say();
@@ -81,6 +82,8 @@ const SPEED = {level: 0, quality: 'automatic', frame: null, lost: 0};
   EXTRAS.push(() => {
     if (!wired) {
       wired = true;
+      // Save the recovered step only after a successful start, even if the map never slows down again.
+      if (SPEED.quality === 'automatic') kept.set('quality-step', SPEED.level || null);
       map.on('move', SPEED.moved);
       map.on('movestart', () => { if (sizing) return; going = true; clearTimeout(back); if (SPEED.level >= 3) landmarks(false); });
       // back after a second of rest, not between two strokes of a finger; and not between two pictures of a map so slow that each takes a second

@@ -772,6 +772,54 @@ T('ride along on a phone: the bar fits the screen, the card goes', {files: BUSES
 const AUTO = {quality: 'automatic'}, slow = (page, n, ms = 50) => page.evaluate(([n, ms]) => { for (let i = 0; i < n; i++) SPEED.count(ms); return SPEED.level; }, [n, ms]);
 const down = page => page.evaluate(() => { const from = SPEED.level; for (let i = 0; i < 400 && SPEED.level === from; i++) SPEED.count(50); return SPEED.level; });      // slow pictures until something goes
 const turned = (page, ms) => page.evaluate(ms => new Promise(r => { map.once('moveend', r); map.easeTo({bearing: map.getBearing() + 60, duration: ms, easing: t => t, essential: true}); }), ms);
+T('M10 review: two full seconds of slow movement are enough', AUTO, async page => {
+  await page.click('#quality button:has-text("Automatic")');
+  assert.equal(await slow(page, 39), 0);
+  assert.equal(await slow(page, 1), 1);
+});
+T('M10 review: a fast visit forgets one saved step each time', {...AUTO, before: "localStorage.setItem('quality-step', '5')"}, async page => {
+  assert.equal(await page.evaluate(() => SPEED.level), 4);
+  await page.reload();
+  await page.waitForFunction(() => ready && map.getLayer('houses'));
+  assert.equal(await page.evaluate(() => SPEED.level), 3);
+});
+T('M10 review: finished house blobs are released without an idle map', {}, async page => {
+  await jump(page, {zoom: 16, center: [33.36, 35.17]});
+  await page.evaluate(async () => {
+    const fire = map.fire.bind(map);
+    map.fire = (e, ...args) => (e.type || e) === 'idle' ? map : fire(e, ...args);
+    const loaded = map.isSourceLoaded.bind(map);
+    map.isSourceLoaded = id => ['streets', 'ground'].includes(id) || loaded(id);
+    for (let i = 0; i < 4; i++) {
+      clearTimeout(HOUSES.due);
+      HOUSES.made = '';
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(Error('houses never loaded')), 15000);
+        const done = e => { if (e.sourceId === 'houses' && loaded('houses')) { clearTimeout(timer); map.off('sourcedata', done); resolve(); } };
+        map.on('sourcedata', done); housesInPieces();
+      });
+    }
+  });
+  assert.equal(await page.evaluate(() => HOUSES.urls.length), 1);
+});
+T('M10 review: late worker failure cannot send a half-packed house collection', {}, async page => {
+  await jump(page, {zoom: 16, center: [33.36, 35.17]});
+  const first = await page.evaluate(async () => {
+    clearTimeout(HOUSES.due);
+    const house = {properties: {height: 6}, geometry: {type: 'Polygon', coordinates: [[[33.36,35.17],[33.361,35.17],[33.361,35.171],[33.36,35.17]]]}};
+    const found = Array.from({length: 160}, (_, id) => ({...house, id}));
+    map.querySourceFeatures = id => id === 'streets' ? found : [];
+    map.isSourceLoaded = () => true;
+    HOUSES.piece = 0; HOUSES.made = '';
+    return new Promise(resolve => {
+      map.getSource('houses').setData = d => resolve(d.features?.length);
+      housesInPieces();
+      setTimeout(() => map.fire('error', {sourceId: 'houses', error: Error('previous blob failed')}));
+      setTimeout(() => resolve(-1), 5000);
+    });
+  });
+  assert.equal(first, 320);
+});
 T('speed: pictures are counted while the map moves, and nothing runs while it stands still', AUTO, async page => {
   await page.evaluate(() => { window.counted = 0; const count = SPEED.count; SPEED.count = ms => { counted++; count(ms); }; });
   await page.waitForFunction(() => !SPEED.watching, null, {timeout: 5000}); const before = await page.evaluate(() => counted);

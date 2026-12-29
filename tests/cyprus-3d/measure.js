@@ -36,11 +36,14 @@ async function memory(browser, page) {
 
 const RUN = {
   async first() {
-    const got = [], t0 = Date.now(), {browser, page, log} = await open({real, size, ratio, quality, wait: 1, watch: p => p.on('response', async r => {
+    const got = [], {browser, page, log} = await open({real, size, ratio, quality, wait: 1,
+      edit: h => h.replace('function wire() {', "function wire() { map.once('load', () => window.firstMapLoad = performance.now());"),
+      watch: p => p.on('response', async r => {
       const u = r.url(); let n = 0; try { n = (await r.request().sizes()).responseBodySize; if (!n || u.startsWith('http://page.test/')) n = (await r.body()).length; } catch { /* nothing came */ }
-      got.push({u, n, at: Date.now() - t0}); })});
-    const shown = await page.evaluate(() => new Promise(r => map.loaded() ? r(performance.now()) : map.once('load', () => r(performance.now()))));
-    await settled(page); const done = Date.now() - t0; await page.waitForTimeout(1500);
+      got.push({u, n}); })});
+    await page.waitForFunction(() => window.firstMapLoad, null, {timeout: 60000});
+    const shown = await page.evaluate(() => window.firstMapLoad);
+    await settled(page); const done = await page.evaluate(() => Math.round(performance.now())); await page.waitForTimeout(1500);
     const kind = u => u.startsWith('http://page.test/') ? 'ours: ' + (u.includes('/3d/models/') ? '3d/models/*.glb' : u.slice(17).split(/[?#]/)[0]) : u.includes('fonts.g') ? 'fonts (Google)' : u.includes('/mapbox-gl-js/') ? 'Mapbox: library' : u.includes('mapbox.com') ? 'Mapbox: map data' : 'data: ' + new URL(u).host;
     const groups = {}; for (const g of got) { const k = kind(g.u), x = groups[k] ||= {files: 0, bytes: 0}; x.files++; x.bytes += g.n; }
     console.log(`first view, window ${size.width} x ${size.height}: the map was ready ${Math.round(shown)} ms after the page began, everything had loaded after ${done} ms`);
