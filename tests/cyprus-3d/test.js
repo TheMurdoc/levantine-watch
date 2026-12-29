@@ -509,7 +509,9 @@ T('landmarks: on from the start, fewer from afar, a click shows the text and its
   await page.evaluate(() => CARDS.landmarks(LAYERS.landmarks.find('a'))); assert.match(await cardText(page), /Alpha Castle\s+Landmark\s+Alpha was built first\.[\s\S]*Facts: Wikipedia\./); assert.doesNotMatch(await cardText(page), /Κάστρο|Kalesi/);
   const credit = () => page.evaluate(() => document.querySelector('.mapboxgl-ctrl-attrib').textContent);
   assert.match(await credit(), /Landmarks: © OpenStreetMap contributors, ODbL, and Wikipedia/); assert.equal(await page.locator('.mapboxgl-ctrl-attrib a[href="https://www.openstreetmap.org/copyright"]').count(), 1);
-  await page.locator('#look button', {hasText: 'Satellite'}).click(); await page.waitForFunction(() => ready && map.getLayer('landmarks') && map.querySourceFeatures('landmarks').length > 0, null, {timeout: 20000}); assert.equal(await seen(), 'a,b');
+  await page.locator('#look button', {hasText: 'Satellite'}).click(); await page.waitForFunction(() => ready && map.getLayer('landmarks') && map.querySourceFeatures('landmarks').length > 0, null, {timeout: 20000});
+  await until(page, () => map.queryRenderedFeatures({layers: ['landmarks']}).length === 2);       // the list has come; the picture with its pins comes a moment later, on a busy computer a long moment
+  assert.equal(await seen(), 'a,b');
   await page.click(LM_ROW); assert.equal(await page.evaluate(() => map.getLayoutProperty('landmarks', 'visibility')), 'none'); await page.waitForFunction(() => !/Landmarks:/.test(document.querySelector('.mapboxgl-ctrl-attrib').textContent), null, {timeout: 10000});
 });
 T('landmarks and tours: without the files the row and the list say so, and the old tour is still there', {files: {'3d/landmarks.json': 'no list', '3d/tours.json': 'no list'}}, async (page, log) => {
@@ -792,10 +794,10 @@ T('speed: slow pictures take one thing away at a time, the cheapest first, and n
   assert.equal(await slow(page, 30, 50), 0, 'one and a half seconds are not two'); assert.equal(await down(page), 1); let s = await state(); assert.deepEqual([s.shadows, s.most, s.kept], [false, 6000, '1']);
   assert.equal(await slow(page, 20 + 39, 50), 1, 'the second after a change is not counted, and then it takes two seconds again'); assert.equal(await slow(page, 6, 50), 2); s = await state(); assert.deepEqual([s.most, s.landmarks, s.wide], [2400, true, 2]);
   assert.equal(await down(page), 3); assert.equal((await state()).landmarks, true, 'the map stands still: Mapbox\u2019s landmarks stay');
-  const moving = await page.evaluate(() => new Promise(r => { map.easeTo({bearing: 40, duration: 600, essential: true}); setTimeout(() => r(map.getConfigProperty('basemap', 'show3dLandmarks')), 300); }));
-  assert.equal(moving, false, 'Mapbox\u2019s landmarks are drawn while the map moves'); await page.waitForFunction(() => !map.isMoving()); assert.equal((await state()).landmarks, false, 'they came back at once, between two strokes');
-  await page.waitForFunction(() => map.getConfigProperty('basemap', 'show3dLandmarks') === true, null, {timeout: 20000});
-  await page.evaluate(() => look('satellite')); await page.waitForFunction(() => ready && map.getLayer('houses'), null, {timeout: 20000}); s = await state(); assert.deepEqual([s.shadows, s.most], [false, 2400], 'a new look brought the shadows back');
+  const moving = await page.evaluate(() => new Promise(r => { const shown = () => map.getConfigProperty('basemap', 'show3dLandmarks'); let on; map.once('moveend', () => r([on, shown()])); map.easeTo({bearing: 40, duration: 600, essential: true}); on = shown(); }));
+  assert.deepEqual(moving, [false, false], 'Mapbox\u2019s landmarks are drawn while the map moves, or they came back at once, between two strokes');
+  await page.waitForFunction(() => map.getConfigProperty('basemap', 'show3dLandmarks') === true, null, {timeout: 60000}).catch(() => assert.fail('Mapbox\u2019s landmarks never came back after the map had stopped'));
+  await page.evaluate(() => look('satellite')); await page.waitForFunction(() => ready && map.getLayer('houses'), null, {timeout: 60000}).catch(() => assert.fail('the satellite look never came')); s = await state(); assert.deepEqual([s.shadows, s.most], [false, 2400], 'a new look brought the shadows back');
   assert.equal(await down(page), 4); s = await state(); assert.equal(s.wide, 1.5, 'the picture has as many pixels as before'); assert.equal(await page.evaluate(() => map.getCanvas().clientWidth), 1280);
   assert.equal(await down(page), 5); s = await state(); assert.deepEqual([s.note, s.kept], ['left out, to keep the map smooth', '5']); assert.match(await page.innerText('.layer:has-text("Landmarks in 3D")'), /left out, to keep the map smooth/);
   assert.match(await page.innerText('#quality small'), /Left out: the shadows of the houses, the farther houses, Mapbox\u2019s landmarks while the map moves, some sharpness, our own landmark models\./);

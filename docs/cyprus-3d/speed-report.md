@@ -42,6 +42,9 @@ Lines that say "this computer" are about the processor only. They are the same k
 5. **The first view.** The seven files of ships and aircraft wait until the map is nearer than zoom 10.5. The fonts no longer hold up the page. The address of
    Mapbox is opened early. If Mapbox's style arrives before the last script of `3d/`, the layers now wait for it, where before a feature could have been missing.
 6. **Tests**: 11 new ones. It steps down when pictures are slow, in the right order; stays down when they are fast again; obeys High and Low; remembers; a ride goes on.
+   One older test was made to wait: "landmarks: on from the start …" asked which pins were drawn as soon as their list had arrived after a change of look, before the
+   map had drawn a picture with it. Run twice side by side, 24 times, it failed 5 times on the commit before M10 and 4 times with M10, always with `'' == 'a,b'`. It now
+   waits up to 8 s for two pins and then expects the same two as before: 24 of 24.
 
 ## How to read the numbers on your own laptop
 1. Open the page, go to Nicosia, and scroll the list of layers to the end. Under **Quality** stands, for example:
