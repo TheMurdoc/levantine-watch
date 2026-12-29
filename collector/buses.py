@@ -9,7 +9,8 @@ The page is static and cannot read a zip, so this module turns each one into a s
 
 A run of the collector starts from an empty folder. So the finished files are taken back from the published site, and the
 zips are downloaded once a week at most (WEEK). A download or a zip that fails never removes buses that were there: the
-file from the site stays. Standard library only. The real-time feed is not used, see docs/cyprus-3d/sources.yaml.
+file from the site stays. Standard library only. The positions of the buses are not
+collected here: the page asks for them itself, see 3d/buses.js.
 
 What an operator's file holds (all times in `unit` seconds, counted from "noon minus 12 hours" of the service day in `zone`,
 which is midnight on every day without a change of the clocks; 24:10 is ten past midnight of the NEXT day and belongs to

@@ -8,7 +8,7 @@ The names M4 to W5 are tasks of the agent kit. State of 28 December 2026.
 | OVNL shows | What Cyprus has | On this map |
 |---|---|---|
 | Trains, trams, metro | None on the island | – |
-| Buses by GPS, with delays | All seven operators publish both. At 06:32 on a Monday: 272 buses, 1 to 121 seconds old | by timetable now, GPS in M11 |
+| Buses by GPS, with delays | All seven operators publish both. cyprusbus.info by Roman Iakimenok passes the positions on: about 260 buses on a Monday evening | GPS works; delays in M11 |
 | Riding along with a vehicle | The same buses, and ships | works: three views, bus and ship |
 | Departures at a stop | The timetables of all seven operators | works, by timetable |
 | Planning a journey | The same timetables, searched in the browser | M12 |

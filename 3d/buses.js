@@ -1,15 +1,16 @@
-/* Buses of all seven operators, where their timetables put them now, and the next departures at a stop. By timetable, not GPS: no bus
-   reports its position here. The real-time feed of the operators cannot be used, see docs/cyprus-3d/sources.yaml.
+/* Buses of all seven operators: by GPS where a line's buses report their position, by the timetable everywhere else, and the next departures at a stop.
    The collector (collector/buses.py) turns the operators' timetables into data/buses/index.json and one file for each operator. The comment
-   at the top of that module says what is in a file. Nothing is loaded before the layer is switched on, except the small index when
-   somebody searches, so that lines are found.
-   A later feature can move the clock: LAYERS.buses.now = () => some time in milliseconds; refresh('buses'). The tests do that. */
+   at the top of that module says what is in a file. The positions come from cyprusbus.info, see "real positions" below. Nothing is loaded before the layer is
+   switched on, except the small index when somebody searches, so that lines are found.
+   A later feature can move the clock: LAYERS.buses.now = () => some time in milliseconds; refresh('buses'). The tests do that. With another time than now
+   everything is by the timetable. */
 {
-  const BY = 'by timetable, not GPS', CYPRUS = 'Asia/Nicosia', MX = 91188, MY = 111320;      // metres in a degree of longitude and latitude at 35° N, as in the collector
+  const BY = 'by timetable', GPS = 'by GPS, from cyprusbus.info by Roman Iakimenok', CYPRUS = 'Asia/Nicosia', MX = 91188, MY = 111320;      // metres in a degree of longitude and latitude at 35° N, as in the collector
   const CREDIT = 'Bus timetables: <a href="https://www.traffic4cyprus.org.cy/en/dataset/publictransportstatic" target="_blank" rel="noopener">Ministry of Transport, Communications and Works, through CyNAP</a>, CC BY 4.0';
+  const LIVE_CREDIT = 'Live bus positions: <a href="https://cyprusbus.info" target="_blank" rel="noopener">cyprusbus.info by Roman Iakimenok</a>';
   // Our own colours, chosen to be told apart on the map. They are not the colours of the operators' buses.
   const COLOURS = {npt: '#ff6b9d', emel: '#ffb347', lpt: '#35d0ba', osypa: '#c792ea', osea: '#7fd1ff', intercity: '#b5e853', pame: '#ffffff'}, SPARE = ['#ff9e80', '#80cbc4', '#e6ee9c', '#b39ddb'];
-  const L = LAYERS.buses = {name: 'Buses', on: false, ids: ['buses-stops', 'buses-names', 'buses', 'buses-box', 'buses-line'], colour: '#ff8fb1', note: BY, from: DATA.replace('live.json', 'buses/'), now: () => Date.now(),
+  const L = LAYERS.buses = {name: 'Buses', on: false, ids: ['buses-stops', 'buses-names', 'buses', 'buses-box', 'buses-line'], colour: '#ff8fb1', note: GPS, thanks: a => ['Buses: ', a('https://cyprusbus.info', 'cyprusbus.info by Roman Iakimenok')], from: DATA.replace('live.json', 'buses/'), now: () => Date.now(),
     start() { timer ??= setInterval(tick, 1000); load(); draw(); }};
   const ops = [], stops = [], seen = new Map(), failed = [];      // operators whose file has come; every stop once, whoever uses it; where a stop is in `stops`
   const known = new Map(), waiting = new Set();   // a stop by its id, for good; operators whose file is still on its way: the row names them, so that a half-loaded layer does not look whole
@@ -109,7 +110,7 @@
     today = dayOf(CYPRUS, L.now());
     const said = L.note, lost = L.lost, named = set => all.filter(e => set.includes(e.name)).map(e => e.name).join(', ');
     L.lost = !ops.length && !waiting.size && failed.length >= all.length;
-    L.note = L.lost ? undefined : over.length === all.length && !waiting.size ? 'timetables ended ' + date(all.map(e => e.to).sort().at(-1)) : [BY, waiting.size ? 'Loading: ' + named([...waiting]) : '', over.length ? 'Ended: ' + over.map(e => `${e.name} ${date(e.to)}`).join(', ') : '',
+    L.note = L.lost ? undefined : [how, waiting.size ? 'Loading: ' + named([...waiting]) : '', over.length === all.length ? 'All timetables ended, the last on ' + date(all.map(e => e.to).sort().at(-1)) : over.length ? 'Ended: ' + over.map(e => `${e.name} ${date(e.to)}`).join(', ') : '',
       early.length ? 'Not yet: ' + early.map(e => `${e.name} from ${date(e.from)}`).join(', ') : '', failed.length ? 'Not loaded: ' + named(failed) : ''].filter(Boolean).join('. ');
     if (said !== L.note || lost !== L.lost) rows();
   };
@@ -126,6 +127,12 @@
     return p;
   };
   const path = (op, i) => op.paths[i] ??= (() => { const pts = decode(op.shapes[i]), cum = [0]; for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot((pts[k][0] - pts[k - 1][0]) * MX, (pts[k][1] - pts[k - 1][1]) * MY)); return {pts, cum}; })();
+  const spot = ({pts, cum}, d) => {                 // `d` metres along a path: longitude, latitude, heading
+    let a = 0, b = cum.length - 1;
+    while (b - a > 1) { const m = (a + b) >> 1; if (cum[m] <= d) a = m; else b = m; }
+    const f = cum[b] > cum[a] ? Math.min(1, Math.max(0, (d - cum[a]) / (cum[b] - cum[a]))) : 0, [x0, y0] = pts[a], [x1, y1] = pts[b];
+    return [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, Math.atan2((x1 - x0) * MX, (y1 - y0) * MY) * 180 / Math.PI];
+  };
   /* The timetable gives whole minutes, and several stops often share one. The bus is at the first of them when the minute begins and passes the others
      during that minute, at an even pace along its shape. So it never jumps, and it is at every stop within the minute that the timetable names. */
   const knot = (op, t) => op.knots[t] ??= (() => {
@@ -145,23 +152,87 @@
     return k;
   })();
   const place = (op, t, s) => {                      // a bus `s` seconds after its start: longitude, latitude, heading
-    const k = knot(op, t), {pts, cum} = path(op, op.patterns[op.times[t][0]][1]);
+    const k = knot(op, t), line = path(op, op.patterns[op.times[t][0]][1]);
     let i = 1; while (i < k.length - 1 && k[i][0] < s) i++;
-    const [t0, d0] = k[i - 1], [t1, d1] = k[i] || k[0], d = t1 > t0 ? d0 + (d1 - d0) * Math.min(1, Math.max(0, (s - t0) / (t1 - t0))) : d1;
-    let a = 0, b = cum.length - 1;
-    while (b - a > 1) { const m = (a + b) >> 1; if (cum[m] <= d) a = m; else b = m; }
-    const f = cum[b] > cum[a] ? Math.min(1, Math.max(0, (d - cum[a]) / (cum[b] - cum[a]))) : 0, [x0, y0] = pts[a], [x1, y1] = pts[b];
-    return [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, Math.atan2((x1 - x0) * MX, (y1 - y0) * MY) * 180 / Math.PI];
+    const [t0, d0] = k[i - 1], [t1, d1] = k[i] || k[0];
+    return spot(line, t1 > t0 ? d0 + (d1 - d0) * Math.min(1, Math.max(0, (s - t0) / (t1 - t0))) : d1);
   };
   const running = (now) => {
-    const out = [];
+    const out = reporting(now * 1000), heard = new Set(out.map(b => b.op.key + ' ' + b.line));
     for (const op of [...ops]) try { const d = dayOf(op.zone, now * 1000);
       for (const day of [d - 2, d - 1, d, d + 1]) for (const [a, b, t] of plan(op, day)) { // 47:xx and noon minus 12 hours across clock changes
         if (a > now) break;
-        if (now <= b) { const [lon, lat, way] = place(op, t, now - a); out.push({bus: true, op, t, start: a, lon, lat, way}); }
+        if (now <= b && !heard.has(op.key + ' ' + op.routes[op.patterns[op.times[t][0]][0]][0])) { const [lon, lat, way] = place(op, t, now - a); out.push({bus: true, op, t, start: a, lon, lat, way}); }
       }
     } catch { ops.splice(ops.indexOf(op), 1); failed.push(op.name); settle(); tell(); }      // a file that does not hold what it should: its operator is named in the row
     return out;
+  };
+
+  /* ---------- real positions. The operators report where their buses are, and https://cyprusbus.info passes that on as JSON that a web page may read. It is the
+     work of Roman Iakimenok: his name stands in the map's credits and on the card of every such bus. Please keep it there.
+     One question in 20 seconds, only while the layer is on and in sight, and a minute's rest after a failure. A bus reports about every 30 seconds. Between two reports it is
+     drawn on its way from one to the other along its route, so it is about a minute behind, but on the road. A line with a bus that reports is drawn from
+     there, the other lines by the timetable. After three minutes without news everything is by the timetable again.
+     The feed's `label` is a number plate at four of the operators. It is not read, kept or shown. ---------- */
+  const LIVE = {npt: 'npt', emel_limassol: 'emel', lpt: 'lpt', osypa_pafos: 'osypa', osia_famagusta: 'osea', intercity: 'intercity', pame_express: 'pame'};
+  const OLD = 180e3, gps = new Map(), plain = s => String(s ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const far = (q, w) => Math.hypot((q[0] - w[0]) * MX, (q[1] - w[1]) * MY);
+  let how = GPS, pause = 0, asked = false, answered = null;         // answered: did the last question bring positions? null = not asked yet
+  L.live = 'https://api.cyprusbus.info/cy/bus-positions'; L.every = 20e3;                  // '' switches the real positions off
+  const upon = (op, p, x, was) => {                 // where on the route `p` a report lies: [how badly it fits, metres along the route], or null
+    const {pts, cum} = path(op, op.patterns[p][1]), east = Math.sin(x.heading * Math.PI / 180), north = Math.cos(x.heading * Math.PI / 180), wide = was?.p === p ? 100 : 60; let best = null;
+    for (let i = 1; i < pts.length; i++) {
+      const ax = (pts[i - 1][0] - x.lon) * MX, ay = (pts[i - 1][1] - x.lat) * MY, dx = (pts[i][0] - pts[i - 1][0]) * MX, dy = (pts[i][1] - pts[i - 1][1]) * MY, long = Math.hypot(dx, dy);
+      const f = long ? Math.min(1, Math.max(0, -(ax * dx + ay * dy) / long ** 2)) : 0, off = Math.hypot(ax + dx * f, ay + dy * f), s = cum[i - 1] + long * f;
+      if (off > wide || best && off >= best[0]) continue;
+      const cost = off + (x.speed > 1.5 && dx * east + dy * north < 0 ? 80 : 0) + (was?.p === p && (s < was.s1 - 60 || s > was.s1 + 2500) ? 40 : 0);      // against the road; back again on a route that uses a road twice
+      if (!best || cost < best[0]) best = [cost, s];
+    }
+    return best;
+  };
+  const along = (b, ms) => {                        // where it is drawn at a moment: longitude, latitude, heading, metres along its route
+    const f = b.t1 > b.t0 ? Math.min(1, Math.max(0, (ms - b.t0) / (b.t1 - b.t0))) : 1;
+    if (b.p != null) { const d = b.s0 + (b.s1 - b.s0) * f; return [...spot(path(b.op, b.op.patterns[b.p][1]), d), d]; }
+    return [b.a[0] + (b.z[0] - b.a[0]) * f, b.a[1] + (b.z[1] - b.a[1]) * f, b.turn];
+  };
+  const hear = (x, now) => {
+    const id = String(x?.vehicle_id), op = ops.find(o => o.key === LIVE[id.split(':')[0]]), seen = Date.parse(x?.last_update), r = {lon: num(x?.lon), lat: num(x?.lat), speed: Math.max(0, num(x?.speed) ?? 0), heading: num(x?.heading) ?? 0};
+    if (!op || !(Math.abs(now - seen) < OLD) || !(r.lat > 34.4 && r.lat < 35.8 && r.lon > 32.1 && r.lon < 34.7)) return;
+    const was = gps.get(id), line = String(x.route_short_name ?? '').slice(0, 12), name = plain(x.route_long_name), to = plain(x.trip_headsign), cut = String(x.trip_headsign).length > 16; if (was?.seen >= seen) return;
+    // The long name of a route tells the direction nearly always: all 261 buses on the road on 28 December 2026 had one of ours. A bus that is not on that route can be on another
+    // one of its line, but only its movement can say so. The feed cuts a headsign at 17 characters.
+    const all = op.patterns.flatMap(([route], p) => op.routes[route][0] === line ? [p] : []), same = all.filter(p => plain(op.routes[op.patterns[p][0]][1]) === name), mine = same.length ? same : all;
+    const says = p => { const g = plain(goal(op, p)); return g === to || cut && g.startsWith(to); }, told = mine.find(says); let best = null;
+    for (const p of all) {
+      const at = upon(op, p, r, was), other = !mine.includes(p); if (!at || other && was?.p !== p && !(r.speed > 1.5 && at[0] < 60)) continue;
+      const cost = at[0] + (other ? 100 : told != null && !says(p) ? 50 : 0) - (was?.p === p ? 15 : 0);
+      if (!best || cost < best.cost) best = {cost, p, s: at[1]};
+    }
+    const as = same[0] ?? best?.p ?? told, ends = new Set(mine.map(p => goal(op, p)));           // names come from our own file: the collector has cleaned them
+    const b = was || {bus: true, gps: true, id}, from = was && along(b, now), here = [r.lon, r.lat], gone = from ? far(from, here) : 0; let go = 0;
+    if (best && !was) { b.s1 = best.s; b.s0 = Math.max(0, best.s - r.speed * 18); }      // heard for the first time: it comes the last stretch, so that it moves at once
+    else if (best) {                                 // from where it is drawn now, along the route, to where it reports to be
+      const at = was.p === best.p ? from[3] : upon(op, best.p, {lon: from[0], lat: from[1], speed: 0, heading: 0})?.[1], ahead = best.s - at;
+      const near = ahead > -60 && ahead < Math.min(1700, 300 + 3 * gone);                // else it jumps: back, or over a gap that no bus drives in that time
+      b.s1 = near && ahead < 0 ? at : best.s; b.s0 = near ? at : b.s1; if (near) go = ahead;                     // a report slightly behind is noise: the bus stands
+    } else {
+      if (from && gone < 1500) go = gone;
+      b.a = go ? from.slice(0, 2) : here; b.z = here; b.turn = go > 8 ? Math.atan2((here[0] - b.a[0]) * MX, (here[1] - b.a[1]) * MY) * 180 / Math.PI : r.speed > 1.5 ? r.heading : from ? from[2] : r.heading;
+    }
+    b.t0 = now; b.t1 = now + 1000 * Math.max(was ? Math.min(50, Math.max(5, (seen - was.seen) / 833)) : 30, go / 28);       // a little slower than the reports come, so that it does not stop and go, and at most 100 km/h
+    gps.set(id, Object.assign(b, {op, line: mine.length || /\d/.test(line) ? line : 'Bus', seen, speed: r.speed, p: best ? best.p : null, to: told != null ? goal(op, told) : ends.size === 1 ? [...ends][0] : '', name: as == null ? '' : op.routes[op.patterns[as][0]][1]}));
+  };
+  const reporting = ms => {                         // the buses that have reported lately, each always as the same object
+    const out = [];
+    for (const [id, b] of gps) if (Math.abs(ms - b.seen) < OLD && ops.includes(b.op)) { [b.lon, b.lat, b.way] = along(b, ms); out.push(b); } else gps.delete(id);
+    return out;
+  };
+  const ask = async () => {
+    if (!L.live || !L.on || asked || !index || waiting.size || performance.now() < pause || document.hidden || Math.abs(L.now() - Date.now()) > 6e4) return;
+    asked = true; pause = performance.now() + L.every;
+    try { const {buses} = await get(L.live), now = L.now(); if (!Array.isArray(buses)) throw Error('no list'); for (const x of buses.slice(0, 2000)) hear(x, now); answered = true; }
+    catch { pause = performance.now() + 3 * L.every; answered = false; }
+    asked = false; if (L.on) draw();
   };
   const box = (b, long) => {                      // a small box along the road
     const a = b.way * Math.PI / 180, l = long / 2, w = long * .13, at = (x, y) => offset(b.lon, b.lat, x * Math.cos(a) + y * Math.sin(a), y * Math.cos(a) - x * Math.sin(a));
@@ -174,7 +245,12 @@
     if (!map || !ready || !map.getSource('buses')) return;
     const now = L.now() / 1000, buses = L.on && ops.length ? running(now) : [], zoom = map.getZoom();
     if (ops.length) { L.items = stops.concat(buses); L.count = L.on ? buses.length : ''; }
-    map.getSource('buses').setData(collection(buses.map((b, n) => feature('Point', [b.lon, b.lat], {i: stops.length + n, c: b.op.colour, line: b.op.routes[b.op.patterns[b.op.times[b.t][0]][0]][0]}))));
+    const real = buses.some(b => b.gps), table = buses.some(b => !b.gps), present = Math.abs(L.now() - Date.now()) < 6e4;
+    const by = !L.on ? GPS : real ? GPS + (table ? '. Paler: by timetable' : '') : !present ? BY + ': the map shows another hour' : !L.live || answered === false ? BY + ', because no GPS positions come'
+      : GPS + (!answered ? '' : table ? '. None reports now: these go by timetable' : '. None reports now');
+    for (const b of buses) b.pale = real && !b.gps;                                      // grey in 3D as well (3d/ride.js)
+    if (by !== how) { how = by; if (index) tell(); }
+    map.getSource('buses').setData(collection(buses.map((b, n) => feature('Point', [b.lon, b.lat], {i: stops.length + n, c: b.op.colour, o: b.pale ? .4 : 1, line: b.gps ? b.line : b.op.routes[b.op.patterns[b.op.times[b.t][0]][0]][0]}))));
     if (zoom >= 14.9 && buses.length || boxed) {  // from afar a dot is enough
       const long = Math.max(12, 10 * 78271.5 * Math.cos(35 * Math.PI / 180) / 2 ** zoom);       // a bus is 12 metres long. Below zoom 15.7 the box is longer, to be seen at all
       boxed = zoom >= 14.9 && buses.length > 0;
@@ -190,17 +266,17 @@
     if (!L.on) { clearInterval(timer); timer = null; route = null; draw(); return; }       // switched off: the map is emptied once, then nothing more happens
     if (document.hidden) return;
     if (index && (dayOf(CYPRUS, L.now()) !== today || L.now() / 1000 > nextEnd)) tell();
-    draw();
+    draw(); ask();
   };
   SOURCES.buses = [() => { if (index) tell(); draw(); return []; }];                       // refresh('buses') draws at once
   EXTRAS.push((add, css) => {
-    for (const id of ['buses', 'buses-box', 'buses-stops', 'buses-route']) map.getSource(id) || map.addSource(id, {type: 'geojson', data: collection([]), ...(id === 'buses-route' ? {} : {attribution: CREDIT})});     // the credit shows while the layer does
+    for (const id of ['buses', 'buses-box', 'buses-stops', 'buses-route']) map.getSource(id) || map.addSource(id, {type: 'geojson', data: collection([]), ...(id === 'buses-route' ? {} : {attribution: id === 'buses' ? CREDIT + '. ' + LIVE_CREDIT : CREDIT})});     // the credit shows while the layer does
     const dark = css('--bg');
     add({id: 'buses-route', type: 'line', source: 'buses-route', layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2.5, 15, 5], 'line-opacity': .85, 'line-emissive-strength': 1}});
     add({id: 'buses-stops', type: 'circle', source: 'buses-stops', minzoom: 14, paint: {'circle-radius': ['interpolate', ['linear'], ['zoom'], 14, 3, 17, 6.5], 'circle-color': css('--ink'), 'circle-stroke-color': L.colour, 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 14, 1.5, 17, 3], 'circle-emissive-strength': 1}});
     add({id: 'buses-names', type: 'symbol', source: 'buses-stops', minzoom: 16.3, layout: {'text-field': ['get', 'name'], 'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'], 'text-size': 11.5, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 9},
       paint: {'text-color': css('--ink'), 'text-halo-color': dark, 'text-halo-width': 1.2, 'text-emissive-strength': 1}});
-    add({id: 'buses', type: 'circle', source: 'buses', maxzoom: 15, paint: {'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 2.2, 12, 4, 15, 6], 'circle-color': ['get', 'c'], 'circle-stroke-color': dark, 'circle-stroke-width': 1, 'circle-emissive-strength': 1}});
+    add({id: 'buses', type: 'circle', source: 'buses', maxzoom: 15, paint: {'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 2.2, 12, 4, 15, 6], 'circle-color': ['get', 'c'], 'circle-opacity': ['get', 'o'], 'circle-stroke-opacity': ['get', 'o'], 'circle-stroke-color': dark, 'circle-stroke-width': 1, 'circle-emissive-strength': 1}});
     add({id: 'buses-box', type: 'fill-extrusion', source: 'buses-box', minzoom: 15, paint: {'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-height': ['get', 'high'], 'fill-extrusion-emissive-strength': 1}});
     add({id: 'buses-line', type: 'symbol', source: 'buses', minzoom: 15, layout: {'text-field': ['get', 'line'], 'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'], 'text-size': 12, 'text-allow-overlap': true, 'text-ignore-placement': true},
       paint: {'symbol-z-offset': 9, 'text-color': css('--ink'), 'text-halo-color': dark, 'text-halo-width': 1.6, 'text-emissive-strength': 1}});
@@ -213,12 +289,22 @@
   /* ---------- cards ---------- */
   const goal = (op, p) => op.patterns[p][2] || op.stops[op.patterns[p][3].at(-1)][2];     // the headsign, or the last stop where the feed's headsign was cut
   const source = op => `Timetable of ${op.name}, ${date(op.from)} to ${date(op.to)}, fetched ${date(String(op.entry.got).slice(0, 10))}. National Access Point, CC BY 4.0`;
+  const ahead = (b, ms) => { if (b.p == null) return []; const s = along(b, ms)[3], [, , , calls, far] = b.op.patterns[b.p]; return calls.map((c, i) => [b.op.stops[c][2], far[i]]).filter(([, f]) => f > s + 12); };       // the stops before a bus that reports
+  const gpsCard = (b) => {
+    const now = L.now(), next = ahead(b, now), title = 'Line ' + b.line;
+    card(title, `Bus of ${b.op.name}, by GPS`, [['To', b.to], ['Route', b.name], ...next.slice(0, 2).map(([name], i) => [i ? 'Then' : 'Next stop', name]), ['Last stop', next.length > 2 ? next.at(-1)[0] : null],
+      ['Speed', b.speed > .5 ? `${Math.round(b.speed * 3.6)} km/h` : 'standing'], ['Reported', `${Math.max(0, Math.round((now - b.seen) / 1000))} seconds ago`], ['Source', '-']],
+      `Drawn on its way to where it last reported to be, so it is about a minute behind.${b.p == null ? ' It is not on a route of its line that we know.' : ''} Seen from afar the box is longer than a bus.`);
+    $('#card dl').lastChild.replaceChildren(el('a', {href: 'https://cyprusbus.info', target: '_blank', rel: 'noopener', textContent: 'cyprusbus.info by Roman Iakimenok'}), ', from the GPS of the operators. National Access Point');
+    if (b.p != null) showRoute(title, b.op, b.op.routes[b.op.patterns[b.p][0]][2], [b.p]);
+  };
   const busCard = (b) => {
+    if (b.gps) return gpsCard(b);
     const op = b.op, p = op.times[b.t][0], [r, , , calls] = op.patterns[p], [short, long, colour] = op.routes[r], now = L.now() / 1000;
     const next = calls.map((s, i) => [op.stops[s][2], b.start + op.at[b.t][i]]).filter((_, i) => b.start + knot(op, b.t)[i][0] >= now), last = next.at(-1);
     card('Line ' + short, `Bus of ${op.name}, ${BY}`, [['To', goal(op, p)], ['Route', long], ...next.slice(0, 3).map(([name, t], i) => [i ? 'Then' : 'Next stop', `${name}, ${hm(t)}`]),
       ['Last stop', last && next.length > 3 ? `${last[0]}, ${hm(last[1])}` : null], ['Started', hm(b.start)], ['Source', source(op)]],
-      'Drawn where the timetable puts it at this moment. The real bus may be early, late or not running. Times are Cyprus time. Seen from afar the box is longer than a bus.');
+      'Drawn where the timetable puts it at this moment, because no bus of this line reports its position by GPS now. The real bus may be early, late or not running. Times are Cyprus time. Seen from afar the box is longer than a bus.');
     showRoute('Line ' + short, op, colour, [p]);
   };
   const departures = (s, now, most) => {             // sparse services may need several weeks
@@ -254,7 +340,7 @@
   };
   const lineCard = (l) => {                          // a line that the search found: the layer comes on, and the line is drawn once its operator's file is here
     if (!L.on) { L.on = true; L.start(); show(); rows(); }
-    card('Line ' + l.n, `Bus line of ${l.op.name}, ${l.op.area}. Buses run ${BY}`, [...l.names.map((n, i) => [i ? '' : 'Route', n]), ['Timetable', `${date(l.op.from)} to ${date(l.op.to)}`], ['Source', 'National Access Point, CC BY 4.0']]);
+    card('Line ' + l.n, `Bus line of ${l.op.name}, ${l.op.area}. ` + (road => road ? `${road} on the road now, by GPS` : 'Its buses are drawn by GPS when they report, else by timetable')((L.items || []).filter(b => b.gps && b.line === l.n && b.op.key === l.op.key).length), [...l.names.map((n, i) => [i ? '' : 'Route', n]), ['Timetable', `${date(l.op.from)} to ${date(l.op.to)}`], ['Source', 'National Access Point, CC BY 4.0']]);
     const title = 'Line ' + l.n, heading = $('#card h2'), wait = () => {
       if (!L.on || $('#card').hidden || !heading.isConnected) return;
       const op = ops.find(o => o.key === l.op.key);
@@ -264,9 +350,10 @@
     wait();
   };
   CARDS.buses = x => x && (x.bus ? busCard(x) : stopCard(x));
-  /* for 3d/ride.js: where a bus is at some moment (longitude, latitude, heading), and its next stop. Null when its trip is over. */
-  L.where = (b, ms) => { const s = ms / 1000 - b.start; return s < 0 || s > b.op.at[b.t].at(-1) ? null : place(b.op, b.t, s); };
+  /* for 3d/ride.js: where a bus is at some moment (longitude, latitude, heading), and its next stop. Null when its trip is over, or when it no longer reports. */
+  L.where = (b, ms) => { if (b.gps) return gps.get(b.id) === b ? along(b, ms) : null; const s = ms / 1000 - b.start; return s < 0 || s > b.op.at[b.t].at(-1) ? null : place(b.op, b.t, s); };
   L.next = (b, ms) => {
+    if (b.gps) { const [stop] = ahead(b, ms); return {name: stop?.[0], line: b.line, to: b.to}; }          // the feed has no times
     const row = b.op.times[b.t], p = b.op.patterns[row[0]], i = knot(b.op, b.t).findIndex(([s]) => b.start + s >= ms / 1000);
     return i < 0 ? null : {name: b.op.stops[p[3][i]][2], at: hm(b.start + b.op.at[b.t][i]), line: b.op.routes[p[0]][0], to: goal(b.op, row[0])};
   };

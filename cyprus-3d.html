@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Cyprus as a miniature: every town and village in 3D, with live ships, aircraft, traffic cameras, road reports, weather and air quality.">
 <title>Cyprus in 3D</title>
+<link rel="canonical" href="https://themurdoc.github.io/levantine-watch/cyprus3d">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link href="https://api.mapbox.com/mapbox-gl-js/v3.37.1/mapbox-gl.css" rel="stylesheet">
@@ -102,7 +103,7 @@ dialog button{margin-top:16px;min-height:44px;padding:0 20px;border:0;border-rad
   <a class="home" href="https://themurdoc.github.io/levantine-watch/">Levantine Watch dashboard</a>
   <button id="fold" aria-expanded="false">Layers</button>
   <div class="layers"></div>
-  <p class="note">Not for navigation. Positions can be hours old.</p>
+  <p class="note">Not for navigation. Positions can be hours old. <span id="version"></span></p>
 </section>
 <div id="top"><div id="look" class="panel" role="group" aria-label="Look"></div><div id="light" class="panel" role="group" aria-label="Time of day"></div></div>
 <div id="dock"><p id="credit" hidden></p><div id="places" class="panel" role="group" aria-label="Places"></div></div>
@@ -112,6 +113,7 @@ dialog button{margin-top:16px;min-height:44px;padding:0 20px;border:0;border-rad
 <dialog id="ask">
   <form method="dialog">
     <h2>Mapbox token</h2>
+    <p id="online" hidden>This map is online at <a href="https://themurdoc.github.io/levantine-watch/cyprus3d">themurdoc.github.io/levantine-watch/cyprus3d</a>. Here it cannot use the token of that page.</p>
     <p>The map needs your Mapbox public token. It stays in this browser. You find it under <a href="https://console.mapbox.com/account/access-tokens/" target="_blank" rel="noopener">access tokens</a> in your Mapbox account.</p>
     <label for="token">Public token, starts with pk.</label>
     <input id="token" autocomplete="off" spellcheck="false" required>
@@ -124,8 +126,9 @@ dialog button{margin-top:16px;min-height:44px;padding:0 20px;border:0;border-rad
 /* To publish this page, put a Mapbox public token here (it starts with pk.). Anyone can read it in the page, so first limit it to
    your own address in your Mapbox account. Left empty, the page asks for a token and keeps it in the visitor's own browser. */
 const MAPBOX_TOKEN = '';
+const VERSION = '';         // the workflow writes the commit here, so that everybody can see which version is online
 
-const DASHBOARD = 'https://themurdoc.github.io/levantine-watch/';
+const DASHBOARD = 'https://themurdoc.github.io/levantine-watch/';      // this page is DASHBOARD + 'cyprus3d'
 const DATA = location.href.startsWith(DASHBOARD) ? 'data/live.json' : DASHBOARD + 'data/live.json';
 const SHIPS = 'https://ais.openwaters.io/v1/vessels?bbox=33.8,31.0,36.3,35.6&kind=vessel&max_age=60m&max_age_moving=60m';
 const NAP = 'https://fixcyprus.cy/gnosis/open/api/nap/datasets/';      // the National Access Point: open traffic data of the Republic of Cyprus
@@ -476,8 +479,9 @@ function rows() {
   }));
   if (held >= 0) document.querySelectorAll('.layer')[held].focus();
   const c = $('#credit'), a = (href, t) => el('a', {href, target: '_blank', rel: 'noopener', textContent: t});
-  c.hidden = !(LAYERS.ships.on && LAYERS.ships.items?.length);
-  c.replaceChildren(...(ships ? ['Ships: ', a('https://openwaters.io/ais/', 'Open Waters AIS'), ' · Data: ', a('https://www.aishub.net', 'AISHub contributors')] : ['Ships: Data Docked']));
+  const said = Object.values(LAYERS).filter(l => l.on && l.thanks).map(l => l.thanks(a));               // a layer whose source must always be in sight: thanks: a => ['Buses: ', a(address, name)]
+  if (LAYERS.ships.on && LAYERS.ships.items?.length) said.unshift(ships ? ['Ships: ', a('https://openwaters.io/ais/', 'Open Waters AIS'), ' · Data: ', a('https://www.aishub.net', 'AISHub contributors')] : ['Ships: Data Docked']);
+  c.hidden = !said.length; c.replaceChildren(...said.flatMap((x, i) => i ? [' · ', ...x] : x));
 }
 
 /* the sun over Cyprus, good to about a degree */
@@ -579,7 +583,7 @@ function clicks() {
 /* ---------- start ---------- */
 const saved = {get: () => { try { return localStorage.getItem('mapbox-token') || ''; } catch { return ''; } }, set: v => { try { v ? localStorage.setItem('mapbox-token', v) : localStorage.removeItem('mapbox-token'); } catch { /* private window: asked again next time */ } }};
 function ask(problem) {
-  const p = $('#ask .problem'); p.hidden = !problem; p.textContent = problem || '';
+  const p = $('#ask .problem'); p.hidden = !problem; p.textContent = problem || ''; $('#online').hidden = location.href.startsWith(DASHBOARD);
   $('#ask').showModal();
   $('#ask form').onsubmit = e => {
     const t = $('#token').value.trim();
@@ -622,7 +626,7 @@ function wire() {
 }
 $('#places').append(...PLACES.map(([name], i) => el('button', {textContent: name, onclick: () => { stopTour(); go(i); }})), el('button', {textContent: 'Tour', onclick: e => e.target.textContent === 'Stop' ? stopTour() : tour()}));
 $('#fold').onclick = () => { const c = $('#side').classList.toggle('closed'); $('#fold').ariaExpanded = String(!c); $('#fold').textContent = c ? 'Layers' : 'Close'; };
-look(); light(); rows();
+look(); light(); rows(); if (VERSION) $('#version').textContent = `Version ${VERSION}.`;
 if (!window.mapboxgl) $('#map').textContent = 'The map library did not load. Check your connection, then reload the page.';
 else if (!mapboxgl.supported()) $('#map').textContent = 'This browser cannot draw 3D maps, because WebGL 2 is switched off.';
 else if (MAPBOX_TOKEN || saved.get()) begin(MAPBOX_TOKEN || saved.get());

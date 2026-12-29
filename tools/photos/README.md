@@ -27,7 +27,7 @@ Find the building at openstreetmap.org, right-click it, "Query features", and ta
 ~/photos3d/bin/python tools/photos/build.py /mnt/c/Users/YOU/Pictures/my-chapel --id my-chapel --name "My chapel" --kind "Chapel" --by "YOUR NAME" --outline way/NUMBER
 ```
 
-It writes `3d/models/my-chapel.glb`, adds it to `3d/models.json` and prints the address where you can look at it. The page needs no change. Mapbox's own block in that place goes away by itself.
+It writes `3d/models/my-chapel.glb`, adds it to `3d/models.json` and prints how you can look at it. The page needs no change. Mapbox's own block in that place goes away by itself.
 
 | If | then |
 |---|---|

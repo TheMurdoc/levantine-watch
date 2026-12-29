@@ -107,7 +107,11 @@ jobs:
           fi
           cp index.html README.md _site/ && touch _site/.nojekyll
           [ ! -d 3d ] || cp -r 3d _site/        # features and data of the 3D page
-          sed "s|^const MAPBOX_TOKEN = '';|const MAPBOX_TOKEN = '$MAPBOX_TOKEN';|" cyprus-3d.html > _site/cyprus-3d.html
+          # The 3D page is https://themurdoc.github.io/levantine-watch/cyprus3d: GitHub Pages shows cyprus3d.html there. Its old address, cyprus-3d.html, leads to it.
+          # The version behind the names of the scripts makes a browser fetch them anew when they have changed.
+          v=${GITHUB_SHA:0:7}
+          sed -e "s|^const MAPBOX_TOKEN = '';|const MAPBOX_TOKEN = '$MAPBOX_TOKEN';|" -e "s|^const VERSION = '';|const VERSION = '$v';|" -e "s|<script src=\"3d/\([a-z0-9-]*\)\.js\">|<script src=\"3d/\1.js?$v\">|" cyprus-3d.html > _site/cyprus3d.html
+          echo '<!doctype html><html lang="en"><meta charset="utf-8"><title>Cyprus in 3D</title><script>location.replace("cyprus3d" + location.search + location.hash)</script><a href="cyprus3d">Cyprus in 3D</a></html>' > _site/cyprus-3d.html
 
       - uses: actions/upload-pages-artifact@v3
         with:
