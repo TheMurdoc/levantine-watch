@@ -4,16 +4,26 @@ const fs = require('fs'), path = require('path'), {chromium} = require('playwrig
 const ROOT = path.resolve(__dirname, '../..'), LIBRARY = path.dirname(require.resolve('mapbox-gl'));
 const HERE = 'http://page.test/', SITE = 'https://themurdoc.github.io/levantine-watch/';
 exports.SITE = SITE;                  // the page is SITE + 'cyprus3d'
+// Use the published address with this checkout's files. Never print a credential or save it to disk.
+exports.openReal = async ({view = '', ...options}) => {
+  let token;
+  for (const name of ['cyprus3d', 'cyprus-3d.html']) token ??= await fetch(SITE + name, {signal: AbortSignal.timeout(30000)}).then(r => r.ok ? r.text() : '').then(t => t.match(/^const MAPBOX_TOKEN = '(pk\.[\w.-]+)';/m)?.[1]).catch(() => undefined);
+  if (!token) throw Error('No map: the published page or its public map configuration was unavailable.');
+  const result = await exports.open({...options, real: token, url: SITE + 'cyprus3d' + view});
+  if (!await result.page.evaluate(() => ready)) { await result.browser.close(); throw Error('No map: Mapbox could not be reached or refused the request.'); }
+  return result;
+};
 const KIND = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary'};
 const open = {'access-control-allow-origin': '*'};
 const tiles = u => ({tilejson: '2.2.0', name: 'stand-in', minzoom: 0, maxzoom: 14, bounds: [-180, -85, 180, 85], vector_layers: ['building', 'traffic'].map(id => ({id, fields: {}})),
   tiles: ['https://api.mapbox.com/v4/' + u.match(/v4\/([\w.-]+)\.json/)[1] + '/{z}/{x}/{y}.' + (u.includes('terrain') ? 'webp' : 'vector.pbf')]});
 
-/* o: size, touch, calm (reduced motion), url, edit (changes the page's text), token (null = none saved), badToken, noLive, noShips, noRoads, noMeteo, wait, real,
+/* o: size, ratio (device pixels for one CSS pixel), touch, calm (reduced motion), url, edit (changes the page's text), token (null = none saved), badToken, noLive, noShips, noRoads, noMeteo, wait, real, quality ('automatic': the page may leave things out when it is slow),
+   before (JavaScript that runs before the page's own, once), watch (gets the page before it loads),
    files: {'data/x.json': object or text} served as if they were on the site */
 exports.open = async (o = {}) => {
   const browser = await chromium.launch({args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
-  const context = await browser.newContext({viewport: o.size || {width: 1280, height: 800}, hasTouch: !!o.touch, reducedMotion: o.calm ? 'reduce' : 'no-preference'});
+  const context = await browser.newContext({viewport: o.size || {width: 1280, height: 800}, deviceScaleFactor: o.ratio || 1, hasTouch: !!o.touch, reducedMotion: o.calm ? 'reduce' : 'no-preference'});
   const page = await context.newPage(), log = {errors: [], asked: []};
   page.on('pageerror', e => log.errors.push(e.message));
   page.on('console', m => (m.type() === 'error' || m.text().startsWith('Map:')) && log.errors.push(m.text()));
@@ -49,10 +59,14 @@ exports.open = async (o = {}) => {
     return r.abort();
   });
   const token = o.real || (o.token === undefined ? 'pk.test.test' : o.token);
+  if (o.before) await context.addInitScript(`try { if (!sessionStorage.getItem('before')) { sessionStorage.setItem('before', '1'); ${o.before} } } catch {}`);
+  o.watch?.(page);
   if (token) await context.addInitScript(t => { try { if (!sessionStorage.getItem('once')) { localStorage.setItem('mapbox-token', t); sessionStorage.setItem('once', '1'); } } catch {} }, token);
   await page.goto(o.url || HERE + 'cyprus-3d.html', {waitUntil: 'load'});
   if (token && !o.badToken) await page.waitForFunction(() => !window.mapboxgl || document.querySelector('#ask').open || (map && ready && map.getLayer('aircraft') && map.isStyleLoaded()), null, {timeout: o.real ? 120000 : 30000})
     .catch(e => log.errors.push('the map was never ready: ' + e.message.split('\n')[0]));
   await page.waitForTimeout(o.wait || 1500);
+  // The test browser draws without a graphics chip, so how long a picture takes says nothing here. Unless a test asks for `quality: 'automatic'`, everything stays drawn.
+  if (o.quality !== 'automatic') await page.evaluate(() => { SPEED.hold(0); }).catch(() => {});
   return {browser, page, log};
 };
