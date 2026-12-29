@@ -13,7 +13,8 @@ const out = fs.createWriteStream(path.join(folder, 'record.jsonl'), {flags: 'a'}
 const write = x => out.write(JSON.stringify(x) + '\n'), sleep = ms => new Promise(r => setTimeout(r, ms));
 const positions = async () => {
   const d = await fetch(POSITIONS, {signal: AbortSignal.timeout(15000)}).then(r => r.json());
-  write({kind: 'positions', at: Date.now(), buses: d.buses.map(({label, ...b}) => b)});
+  for (const b of d.buses) delete b.label;          // a number plate at four operators: gone before anything is looked at or written
+  write({kind: 'positions', at: Date.now(), buses: d.buses});
   return d.buses.length;
 };
 const operators = async () => {

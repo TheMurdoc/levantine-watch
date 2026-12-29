@@ -826,6 +826,14 @@ T('how late a bus is: the delay is steadied over the last three reports', {files
   await next(1100, '08:08:10'); assert(about(await late(page), 300), 'one report that leaps ahead (178 s) must not move it: ' + await late(page));
   await next(1200, '08:08:30'); assert(about(await late(page), 191), 'two reports agree, so it follows: ' + await late(page));
 });
+T('how late a bus is: a bus that stands on the way is not taken for each trip that comes by in the timetable', {files: HALF_HOURLY}, async page => {
+  const feed = await gpsOn(page, '2027-03-10T08:20:00+02:00'), stands = async (now, seen) => { await hears(page, feed, `2027-03-10T${now}+02:00`, [on7(800, {speed: 0, last_update: `2027-03-10T${seen}+02:00`})]); return late(page); };
+  await page.click(BUS_ROW); await page.waitForFunction(settled, null, {timeout: 10000});
+  assert.equal(await stands('08:20:00', '08:19:40'), null, '800 m on: 15 minutes late on the 08:00 or 14 early on the 08:30');
+  for (const [now, seen] of [['08:22:30', '08:22:10'], ['08:25:00', '08:24:40'], ['08:27:30', '08:27:10'], ['08:30:00', '08:29:40']]) assert.equal(await stands(now, seen), null, 'at ' + now);
+  assert.equal(await stands('08:31:00', '08:30:40'), null, 'only 4 minutes early on the 08:30 now, but it has not moved for 11 minutes'); assert.equal(await page.evaluate(() => LAYERS.buses.items.find(b => b.gps).doubt), 'parked');
+  assert.equal(await page.evaluate(() => LAYERS.buses.items.filter(b => b.bus && !b.gps && b.op.key === 'npt').length), 0, 'it may still be the 08:30: that trip is not drawn a second time');
+});
 T('how late a bus is: the card of a stop gives the expected time by GPS, keeps a late bus, and drops one that has passed', {files: HALF_HOURLY}, async page => {
   const feed = await gpsOn(page, WED); await page.click(BUS_ROW); await page.waitForFunction(settled, null, {timeout: 10000}); await hears(page, feed, WED, [on7(456, {})]);
   let t = await openStop(page, 'Gamma'); assert.match(t, /Gamma Avenue\s+Bus stop 103\. Next departures\s+08:10\s+Line 7 to Delta · NPT · by GPS, about 5 minutes late\s+08:35\s+Line 7 to Delta · NPT · by timetable\s+09:05/, 'due 08:05, it is 08:08, and the bus is still on its way');

@@ -15,7 +15,7 @@ the streets. Everything on top is ours.
 | – | Smooth on weak computers: the page counts its own pictures and leaves things out when they come too slowly. A setting "Quality" | measured with real tiles in software; hardware check pending (`speed-report.md`) |
 | Moving cars | Cars by the real state of the traffic | M8 |
 | – | The next 24 hours on a slider | M4 |
-| Bus arrival times | Buses of all seven operators by GPS, by timetable where a line does not report, and the next departures at a stop, by timetable | works; how late each bus is: M11 |
+| Bus arrival times | Buses of all seven operators by GPS, by timetable where no bus explains a trip. How late a bus is, and when it should be at a stop, where the page can tell which trip it drives; else the departures by timetable | works |
 | An audio tour with 15 stops | 39 landmarks with a pin and a short text, and three tours of the island with 11 stops each, read aloud on request | works |
 | – | Woods and orchards, wind turbines, lighthouses | M9 |
 | – | Ten landmarks and two rings of city walls as models of our own, built in Blender | works, more in M6 |
@@ -47,9 +47,18 @@ the streets. Everything on top is ours.
   of M4) can move it. `docs/cyprus-3d/buses-report.md` has the numbers and what was left out.
 - Real positions of the buses: cyprusbus.info (`LAYERS.buses.live`), asked once in 20 seconds while the layer is on, in sight and shows the present. A bus belongs to the route with the same number
   and the same long name, and is drawn along that route from where it is to its last report, at most at 100 km/h. More than 60 metres off, it is drawn where it reports to be. A line with
-  a bus that reports shows no buses by timetable. After three minutes without news a bus is gone. Names come from our own timetable files, never from the feed, because the collector takes out
+  a bus that reports shows by timetable, paler, only the trips that no reporting bus explains (see the next point). After three minutes without news a bus is gone. Names come from our own timetable files, never from the feed, because the collector takes out
   military ones. The feed's `label` is a number plate at four operators: nobody may read it. The row says "by GPS, from cyprusbus.info by Roman Iakimenok" at any hour, also when no bus
   reports at night; only when no positions come, or when the clock was moved, it says "by timetable" and why. The tests are named "buses by GPS".
+- How late a bus is: the positions name a line and a route, but no trip and no delay. So `3d/buses.js` ("which trip a bus is on") compares all buses of a route with all trips that should be on it:
+  a bus on a trip is as late as the time of its report minus the time at which that trip should be at its place, steadied as the middle one of its last three reports. Each bus gets one trip and no
+  trip two buses, at the lowest total price, where being late or early costs more the more it is; so buses keep the order of their trips. An answer is given from 5 minutes early to 30 minutes late,
+  and up to 10 minutes before the time for a bus that waits at its first stop (it is "on time", not early). It is given only where no other trip would do nearly as well, for all buses together and
+  for this bus alone: where two answers are about equally good, the page says nothing, and nothing new about a bus that has stood still on the way for five minutes. `LAYERS.buses.delay(bus)` gives the seconds, or null; a bus by timetable (`{op, t, start}`) asks for the bus that drives
+  that trip. A bus's card says "about 4 minutes late", "on time" (up to a minute off) or "about 2 minutes early", always "about". A stop's card gives such a bus's expected time and "by GPS",
+  drops it once it has passed, and keeps a late one after its time; an open card follows. A trip that a bus explains, or may explain, is never drawn a second time by timetable. A bus that is not on a
+  road of its line hides the timetable's buses of its route. The operators' own feed has the trips and delays, but a web page cannot read it; `tools/buses/` records it next to the positions and
+  measures the page against it. Nothing of it is in the page. `docs/cyprus-3d/live-buses-report.md` has the numbers. The tests are named "how late a bus is".
 - Landmarks: `3d/landmarks.js` reads `3d/landmarks.json` with the page, because the layer is on from the start (25 kB). Each landmark has a place from OpenStreetMap, checked
   against Wikidata by `tools/landmarks/places.py`, and 30 to 80 words of our own that state only what the page in its `source` says. The order of the list is the order of importance:
   from afar a pin shows only when it is 56 pixels away from every landmark before it. The search box finds landmarks by their English, Greek and Turkish names.

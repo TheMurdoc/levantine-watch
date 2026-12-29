@@ -171,8 +171,8 @@
   /* ---------- real positions. The operators report where their buses are, and https://cyprusbus.info passes that on as JSON that a web page may read. It is the
      work of Roman Iakimenok: his name stands in the map's credits and on the card of every such bus. Please keep it there.
      One question in 20 seconds, only while the layer is on and in sight, and a minute's rest after a failure. A bus reports about every 30 seconds. Between two reports it is
-     drawn on its way from one to the other along its route, so it is about a minute behind, but on the road. A line with a bus that reports is drawn from
-     there, the other lines by the timetable. After three minutes without news everything is by the timetable again.
+     drawn on its way from one to the other along its route, so it is about a minute behind, but on the road. A trip that such a bus explains is drawn from
+     there; the other trips of its line, and the other lines, by the timetable ("which trip a bus is on", below). After three minutes without news everything is by the timetable again.
      The feed's `label` is a number plate at four of the operators. It is not read, kept or shown. ---------- */
   const LIVE = {npt: 'npt', emel_limassol: 'emel', lpt: 'lpt', osypa_pafos: 'osypa', osia_famagusta: 'osea', intercity: 'intercity', pame_express: 'pame'};
   const OLD = 180e3, gps = new Map(), plain = s => String(s ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -221,6 +221,7 @@
       b.a = go ? from.slice(0, 2) : here; b.z = here; b.turn = go > 8 ? Math.atan2((here[0] - b.a[0]) * MX, (here[1] - b.a[1]) * MY) * 180 / Math.PI : r.speed > 1.5 ? r.heading : from ? from[2] : r.heading;
     }
     b.t0 = now; b.t1 = now + 1000 * Math.max(was ? Math.min(50, Math.max(5, (seen - was.seen) / 833)) : 30, go / 28);       // a little slower than the reports come, so that it does not stop and go, and at most 100 km/h
+    if (best && (b.p !== best.p || !b.rest || Math.abs(b.s1 - b.rest[0]) > 50)) b.rest = [b.s1, seen];      // where and since when it has been standing
     gps.set(id, Object.assign(b, {r, spots: {}, g: same.length ? group(op, same[0]) : null, op, line: mine.length || /\d/.test(line) ? line : 'Bus', seen, speed: r.speed, p: best ? best.p : null, to: told != null ? goal(op, told) : ends.size === 1 ? [...ends][0] : '', name: as == null ? '' : op.routes[op.patterns[as][0]][1]}));
   };
   const reporting = ms => {                         // the buses that have reported lately, each always as the same object
@@ -241,8 +242,10 @@
      at which that trip should be at its place. Each bus gets one trip, no trip gets two buses, and the answer is the one in which the buses are least early or late
      together. Because being late costs more the later a bus is, buses keep the order of their trips: they seldom overtake each other. A bus may be 5 minutes early to
      30 minutes late. At its first stop before its time it waits, and is not early. Then every bus is asked: how much worse is the best answer in which it is on another
-     trip, or on none? If that is nearly as good, nothing is said about this bus, rather than a guess. docs/cyprus-3d/live-buses-report.md has the numbers. ---------- */
-  const EARLY = 300, LATE = 1800, AHEAD = 600, DOUBT = [1200, 2700, 2400], NEAR = 60, START = 150, NONE = 10, IDLE = 5, UNSURE = 3, KEEP = 3, FAR = 1e6;      // seconds; the same three limits for a doubt; metres to a last stop and from a first stop (a station is large); then prices
+     trip, or on none, and how much worse would another trip be for this bus alone? If either is nearly as good, nothing is said about this bus, rather than a guess.
+     Measured against the operators' own feed on the evening of 29 December 2026: two buses in three get an answer, and 99.6% of the answers name the operators' trip.
+     docs/cyprus-3d/live-buses-report.md has the numbers and the reason for every limit here. tools/buses/measure.js makes them again. ---------- */
+  const EARLY = 300, LATE = 1800, AHEAD = 600, DOUBT = [1200, 2700, 2400], NEAR = 60, START = 150, PARKED = 300e3, NONE = 10, IDLE = 5, UNSURE = 3, KEEP = 3, FAR = 1e6;      // seconds; the same three limits for a doubt; metres beyond the ends of a route, and round a first or last stop (a station is large); milliseconds; then prices
   const taken = new Set(), hidden = new Set(), riding = new Map();     // trips that a bus explains; lines and routes with a bus that is not on its road; the bus of a trip, where that is sure
   let dirty = false, matched = false;
   const group = (op, p) => (op.groups ??= [])[p] ??= op.routes[op.patterns[p][0]][0] + '\n' + plain(op.routes[op.patterns[p][0]][1]);       // a route: the line and the long name, which tells the direction
@@ -250,7 +253,7 @@
     const k = knot(op, t); let i = 1; while (i < k.length - 1 && k[i][1] < s) i++;
     const [t0, d0] = k[i - 1], [t1, d1] = k[i]; return d1 > d0 ? t0 + (t1 - t0) * Math.min(1, Math.max(0, (s - d0) / (d1 - d0))) : s > d0 ? t1 : t0;
   };
-  const price = (late, wait) => { const m = late / 60; return (m < 0 ? -m / 3.5 : m / 5) + m * m / 400 + wait / 600; };       // measured: of the buses under way, about one in ten was 5 minutes late and one in ten 4 minutes early
+  const price = (late, wait) => { const m = late / 60; return (m < 0 ? -m / 3.5 : m / 5) + m * m / 400 + wait / 300; };       // measured: of the buses under way, about one in ten was 5 minutes late and one in ten 4 minutes early
   const fit = (b, a, t) => {                        // bus `b` on the trip that starts at `a`: [price, seconds late, waiting at the first stop, at the last stop, seconds to wait, at the first stop, within the limits, metres along that trip's route], or null
     const op = b.op, p = op.times[t][0], k = knot(op, t), first = k[0][1], last = k.at(-1)[1];
     const s = p === b.p || op.patterns[p][1] === op.patterns[b.p][1] ? b.s1 : b.spots[p] ??= upon(op, p, b.r)?.[1] ?? -1e9;      // the same road, or another route of the same name
@@ -258,7 +261,8 @@
     let late = b.seen / 1000 - a - due(op, t, s), wait = 0;
     if (late < 0 && s <= first + START) { wait = -late; late = 0; }
     if (late < -DOUBT[0] || late > DOUBT[1] || wait > DOUBT[2]) return null;
-    return [price(late, wait) - (b.sure && b.trip.t === t && b.trip.start === a ? KEEP : 0), late, wait > 0, s >= last - NEAR, wait, s <= first + START, late >= -EARLY && late <= LATE && wait <= AHEAD, s];
+    const kept = b.sure && s > first + START && b.trip.t === t && b.trip.start === a;      // a bus that was sure stays with its trip once it has left. At the terminal it may just be parked
+    return [price(late, wait) - (kept ? KEEP : 0), late, wait > 0, s >= last - START, wait, s <= first + START, late >= -EARLY && late <= LATE && wait <= AHEAD, s];
   };
   const assign = c => {                             // each row gets a column of its own at the lowest total price (the Hungarian method). At least as many columns as rows
     const n = c.length, m = c[0].length, u = Array(n + 1).fill(0), v = Array(m + 1).fill(0), p = Array(m + 1).fill(0), way = Array(m + 1).fill(0);
@@ -290,9 +294,10 @@
           c[i][j] = FAR; const [other, next] = assign(c); c[i][j] = f[0]; sure = next - total >= UNSURE;
           taken.add(`${op.n} ${trips[j][1]} ${trips[j][0]}`); if (!sure && other[i] < m) taken.add(`${op.n} ${trips[other[i]][1]} ${trips[other[i]][0]}`);
         }
-        // No answer after all: outside the limits; first seen at its last stop; on the road of another route than the one it names (often the end of its trip before);
-        // or another trip would do nearly as well for this bus alone, as when a whole line runs early
-        b.doubt = !f ? 'no trip' : !f[6] ? 'limits' : f[3] && !same ? 'last stop' : b.g && b.g !== group(op, b.p) ? 'other route' : !sure || fits[i].some((x, k) => x && k !== j && x[0] - f[0] < UNSURE) ? 'other trip' : ''; if (b.doubt) sure = false;
+        // No answer after all: outside the limits; first seen at its last stop; standing for five minutes somewhere on the way before any trip was sure (a parked bus
+        // fits every later trip in turn); on the road of another route than the one it names (often the end of its trip before); or another trip would do nearly as well
+        // for this bus alone, as when a whole line runs early
+        b.doubt = !f ? 'no trip' : !f[6] ? 'limits' : f[3] && !same ? 'last stop' : !same && !f[5] && b.seen - b.rest[1] > PARKED ? 'parked' : b.g && b.g !== group(op, b.p) ? 'other route' : !sure || fits[i].some((x, k) => x && k !== j && x[0] - f[0] < UNSURE) ? 'other trip' : ''; if (b.doubt) sure = false;
         b.trip = f ? {t: trips[j][1], start: trips[j][0], waits: f[2], over: f[3], wait: f[4], first: f[5], s: f[7]} : null; b.sure = sure;
         if (!sure) { b.lates = null; b.late = null; return; }
         if (!same || !b.lates) { b.lates = []; b.judged = null; }
