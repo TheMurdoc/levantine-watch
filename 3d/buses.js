@@ -158,11 +158,11 @@
     return spot(line, t1 > t0 ? d0 + (d1 - d0) * Math.min(1, Math.max(0, (s - t0) / (t1 - t0))) : d1);
   };
   const running = (now) => {
-    const out = reporting(now * 1000), heard = new Set(out.map(b => b.op.key + ' ' + b.line));
+    const out = reporting(now * 1000); if (dirty) match(now);
     for (const op of [...ops]) try { const d = dayOf(op.zone, now * 1000);
       for (const day of [d - 2, d - 1, d, d + 1]) for (const [a, b, t] of plan(op, day)) { // 47:xx and noon minus 12 hours across clock changes
         if (a > now) break;
-        if (now <= b && !heard.has(op.key + ' ' + op.routes[op.patterns[op.times[t][0]][0]][0])) { const [lon, lat, way] = place(op, t, now - a); out.push({bus: true, op, t, start: a, lon, lat, way}); }
+        if (now <= b && !taken.has(`${op.n} ${t} ${a}`) && !(hidden.size && (hidden.has(op.key + ' ' + op.routes[op.patterns[op.times[t][0]][0]][0]) || hidden.has(op.key + ' ' + group(op, op.times[t][0]))))) { const [lon, lat, way] = place(op, t, now - a); out.push({bus: true, op, t, start: a, lon, lat, way}); }
       }
     } catch { ops.splice(ops.indexOf(op), 1); failed.push(op.name); settle(); tell(); }      // a file that does not hold what it should: its operator is named in the row
     return out;
@@ -208,6 +208,7 @@
       const cost = at[0] + (other ? 100 : told != null && !says(p) ? 50 : 0) - (was?.p === p ? 15 : 0);
       if (!best || cost < best.cost) best = {cost, p, s: at[1]};
     }
+    dirty = true;
     const as = same[0] ?? best?.p ?? told, ends = new Set(mine.map(p => goal(op, p)));           // names come from our own file: the collector has cleaned them
     const b = was || {bus: true, gps: true, id}, from = was && along(b, now), here = [r.lon, r.lat], gone = from ? far(from, here) : 0; let go = 0;
     if (best && !was) { b.s1 = best.s; b.s0 = Math.max(0, best.s - r.speed * 18); }      // heard for the first time: it comes the last stretch, so that it moves at once
@@ -220,11 +221,11 @@
       b.a = go ? from.slice(0, 2) : here; b.z = here; b.turn = go > 8 ? Math.atan2((here[0] - b.a[0]) * MX, (here[1] - b.a[1]) * MY) * 180 / Math.PI : r.speed > 1.5 ? r.heading : from ? from[2] : r.heading;
     }
     b.t0 = now; b.t1 = now + 1000 * Math.max(was ? Math.min(50, Math.max(5, (seen - was.seen) / 833)) : 30, go / 28);       // a little slower than the reports come, so that it does not stop and go, and at most 100 km/h
-    gps.set(id, Object.assign(b, {op, line: mine.length || /\d/.test(line) ? line : 'Bus', seen, speed: r.speed, p: best ? best.p : null, to: told != null ? goal(op, told) : ends.size === 1 ? [...ends][0] : '', name: as == null ? '' : op.routes[op.patterns[as][0]][1]}));
+    gps.set(id, Object.assign(b, {r, spots: {}, g: same.length ? group(op, same[0]) : null, op, line: mine.length || /\d/.test(line) ? line : 'Bus', seen, speed: r.speed, p: best ? best.p : null, to: told != null ? goal(op, told) : ends.size === 1 ? [...ends][0] : '', name: as == null ? '' : op.routes[op.patterns[as][0]][1]}));
   };
   const reporting = ms => {                         // the buses that have reported lately, each always as the same object
     const out = [];
-    for (const [id, b] of gps) if (Math.abs(ms - b.seen) < OLD && ops.includes(b.op)) { [b.lon, b.lat, b.way] = along(b, ms); out.push(b); } else gps.delete(id);
+    for (const [id, b] of gps) if (Math.abs(ms - b.seen) < OLD && ops.includes(b.op)) { [b.lon, b.lat, b.way] = along(b, ms); out.push(b); } else { gps.delete(id); dirty = true; }
     return out;
   };
   const ask = async () => {
@@ -234,6 +235,78 @@
     catch { pause = performance.now() + 3 * L.every; answered = false; }
     asked = false; if (L.on) draw();
   };
+
+  /* ---------- which trip a bus is on, and how late it is. The positions name a line and a route, but no trip and no delay, so the page works both out,
+     and says "about". All buses of a route are compared at once with all trips that should be on it: a bus on a trip is as late as the time of its report minus the time
+     at which that trip should be at its place. Each bus gets one trip, no trip gets two buses, and the answer is the one in which the buses are least early or late
+     together. Because being late costs more the later a bus is, buses keep the order of their trips: they seldom overtake each other. A bus may be 5 minutes early to
+     30 minutes late. At its first stop before its time it waits, and is not early. Then every bus is asked: how much worse is the best answer in which it is on another
+     trip, or on none? If that is nearly as good, nothing is said about this bus, rather than a guess. docs/cyprus-3d/live-buses-report.md has the numbers. ---------- */
+  const EARLY = 300, LATE = 1800, AHEAD = 600, DOUBT = [1200, 2700, 2400], NEAR = 60, START = 150, NONE = 10, IDLE = 5, UNSURE = 3, KEEP = 3, FAR = 1e6;      // seconds; the same three limits for a doubt; metres to a last stop and from a first stop (a station is large); then prices
+  const taken = new Set(), hidden = new Set(), riding = new Map();     // trips that a bus explains; lines and routes with a bus that is not on its road; the bus of a trip, where that is sure
+  let dirty = false, matched = false;
+  const group = (op, p) => (op.groups ??= [])[p] ??= op.routes[op.patterns[p][0]][0] + '\n' + plain(op.routes[op.patterns[p][0]][1]);       // a route: the line and the long name, which tells the direction
+  const due = (op, t, s) => {                       // how many seconds after its start a trip should be `s` metres along its route
+    const k = knot(op, t); let i = 1; while (i < k.length - 1 && k[i][1] < s) i++;
+    const [t0, d0] = k[i - 1], [t1, d1] = k[i]; return d1 > d0 ? t0 + (t1 - t0) * Math.min(1, Math.max(0, (s - d0) / (d1 - d0))) : s > d0 ? t1 : t0;
+  };
+  const price = (late, wait) => { const m = late / 60; return (m < 0 ? -m / 3.5 : m / 5) + m * m / 400 + wait / 600; };       // measured: of the buses under way, about one in ten was 5 minutes late and one in ten 4 minutes early
+  const fit = (b, a, t) => {                        // bus `b` on the trip that starts at `a`: [price, seconds late, waiting at the first stop, at the last stop, seconds to wait, at the first stop, within the limits, metres along that trip's route], or null
+    const op = b.op, p = op.times[t][0], k = knot(op, t), first = k[0][1], last = k.at(-1)[1];
+    const s = p === b.p || op.patterns[p][1] === op.patterns[b.p][1] ? b.s1 : b.spots[p] ??= upon(op, p, b.r)?.[1] ?? -1e9;      // the same road, or another route of the same name
+    if (s < first - NEAR || s > last + NEAR) return null;
+    let late = b.seen / 1000 - a - due(op, t, s), wait = 0;
+    if (late < 0 && s <= first + START) { wait = -late; late = 0; }
+    if (late < -DOUBT[0] || late > DOUBT[1] || wait > DOUBT[2]) return null;
+    return [price(late, wait) - (b.sure && b.trip.t === t && b.trip.start === a ? KEEP : 0), late, wait > 0, s >= last - NEAR, wait, s <= first + START, late >= -EARLY && late <= LATE && wait <= AHEAD, s];
+  };
+  const assign = c => {                             // each row gets a column of its own at the lowest total price (the Hungarian method). At least as many columns as rows
+    const n = c.length, m = c[0].length, u = Array(n + 1).fill(0), v = Array(m + 1).fill(0), p = Array(m + 1).fill(0), way = Array(m + 1).fill(0);
+    for (let i = 1; i <= n; i++) {
+      p[0] = i; let j0 = 0; const least = Array(m + 1).fill(Infinity), used = Array(m + 1).fill(false);
+      do { used[j0] = true; const i0 = p[j0]; let step = Infinity, j1 = 0;
+        for (let j = 1; j <= m; j++) if (!used[j]) { const x = c[i0 - 1][j - 1] - u[i0] - v[j]; if (x < least[j]) { least[j] = x; way[j] = j0; } if (least[j] < step) { step = least[j]; j1 = j; } }
+        for (let j = 0; j <= m; j++) if (used[j]) { u[p[j]] += step; v[j] -= step; } else least[j] -= step;
+        j0 = j1; } while (p[j0]);
+      do { const j1 = way[j0]; p[j0] = p[j1]; j0 = j1; } while (j0);
+    }
+    const to = Array(n).fill(-1); let total = 0; for (let j = 1; j <= m; j++) if (p[j]) { to[p[j] - 1] = j - 1; total += c[p[j] - 1][j - 1]; }
+    return [to, total];
+  };
+  const match = now => {
+    dirty = false; matched = true; taken.clear(); hidden.clear(); riding.clear();
+    const sets = new Map();
+    for (const b of gps.values()) {
+      if (b.p == null) { hidden.add(b.op.key + ' ' + (b.g ?? b.line)); b.trip = null; b.sure = false; b.late = null; continue; }     // not on a road of its line: it could be any trip of its route
+      const key = b.op.key + ' ' + group(b.op, b.p); (sets.get(key) || sets.set(key, {op: b.op, buses: [], trips: []}).get(key)).buses.push(b);
+    }
+    for (const op of new Set([...sets.values()].map(x => x.op))) { const d = dayOf(op.zone, now * 1000);
+      for (const day of [d - 2, d - 1, d, d + 1]) for (const [a, z, t] of plan(op, day)) { if (a > now + DOUBT[2] + OLD / 1000) break; if (z > now - DOUBT[1] - OLD / 1000) sets.get(op.key + ' ' + group(op, op.times[t][0]))?.trips.push([a, t]); } }
+    for (const {op, buses, trips} of sets.values()) {
+      const m = trips.length, fits = buses.map(b => trips.map(([a, t]) => fit(b, a, t))), c = fits.map((row, i) => [...row.map(x => x ? x[0] : FAR), ...buses.map(() => row.some(x => x?.[5]) ? IDLE : NONE)]), [to, total] = assign(c);       // a bus at a first stop may well have no trip soon
+      buses.forEach((b, i) => {
+        const j = to[i], was = b.sure ? b.trip : null, f = j < m ? fits[i][j] : null, same = f && was?.t === trips[j][1] && was.start === trips[j][0]; let sure = !!f;
+        if (f) {                                    // the best answer without this pair: if it is nearly as good, this bus is not sure, and the other trip may be its own as well
+          c[i][j] = FAR; const [other, next] = assign(c); c[i][j] = f[0]; sure = next - total >= UNSURE;
+          taken.add(`${op.n} ${trips[j][1]} ${trips[j][0]}`); if (!sure && other[i] < m) taken.add(`${op.n} ${trips[other[i]][1]} ${trips[other[i]][0]}`);
+        }
+        // No answer after all: outside the limits; first seen at its last stop; on the road of another route than the one it names (often the end of its trip before);
+        // or another trip would do nearly as well for this bus alone, as when a whole line runs early
+        b.doubt = !f ? 'no trip' : !f[6] ? 'limits' : f[3] && !same ? 'last stop' : b.g && b.g !== group(op, b.p) ? 'other route' : !sure || fits[i].some((x, k) => x && k !== j && x[0] - f[0] < UNSURE) ? 'other trip' : ''; if (b.doubt) sure = false;
+        b.trip = f ? {t: trips[j][1], start: trips[j][0], waits: f[2], over: f[3], wait: f[4], first: f[5], s: f[7]} : null; b.sure = sure;
+        if (!sure) { b.lates = null; b.late = null; return; }
+        if (!same || !b.lates) { b.lates = []; b.judged = null; }
+        if (b.judged !== b.seen && !(f[3] && b.lates.length)) { b.judged = b.seen; b.lates.push(f[1]); if (b.lates.length > 3) b.lates.shift(); }      // at its last stop it is as late as it arrived
+        b.late = [...b.lates].sort((x, y) => x - y)[b.lates.length >> 1] ?? null;                               // steadied: the middle one of the last three reports
+        riding.set(`${op.n} ${b.trip.t} ${b.trip.start}`, b);
+      });
+    }
+  };
+  /* For the planning of journeys and for anybody else: how late a bus is, in seconds; less than zero is early. Null when the page cannot tell. Give it a bus of
+     LAYERS.buses.items, by GPS or by timetable ({op, t, start}: then it is the bus that drives this trip). */
+  L.delay = bus => { if (dirty) match(L.now() / 1000); const b = bus?.gps ? gps.get(bus.id) === bus && bus : bus?.op && riding.get(`${bus.op.n} ${bus.t} ${bus.start}`); return b && b.sure && Math.abs(L.now() - b.seen) < OLD ? b.late ?? null : null; };
+  const lateness = s => { const m = Math.round(Math.abs(s) / 60); return Math.abs(s) <= 60 ? 'on time' : `about ${m} minute${m === 1 ? '' : 's'} ${s < 0 ? 'early' : 'late'}`; };
+
   const box = (b, long) => {                      // a small box along the road
     const a = b.way * Math.PI / 180, l = long / 2, w = long * .13, at = (x, y) => offset(b.lon, b.lat, x * Math.cos(a) + y * Math.sin(a), y * Math.cos(a) - x * Math.sin(a));
     const ring = [[-w, -l], [w, -l], [w, l], [-w, l]].map(([x, y]) => at(x, y));
@@ -245,6 +318,7 @@
     if (!map || !ready || !map.getSource('buses')) return;
     const now = L.now() / 1000, buses = L.on && ops.length ? running(now) : [], zoom = map.getZoom();
     if (ops.length) { L.items = stops.concat(buses); L.count = L.on ? buses.length : ''; }
+    if (matched) { matched = false; renew(); }
     const real = buses.some(b => b.gps), table = buses.some(b => !b.gps), present = Math.abs(L.now() - Date.now()) < 6e4;
     const by = !L.on ? GPS : real ? GPS + (table ? '. Paler: by timetable' : '') : !present ? BY + ': the map shows another hour' : !L.live || answered === false ? BY + ', because no GPS positions come'
       : GPS + (!answered ? '' : table ? '. None reports now: these go by timetable' : '. None reports now');
@@ -289,14 +363,18 @@
   /* ---------- cards ---------- */
   const goal = (op, p) => op.patterns[p][2] || op.stops[op.patterns[p][3].at(-1)][2];     // the headsign, or the last stop where the feed's headsign was cut
   const source = op => `Timetable of ${op.name}, ${date(op.from)} to ${date(op.to)}, fetched ${date(String(op.entry.got).slice(0, 10))}. National Access Point, CC BY 4.0`;
-  const ahead = (b, ms) => { if (b.p == null) return []; const s = along(b, ms)[3], [, , , calls, far] = b.op.patterns[b.p]; return calls.map((c, i) => [b.op.stops[c][2], far[i]]).filter(([, f]) => f > s + 12); };       // the stops before a bus that reports
+  const ahead = (b, ms) => { if (b.p == null) return []; const s = along(b, ms)[3], [, , , calls, far] = b.op.patterns[b.p]; return calls.map((c, i) => [b.op.stops[c][2], far[i], i]).filter(([, f]) => f > s + 12); };       // the stops before a bus that reports
+  const CYPRUSBUS = () => el('a', {href: 'https://cyprusbus.info', target: '_blank', rel: 'noopener', textContent: 'cyprusbus.info by Roman Iakimenok'});
   const gpsCard = (b) => {
-    const now = L.now(), next = ahead(b, now), title = 'Line ' + b.line;
-    card(title, `Bus of ${b.op.name}, by GPS`, [['To', b.to], ['Route', b.name], ...next.slice(0, 2).map(([name], i) => [i ? 'Then' : 'Next stop', name]), ['Last stop', next.length > 2 ? next.at(-1)[0] : null],
+    const now = L.now(), next = ahead(b, now).filter(([, far]) => far > b.s1 + 12), title = 'Line ' + b.line, late = L.delay(b), trip = late == null ? null : b.trip, op = b.op, from = trip && op.stops[op.patterns[op.times[trip.t][0]][3][0]][2];
+    const due = i => trip && op.times[trip.t][0] === b.p ? `, about ${hm(Math.max(now / 1000, trip.start + op.at[trip.t][i] + late))}` : '';       // when it should be there, as late as it is now
+    // The stops before the place where it last reported to be: the drawing is a little behind that
+    card(title, `Bus of ${op.name}, by GPS`, [['To', b.to], ['Route', b.name], ['Timetable', trip && (trip.waits ? `on time: it waits at ${from} and leaves at ${hm(trip.start)}` : `${lateness(late)}, on the ${hm(trip.start)} from ${from}`)],
+      ...next.slice(0, 2).map(([name, , i], n) => [n ? 'Then' : 'Next stop', name + due(i)]), ['Last stop', next.length > 2 ? next.at(-1)[0] + due(next.at(-1)[2]) : null],
       ['Speed', b.speed > .5 ? `${Math.round(b.speed * 3.6)} km/h` : 'standing'], ['Reported', `${Math.max(0, Math.round((now - b.seen) / 1000))} seconds ago`], ['Source', '-']],
-      `Drawn on its way to where it last reported to be, so it is about a minute behind.${b.p == null ? ' It is not on a route of its line that we know.' : ''} Seen from afar the box is longer than a bus.`);
-    $('#card dl').lastChild.replaceChildren(el('a', {href: 'https://cyprusbus.info', target: '_blank', rel: 'noopener', textContent: 'cyprusbus.info by Roman Iakimenok'}), ', from the GPS of the operators. National Access Point');
-    if (b.p != null) showRoute(title, b.op, b.op.routes[b.op.patterns[b.p][0]][2], [b.p]);
+      `Drawn on its way to where it last reported to be, so it is about a minute behind.${b.p == null ? ' It is not on a route of its line that we know.' : trip ? ' How late it is and when it will be at its stops is worked out from its position and the timetable. Nobody measured it, so it says "about".' : ' The page cannot tell for sure which trip of the timetable this is, so it does not say how late the bus is.'} Seen from afar the box is longer than a bus.`);
+    $('#card dl').lastChild.replaceChildren(CYPRUSBUS(), ', from the GPS of the operators. National Access Point');
+    if (b.p != null) showRoute(title, op, op.routes[op.patterns[b.p][0]][2], [b.p]);
   };
   const busCard = (b) => {
     if (b.gps) return gpsCard(b);
@@ -304,11 +382,13 @@
     const next = calls.map((s, i) => [op.stops[s][2], b.start + op.at[b.t][i]]).filter((_, i) => b.start + knot(op, b.t)[i][0] >= now), last = next.at(-1);
     card('Line ' + short, `Bus of ${op.name}, ${BY}`, [['To', goal(op, p)], ['Route', long], ...next.slice(0, 3).map(([name, t], i) => [i ? 'Then' : 'Next stop', `${name}, ${hm(t)}`]),
       ['Last stop', last && next.length > 3 ? `${last[0]}, ${hm(last[1])}` : null], ['Started', hm(b.start)], ['Source', source(op)]],
-      'Drawn where the timetable puts it at this moment, because no bus of this line reports its position by GPS now. The real bus may be early, late or not running. Times are Cyprus time. Seen from afar the box is longer than a bus.');
+      `Drawn where the timetable puts it at this moment, because ${[...gps.values()].some(g => g.op === op && g.line === short) ? 'none of the buses of this line that report their position by GPS can be told to be this trip' : 'no bus of this line reports its position by GPS now'}. The real bus may be early, late or not running. Times are Cyprus time. Seen from afar the box is longer than a bus.`);
     showRoute('Line ' + short, op, colour, [p]);
   };
   const departures = (s, now, most) => {             // sparse services may need several weeks
-    const out = [];
+    const out = []; if (dirty) match(now);
+    const rides = [...riding.values()].filter(b => b.sure && b.late != null && Math.abs(now * 1000 - b.seen) < OLD);      // buses whose trip is known: they say themselves when they come
+    const known = new Set(rides.map(b => `${b.op.n} ${b.trip.t} ${b.trip.start}`));
     for (const [op, i] of s.uses) {
       op.calls ??= (() => { const m = new Map();  // for each stop: the rows of `times` that call there, and at which place. The last stop of a trip is an arrival, not a departure
         op.times.forEach(([p], t) => op.patterns[p][3].slice(0, -1).forEach((stop, n) => { let x = m.get(stop); if (!x) m.set(stop, x = new Map()); (x.get(t) || x.set(t, []).get(t)).push(n); })); return m; })();
@@ -320,23 +400,34 @@
         for (const [t, service, starts] of trips) if (op.services[service][day - op.day0] === '1') {
           for (const n of here.get(t)) for (const start of starts) {
             const at = t0 + start * op.unit + op.at[t][n];
-            if (at >= now) out.push({at, op, line: op.routes[op.patterns[op.times[t][0]][0]][0], to: goal(op, op.times[t][0])});
+            if (at >= now && !known.has(`${op.n} ${t} ${t0 + start * op.unit}`)) out.push({at, op, line: op.routes[op.patterns[op.times[t][0]][0]][0], to: goal(op, op.times[t][0])});
           }
         }
         if (enough) break; // include one more service day: its early buses can precede yesterday's 24:xx
       }
+      // A bus that has passed the stop is not in the list, even when its time has not come. One that is late stays in it after its time.
+      for (const b of rides) if (b.op === op && !b.trip.over) for (const n of here.get(b.trip.t) || []) { const t = b.trip.t, p = op.times[t][0];
+        if (b.trip.s <= op.patterns[p][4][n] + 12) out.push({at: Math.max(now, b.trip.start + op.at[t][n] + b.late), op, line: op.routes[op.patterns[p][0]][0], to: goal(op, p), late: b.late, waits: b.trip.waits}); }
     }
     return out.sort((a, b) => a.at - b.at || a.line.localeCompare(b.line) || a.op.n - b.op.n).slice(0, most);
   };
   let openStop;
+  const board = (s, now) => { const next = departures(s, now, 5), gps = next.some(d => d.late != null);      // the rows of a stop's card. Where one row is by GPS, every row says what it is
+    return {next, gps, rows: next.map(d => [when(d.at, now), `Line ${d.line} to ${d.to} · ${d.op.name}` + (d.late != null ? ` · by GPS, ${d.waits ? 'the bus is at its first stop' : lateness(d.late)}` : gps ? ' · ' + BY : '')])}; };
   const stopCard = (s) => {
-    const now = L.now() / 1000, next = departures(s, now, 5), names = [...new Set(s.uses.map(([op]) => op.name))], gone = s.uses.filter(([op]) => ended(op, new Date(wall(CYPRUS, now * 1000)).toISOString().slice(0, 10), now)).map(([op]) => op);
+    const now = L.now() / 1000, {next, gps, rows} = board(s, now), names = [...new Set(s.uses.map(([op]) => op.name))], gone = s.uses.filter(([op]) => ended(op, new Date(wall(CYPRUS, now * 1000)).toISOString().slice(0, 10), now)).map(([op]) => op);
     const served = [...new Set(s.uses.flatMap(([op, i]) => op.patterns.filter(p => p[3].includes(i)).map(p => op.routes[p[0]][0])))].sort((a, b) => a.localeCompare(b, 'en', {numeric: true}));
-    card(s.name, `Bus stop${s.code ? ' ' + s.code : ''}. Next departures ${BY}`, [...next.map(d => [when(d.at, now), `Line ${d.line} to ${d.to} · ${d.op.name}`]),
+    card(s.name, `Bus stop${s.code ? ' ' + s.code : ''}. Next departures${gps ? '' : ' ' + BY}`, [...rows,
       ...(next.length ? [] : [['Departures', gone.length === s.uses.length ? `none: the timetable ended on ${date(gone.map(op => op.to).sort().at(-1))}` : 'none left in this timetable']]),
       ['Greek', s.el], ['Lines', served.join(', ')], ['Source', `Timetables of ${names.join(', ')}. National Access Point, CC BY 4.0`]],
-      `Cyprus time, after ${hm(now)}. A real bus may be early or late.` + (next.length && gone.length ? ` The timetable of ${[...new Set(gone.map(op => op.name))].join(', ')} has ended.` : ''));
-    openStop = {stop: s, count: s.uses.length, heading: $('#card h2')};
+      `Cyprus time, after ${hm(now)}. ` + (gps ? 'By GPS: when the bus should be here, as late or early as it is now. That is worked out from its position, which is about a minute old, and the timetable. The others may be early or late.' : 'A real bus may be early or late.') + (next.length && gone.length ? ` The timetable of ${[...new Set(gone.map(op => op.name))].join(', ')} has ended.` : ''));
+    if (gps) $('#card dl').lastChild.append('. Positions of the buses: ', CYPRUSBUS());
+    openStop = {stop: s, count: s.uses.length, heading: $('#card h2'), said: JSON.stringify(rows)};
+  };
+  const renew = () => {                              // an open card of a stop follows the buses, and goes back to the timetable when they fall silent
+    if (!openStop || $('#card').hidden || !openStop.heading.isConnected || JSON.stringify(board(openStop.stop, L.now() / 1000).rows) === openStop.said) return;
+    const focused = $('#card .close') === document.activeElement, down = $('#card').scrollTop;
+    stopCard(openStop.stop); $('#card').scrollTop = down; if (focused) $('#card .close').focus();
   };
   const lineCard = (l) => {                          // a line that the search found: the layer comes on, and the line is drawn once its operator's file is here
     if (!L.on) { L.on = true; L.start(); show(); rows(); }

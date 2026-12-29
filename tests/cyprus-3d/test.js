@@ -750,7 +750,7 @@ T('buses by GPS: a line whose bus reports is drawn from there, the others by the
   assert.match(await page.innerText(BUS_ROW), /Buses\s+by GPS, from cyprusbus\.info by Roman Iakimenok\. Paler: by timetable\. Ended: Pame Express 28 Feb 2027\s+4$/);
   await page.evaluate(() => CARDS.buses(LAYERS.buses.items.filter(b => b.gps)[1])); assert.match(await cardText(page), /Line Bus\s+Bus of NPT, by GPS\s+Speed/);
   await page.evaluate(() => CARDS.buses(LAYERS.buses.items.find(b => b.gps))); const t = await cardText(page);
-  assert.match(t, /Line 7\s+Bus of NPT, by GPS\s+To\s+Delta\s+Route\s+Alpha - Delta\s+Next stop\s+Beta <b>Street<\/b>\s+Then\s+Gamma Avenue\s+Last stop\s+Delta Station\s+Speed\s+30 km\/h\s+Reported\s+[34]\d seconds ago\s+Source\s+cyprusbus\.info by Roman Iakimenok/);
+  assert.match(t, /Line 7\s+Bus of NPT, by GPS\s+To\s+Delta\s+Route\s+Alpha - Delta\s+Timetable\s+about 5 minutes late, on the 08:00 from Alpha Square\s+Next stop\s+Beta <b>Street<\/b>, about 08:10\s+Then\s+Gamma Avenue, about 08:10\s+Last stop\s+Delta Station, about 08:15\s+Speed\s+30 km\/h\s+Reported\s+[34]\d seconds ago\s+Source\s+cyprusbus\.info by Roman Iakimenok/);
   for (const place of ['.mapboxgl-ctrl-attrib', '#card']) assert.equal(await page.locator(place + ' a[href="https://cyprusbus.info"]:has-text("Roman Iakimenok")').count(), 1, 'the credit is missing in ' + place); assert.equal(await page.evaluate(() => map.getSource('buses-route').serialize().data.features.length), 1);
   assert(!/KZZ/.test(await page.evaluate(() => document.documentElement.innerHTML + LAYERS.buses.items.filter(b => b.bus).map(b => Object.entries(b).filter(([k]) => k !== 'op').join()).join())), 'a number plate got in'); assert(!/Army|RAF/.test(await page.evaluate(() => document.body.innerText + JSON.stringify(map.getSource('buses').serialize().data))), 'a military name got in');
   await page.evaluate(() => FINDS.lines.open(FINDS.lines.items().find(l => l.n === '7' && l.op.key === 'npt'))); assert.match(await cardText(page), /1 on the road now, by GPS/);
@@ -793,6 +793,95 @@ T('buses by GPS: a ride goes with the real bus and ends when it falls silent', {
   assert.equal(await page.evaluate(() => Object.keys(sent['buses-3d']).length), 3, 'the other bus of the same line and the two by timetable'); const grey = await page.evaluate(() => Object.values(sent['buses-3d']).map(m => m.materialOverrides.paint['model-color']).sort()); assert.deepEqual(grey, ['#aab1ba', '#aab1ba', '#ff6b9d']);
   const a = await page.evaluate(() => sent['ride-3d'].one.position); feed.list = [vehicle({lon: 33.3675, last_update: '2027-03-10T08:07:42+02:00'})]; await page.waitForFunction(x => sent['ride-3d'].one.position[0] > x + 3e-4, a[0], {timeout: 15000});
   feed.down = true; await page.evaluate(() => { const old = Date.now; Date.now = () => old() + 200000; }); await page.waitForFunction(() => !document.body.classList.contains('riding'), null, {timeout: 10000}); assert.match((await ride(page)).text, /no longer reports where it is/);
+});
+
+/* ---------- how late a bus is (M11). The positions name no trip: the page finds it, and says nothing where it cannot. Made-up answers; line 7 leaves Alpha every 30 minutes here,
+   and is at Beta and Gamma after 5 minutes and at Delta after 10. A place is given in metres along the line: 1824 m east to Gamma, then north. ---------- */
+const TRIPS = (...npt) => { const f = JSON.parse(JSON.stringify(BUSES)); f['data/buses/npt.json'].trips = npt; return f; }, HALF_HOURLY = TRIPS([0, 0, [450, 480, 510, 540, 570]], [1, 1, [1430]], [2, 2, [600]]);
+const on7 = (m, d) => vehicle(m <= 1824 ? {lon: 33.36 + m / 91188, lat: 35.17, ...d} : {lon: 33.38, lat: 35.17 + (m - 1824) / 111320, heading: 0, ...d});
+const hears = async (page, feed, time, list) => {      // the clock shows `time`, and the page has asked twice since: so it has heard `list`
+  await page.evaluate(t => { const from = performance.now(), base = Date.parse(t); Date.now = () => base + performance.now() - from; }, time); feed.list = list; const n = feed.n; await page.waitForFunction(() => true); for (let i = 0; i < 100 && feed.n < n + 2; i++) await page.waitForTimeout(100); await page.waitForTimeout(300);
+};
+const late = (page, id = 'npt:4613') => page.evaluate(id => { const L = LAYERS.buses, b = L.items.find(b => b.gps && b.id === id); return b ? L.delay(b) : 'no such bus'; }, id);
+const open7 = (page, id = 'npt:4613') => page.evaluate(id => CARDS.buses(LAYERS.buses.items.find(b => b.gps && b.id === id)), id).then(() => cardText(page));
+const openStop = (page, name) => page.evaluate(name => CARDS.buses(LAYERS.buses.items.find(s => s.stop && s.name.startsWith(name))), name).then(() => cardText(page));
+const about = (x, s, slack = 6) => typeof x === 'number' && Math.abs(x - s) <= slack;
+T('how late a bus is: late, on time, early, and waiting at its first stop, on the card and as LAYERS.buses.delay', {files: HALF_HOURLY}, async page => {
+  const feed = await gpsOn(page, WED); await page.click(BUS_ROW); await page.waitForFunction(settled, null, {timeout: 10000});
+  await hears(page, feed, WED, [on7(456, {})]); assert(about(await late(page), 300), 'five minutes late: ' + await late(page));                      // 456 m is due at 08:02:30, the bus was there at 08:07:30
+  assert.match(await open7(page), /Timetable\s+about 5 minutes late, on the 08:00 from Alpha Square\s+Next stop\s+Beta <b>Street<\/b>, about 08:10/); assert.match(await cardText(page), /worked out from its position and the timetable/);
+  await hears(page, feed, '2027-03-10T08:38:00+02:00', [on7(2244, {vehicle_id: 'npt:2', last_update: '2027-03-10T08:37:30+02:00'})]); assert(about(await late(page, 'npt:2'), 0), 'on time: ' + await late(page, 'npt:2'));
+  assert.match(await open7(page, 'npt:2'), /Timetable\s+on time, on the 08:30 from Alpha Square\s+Next stop\s+Delta Station, about 08:40/); assert.equal(await late(page), 'no such bus', 'the bus of half an hour ago');
+  await hears(page, feed, '2027-03-10T09:03:20+02:00', [on7(1000, {vehicle_id: 'npt:3', last_update: '2027-03-10T09:03:00+02:00'})]); assert(about(await late(page, 'npt:3'), -126), 'two minutes early: ' + await late(page, 'npt:3'));
+  assert.match(await open7(page, 'npt:3'), /Timetable\s+about 2 minutes early, on the 09:00 from Alpha Square\s+Next stop\s+Gamma Avenue, about 09:03/);
+  await hears(page, feed, '2027-03-10T09:25:00+02:00', [on7(0, {vehicle_id: 'npt:4', speed: 0, last_update: '2027-03-10T09:24:40+02:00'})]); assert.equal(await late(page, 'npt:4'), 0, 'a bus that waits at its first stop before its time is not early');
+  assert.match(await open7(page, 'npt:4'), /Timetable\s+on time: it waits at Alpha Square and leaves at 09:30\s+Next stop\s+Beta <b>Street<\/b>, about 09:35/);
+  assert.match(await openStop(page, 'Alpha'), /Bus stop 101\. Next departures\s+09:30\s+Line 7 to Delta · NPT · by GPS, the bus is at its first stop\s+10:00\s+Line N1|Bus stop 101\. Next departures\s+09:30\s+Line 7 to Delta · NPT · by GPS, the bus is at its first stop\s+tomorrow 07:30\s+Line 7 to Delta · NPT · by timetable/);
+  assert.equal(await page.evaluate(() => LAYERS.buses.delay({op: LAYERS.buses.items.find(b => b.gps).op, t: 0, start: Date.parse('2027-03-10T09:30:00+02:00') / 1000})), 0, 'asked by the trip, as the planning of journeys will');
+  assert.equal(await page.evaluate(() => [LAYERS.buses.delay(null), LAYERS.buses.delay({}), LAYERS.buses.delay(LAYERS.buses.items.find(s => s.stop))].join()), ',,', 'null for anything that is not a bus');
+});
+T('how late a bus is: the delay is steadied over the last three reports', {files: HALF_HOURLY}, async page => {
+  const feed = await gpsOn(page, WED), next = (m, time) => hears(page, feed, WED, [on7(m, {last_update: `2027-03-10T${time}+02:00`})]); await page.click(BUS_ROW); await page.waitForFunction(settled, null, {timeout: 10000});
+  await next(456, '08:07:30'); assert(about(await late(page), 300)); await next(480, '08:07:50'); assert(about(await late(page), 312), 'of two reports the later one: ' + await late(page));
+  await next(1100, '08:08:10'); assert(about(await late(page), 300), 'one report that leaps ahead (178 s) must not move it: ' + await late(page));
+  await next(1200, '08:08:30'); assert(about(await late(page), 191), 'two reports agree, so it follows: ' + await late(page));
+});
+T('how late a bus is: the card of a stop gives the expected time by GPS, keeps a late bus, and drops one that has passed', {files: HALF_HOURLY}, async page => {
+  const feed = await gpsOn(page, WED); await page.click(BUS_ROW); await page.waitForFunction(settled, null, {timeout: 10000}); await hears(page, feed, WED, [on7(456, {})]);
+  let t = await openStop(page, 'Gamma'); assert.match(t, /Gamma Avenue\s+Bus stop 103\. Next departures\s+08:10\s+Line 7 to Delta · NPT · by GPS, about 5 minutes late\s+08:35\s+Line 7 to Delta · NPT · by timetable\s+09:05/, 'due 08:05, it is 08:08, and the bus is still on its way');
+  assert.match(t, /Source\s+Timetables of NPT, Pame Express\. National Access Point, CC BY 4\.0\. Positions of the buses: cyprusbus\.info by Roman Iakimenok/); assert.match(t, /By GPS: when the bus should be here/); assert.equal(await page.locator('#card a[href="https://cyprusbus.info"]').count(), 1);
+  t = await openStop(page, 'Alpha'); assert.match(t, /Bus stop 101\. Next departures by timetable\s+08:30\s+Line 7 to Delta · NPT\s+09:00/, 'the bus has left this stop: the card is as without GPS'); assert.doesNotMatch(t, /by GPS|Iakimenok/);
+  // early: the bus passed Beta before its time. Beta no longer lists it, Gamma expects it now
+  await hears(page, feed, '2027-03-10T09:03:20+02:00', [on7(1000, {vehicle_id: 'npt:3', last_update: '2027-03-10T09:03:00+02:00'})]);
+  t = await openStop(page, 'Beta'); assert.doesNotMatch(t, /09:05|by GPS/, 'the bus has passed, though 09:05 has not come'); assert.match(t, /Next departures by timetable\s+09:35\s+Line 7 to Delta · NPT/);
+  t = await openStop(page, 'Gamma'); assert.match(t, /Next departures\s+09:03\s+Line 7 to Delta · NPT · by GPS, about 2 minutes early\s+09:35\s+Line 7 to Delta · NPT · by timetable/);
+  // the open card follows the bus: two more reports, now it is past Gamma too
+  const head = await page.evaluate(() => { document.querySelector('#card .close').focus(); return 1; });
+  await hears(page, feed, '2027-03-10T09:03:50+02:00', [on7(1900, {vehicle_id: 'npt:3', last_update: '2027-03-10T09:03:40+02:00'})]); await until(page, () => !/by GPS/.test(document.querySelector('#card').innerText));
+  t = await cardText(page); assert.match(t, /Gamma Avenue\s+Bus stop 103\. Next departures by timetable\s+09:35/, 'the open card did not follow the bus'); assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('#card .close')), true, 'the focus was lost when the card was written again');
+});
+T('how late a bus is: two buses close together, a bus that could be on two trips, and a bus nobody planned get no answer', {files: TRIPS([0, 0, [480, 484, 510]], [1, 1, [1430]], [2, 2, [600]])}, async page => {
+  const feed = await gpsOn(page, WED); await page.click(BUS_ROW); await page.waitForFunction(settled, null, {timeout: 10000}); const none = /cannot tell for sure which trip of the timetable this is, so it does not say how late the bus is/;
+  await hears(page, feed, WED, [on7(456, {})]); assert.equal(await late(page), null, 'one minute late on the 08:04 or five on the 08:00: say nothing'); let t = await open7(page); assert.match(t, none); assert.doesNotMatch(t, /Timetable|about \d|on time|undefined|NaN/); assert.match(t, /Next stop\s+Beta <b>Street<\/b>\s+Then/);
+  assert.deepEqual(await page.evaluate(() => LAYERS.buses.items.filter(b => b.bus && !b.gps && b.op.key === 'npt').length), 0, 'either trip may be this bus: neither is drawn a second time by timetable');
+  assert.match(await openStop(page, 'Gamma'), /Next departures by timetable\s+08:09\s+Line 7 to Delta · NPT\s+08:35/, 'a stop says nothing by GPS about a bus that is not sure');
+  // 08:38: one trip (08:30) and two buses 44 metres apart. One of them was not planned, and nobody can say which
+  await hears(page, feed, '2027-03-10T08:38:00+02:00', [on7(2244, {vehicle_id: 'npt:a', last_update: '2027-03-10T08:37:30+02:00'}), on7(2200, {vehicle_id: 'npt:b', last_update: '2027-03-10T08:37:30+02:00'})]);
+  assert.deepEqual([await late(page, 'npt:a'), await late(page, 'npt:b')], [null, null]); assert.match(await open7(page, 'npt:a'), none);
+  assert.equal(await page.evaluate(() => LAYERS.buses.items.filter(b => b.bus && !b.gps && b.op.key === 'npt').length), 0, 'the 08:30 is on the map twice by GPS already');
+  // noon: no trip of line 7 for hours
+  await hears(page, feed, '2027-03-10T12:00:00+02:00', [on7(456, {vehicle_id: 'npt:c', last_update: '2027-03-10T11:59:40+02:00'})]); assert.equal(await late(page, 'npt:c'), null); t = await open7(page, 'npt:c'); assert.match(t, none); assert.match(t, /Line 7\s+Bus of NPT, by GPS\s+To\s+Delta/);
+});
+T('how late a bus is: a trip that no reporting bus explains is drawn paler by timetable on a line with reporting buses, and never the same trip twice', {files: TRIPS([0, 0, [450, 480, 510]], [1, 1, [1430]], [2, 0, [485]])}, async page => {
+  const feed = await gpsOn(page, WED), table = () => page.evaluate(() => LAYERS.buses.items.filter(b => b.bus && !b.gps).map(b => [b.op.key, b.op.routes[b.op.patterns[b.op.times[b.t][0]][0]][1], !!b.pale]));
+  await clock(page, WED); await page.click(BUS_ROW); await page.waitForFunction(() => LAYERS.buses.count === 4 && !/Loading/.test(LAYERS.buses.note || 'Loading'), null, {timeout: 10000}).catch(() => {});
+  await page.evaluate(() => { LAYERS.buses.now = () => Date.now(); }); await hears(page, feed, WED, []);
+  assert.deepEqual(await table(), [['npt', 'Alpha - Delta', false], ['npt', 'Delta - Alpha', false], ['intercity', 'Beta - Delta', false], ['intercity', 'Beta - Delta', false]], 'at 08:08 without positions: the 08:00 to Delta, the 08:05 to Alpha, and two of line 20');
+  await hears(page, feed, WED, [on7(456, {})]); assert(about(await late(page), 300));
+  assert.deepEqual(await table(), [['npt', 'Delta - Alpha', true], ['intercity', 'Beta - Delta', true], ['intercity', 'Beta - Delta', true]], 'the 08:00 to Delta is the bus that reports; the 08:05 to Alpha has no bus that reports, and is paler');
+  assert.match(await page.innerText(BUS_ROW), /by GPS, from cyprusbus\.info by Roman Iakimenok\. Paler: by timetable/); assert.deepEqual(await page.evaluate(() => map.getSource('buses').serialize().data.features.map(f => f.properties.o).sort()), [.4, .4, .4, 1]);
+  await page.evaluate(() => CARDS.buses(LAYERS.buses.items.find(b => b.bus && !b.gps && b.op.key === 'npt'))); assert.match(await cardText(page), /Line 7\s+Bus of NPT, by timetable\s+To\s+Alpha[\s\S]*none of the buses of this line that report their position by GPS can be told to be this trip/);
+  // a bus of the line that is not on any of its roads could be either trip: then nothing of that route is drawn by timetable, as before
+  await hears(page, feed, WED, [on7(456, {}), vehicle({vehicle_id: 'npt:lost', lat: 35.19, lon: 33.39, route_long_name: 'DELTA - ALPHA', trip_headsign: 'ALPHA'})]);
+  assert.deepEqual((await table()).map(x => x[0]), ['intercity', 'intercity']);
+});
+T('how late a bus is: after midnight a bus is on a trip of the day before', {files: BUSES}, async page => {
+  const feed = await gpsOn(page, '2027-03-07T00:10:00+02:00'); await page.click(BUS_ROW); await page.waitForFunction(settled, null, {timeout: 10000});      // Sunday. Line N1 left Alpha on Saturday at 23:50 and is at Gamma, 1824 m on, at 00:10
+  await hears(page, feed, '2027-03-07T00:10:00+02:00', [on7(1500, {last_update: '2027-03-07T00:09:30+02:00', route_short_name: 'N1', route_long_name: 'Night line', trip_headsign: ''})]);
+  assert(about(await late(page), 183), 'three minutes late on the 23:50: ' + await late(page)); const t = await open7(page);
+  assert.match(t, /Line N1\s+Bus of NPT, by GPS\s+To\s+Delta Station\s+Route\s+Night line\s+Timetable\s+about 3 minutes late, on the 23:50 from Alpha Square\s+Next stop\s+Gamma Avenue, about 00:13\s+Then\s+Delta Station, about 00:23/);
+  assert.match(await openStop(page, 'Gamma'), /Next departures\s+00:13\s+Line N1 to Delta Station · NPT · by GPS, about 3 minutes late/); assert.equal(await page.evaluate(() => LAYERS.buses.items.filter(b => b.bus && !b.gps && b.op.key === 'npt').length), 0);
+});
+T('how late a bus is: when the positions stop coming, everything is by timetable again within three minutes', {files: HALF_HOURLY}, async page => {
+  const feed = await gpsOn(page, '2027-03-10T08:04:00+02:00'); await page.click(BUS_ROW); await page.waitForFunction(settled, null, {timeout: 10000});
+  await hears(page, feed, '2027-03-10T08:04:00+02:00', [on7(300, {last_update: '2027-03-10T08:03:40+02:00'})]); assert(about(await late(page), 121)); const before = await page.evaluate(() => { window.old = LAYERS.buses.items.find(b => b.gps); return LAYERS.buses.items.filter(b => b.bus && !b.gps && b.op.key === 'npt').length; }); assert.equal(before, 0);
+  assert.match(await openStop(page, 'Gamma'), /Next departures\s+08:07\s+Line 7 to Delta · NPT · by GPS, about 2 minutes late\s+08:35/);
+  feed.down = true; await page.waitForTimeout(1500); assert(about(await late(page), 121), 'one failed answer is not the end: the bus is still there');
+  await page.evaluate(() => { const old = Date.now; Date.now = () => old() + 170000; }); await until(page, () => !LAYERS.buses.items.some(b => b.gps));      // 08:06:50: the bus has been silent for 3 minutes and 10 seconds
+  assert.equal(await page.evaluate(() => LAYERS.buses.delay(window.old)), null, 'a bus that is gone still has a delay'); assert.equal(await page.evaluate(() => LAYERS.buses.delay({op: window.old.op, t: 0, start: Date.parse('2027-03-10T08:00:00+02:00') / 1000})), null);
+  assert.deepEqual(await page.evaluate(() => LAYERS.buses.items.filter(b => b.bus && !b.gps && b.op.key === 'npt').map(b => [b.t, !!b.pale])), [[0, false]], 'the 08:00 is back where the timetable puts it');
+  await until(page, () => /Next departures by timetable/.test(document.querySelector('#card').innerText)); const t = await cardText(page); assert.match(t, /Gamma Avenue\s+Bus stop 103\. Next departures by timetable\s+08:35\s+Line 7 to Delta · NPT\s+09:05/, 'the open card of the stop still says by GPS'); assert.doesNotMatch(t, /by GPS|Iakimenok/);
+  await page.waitForFunction(() => /by timetable, because no GPS positions come/.test(LAYERS.buses.note), null, {timeout: 15000});
 });
 
 /* ---------- vehicles in 3D and the ride along (3d/ride.js) ---------- */
