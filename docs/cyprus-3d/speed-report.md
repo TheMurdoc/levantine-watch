@@ -4,6 +4,12 @@
 https://themurdoc.github.io/levantine-watch/cyprus3d with Mapbox GL JS 3.37.1. Chromium used SwiftShader, not a laptop GPU or a physical phone.
 The owner's 26 December figures remain the only hardware frame measurements.
 
+## Found with M11, 30 December 2026: a step during a ride showed Mapbox's landmarks again
+From step 3 on, Mapbox's landmark models are away while the map moves. A ride along moves the camera picture by picture, so between two pictures no movement is under way. When the
+page took a further step at such a moment (4 or 5), it showed those models again until the next picture hid them, and Mapbox loaded their tiles twice. In the test browser the next
+picture came 1.0 second later; the test "real slow pictures step down by themselves" looked 1.5 seconds later, so it passed on a quiet computer and failed on a busy one. Now a step
+changes nothing about those models while the map has moved in the last pictures; only a second of rest brings them back. The test asks at once after every step.
+
 ## After merging GPS buses and the new map address, 29 December
 
 | Test | Result |

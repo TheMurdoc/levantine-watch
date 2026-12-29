@@ -1070,7 +1070,8 @@ T('speed: real slow pictures step down by themselves, and a ride along goes on t
   await moving(page, '2027-03-10T03:00:00+02:00'); await page.click('#places button:has-text("Ride along")'); await page.waitForFunction(() => document.body.classList.contains('riding'), null, {timeout: 20000});
   await page.evaluate(() => map.on('render', () => { const t = performance.now(); while (performance.now() - t < 55); }));      // every picture takes 55 ms and more
   await page.waitForFunction(() => SPEED.level >= 1, null, {timeout: 20000}); assert((await page.evaluate(() => SPEED.frame)) > 40); assert.equal((await ride(page)).on, true);
-  while (await page.evaluate(() => SPEED.level) < 5) await down(page); await page.waitForTimeout(1500);
+  const steps = []; while (await page.evaluate(() => SPEED.level) < 5) { await down(page); steps.push(await page.evaluate(() => [SPEED.level, map.getConfigProperty('basemap', 'show3dLandmarks')])); }
+  assert.deepEqual(steps.filter(([level, on]) => level >= 3 && on), [], 'a step during a ride showed Mapbox\u2019s landmarks again until the next picture'); await page.waitForTimeout(1500);
   const r = await ride(page); assert.equal(r.on, true, 'the ride ended when the page gave something up'); assert.match(r.text, /BIG CARGO/);
   assert.equal(await page.evaluate(() => map.getConfigProperty('basemap', 'show3dLandmarks')), false, 'during a ride the map never stands still');
 });
