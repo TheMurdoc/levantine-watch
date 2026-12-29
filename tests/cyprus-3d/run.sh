@@ -8,5 +8,6 @@ if [ -d 3d ]; then
   while IFS= read -r f; do node --check "$f"; done < <(find 3d -name '*.js')
   while IFS= read -r f; do node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$f"; done < <(find 3d -name '*.json')
 fi
+node tests/cyprus-3d/bus-review.js
 node tests/cyprus-3d/test.js
 "$WORK/venv/bin/python" collector/tests/test_cyprus3d.py

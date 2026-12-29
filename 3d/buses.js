@@ -287,12 +287,14 @@
     for (const op of new Set([...sets.values()].map(x => x.op))) { const d = dayOf(op.zone, now * 1000);
       for (const day of [d - 2, d - 1, d, d + 1]) for (const [a, z, t] of plan(op, day)) { if (a > now + DOUBT[2] + OLD / 1000) break; if (z > now - DOUBT[1] - OLD / 1000) sets.get(op.key + ' ' + group(op, op.times[t][0]))?.trips.push([a, t]); } }
     for (const {op, buses, trips} of sets.values()) {
-      const m = trips.length, fits = buses.map(b => trips.map(([a, t]) => fit(b, a, t))), c = fits.map((row, i) => [...row.map(x => x ? x[0] : FAR), ...buses.map(() => row.some(x => x?.[5]) ? IDLE : NONE)]), [to, total] = assign(c);       // a bus at a first stop may well have no trip soon
+      // One private "no trip" column per bus. Interchangeable copies make the solver revisit every other idle bus on a crowded route.
+      const m = trips.length, fits = buses.map(b => trips.map(([a, t]) => fit(b, a, t))), c = fits.map((row, i) => [...row.map(x => x ? x[0] : FAR), ...buses.map((_, k) => k !== i ? FAR : row.some(x => x?.[5]) ? IDLE : NONE)]), [to, total] = assign(c);
       buses.forEach((b, i) => {
         const j = to[i], was = b.sure ? b.trip : null, f = j < m ? fits[i][j] : null, same = f && was?.t === trips[j][1] && was.start === trips[j][0]; let sure = !!f;
         if (f) {                                    // the best answer without this pair: if it is nearly as good, this bus is not sure, and the other trip may be its own as well
           c[i][j] = FAR; const [other, next] = assign(c); c[i][j] = f[0]; sure = next - total >= UNSURE;
           taken.add(`${op.n} ${trips[j][1]} ${trips[j][0]}`); if (!sure && other[i] < m) taken.add(`${op.n} ${trips[other[i]][1]} ${trips[other[i]][0]}`);
+          fits[i].forEach((x, k) => { if (x && x[0] - f[0] < UNSURE) taken.add(`${op.n} ${trips[k][1]} ${trips[k][0]}`); });
         }
         // No answer after all: outside the limits; first seen at its last stop; standing for five minutes somewhere on the way before any trip was sure (a parked bus
         // fits every later trip in turn); on the road of another route than the one it names (often the end of its trip before); or another trip would do nearly as well
@@ -370,6 +372,7 @@
   const source = op => `Timetable of ${op.name}, ${date(op.from)} to ${date(op.to)}, fetched ${date(String(op.entry.got).slice(0, 10))}. National Access Point, CC BY 4.0`;
   const ahead = (b, ms) => { if (b.p == null) return []; const s = along(b, ms)[3], [, , , calls, far] = b.op.patterns[b.p]; return calls.map((c, i) => [b.op.stops[c][2], far[i], i]).filter(([, f]) => f > s + 12); };       // the stops before a bus that reports
   const CYPRUSBUS = () => el('a', {href: 'https://cyprusbus.info', target: '_blank', rel: 'noopener', textContent: 'cyprusbus.info by Roman Iakimenok'});
+  let openBus;
   const gpsCard = (b) => {
     const now = L.now(), next = ahead(b, now).filter(([, far]) => far > b.s1 + 12), title = 'Line ' + b.line, late = L.delay(b), trip = late == null ? null : b.trip, op = b.op, from = trip && op.stops[op.patterns[op.times[trip.t][0]][3][0]][2];
     const due = i => trip && op.times[trip.t][0] === b.p ? `, about ${hm(Math.max(now / 1000, trip.start + op.at[trip.t][i] + late))}` : '';       // when it should be there, as late as it is now
@@ -379,6 +382,7 @@
       ['Speed', b.speed > .5 ? `${Math.round(b.speed * 3.6)} km/h` : 'standing'], ['Reported', `${Math.max(0, Math.round((now - b.seen) / 1000))} seconds ago`], ['Source', '-']],
       `Drawn on its way to where it last reported to be, so it is about a minute behind.${b.p == null ? ' It is not on a route of its line that we know.' : trip ? ' How late it is and when it will be at its stops is worked out from its position and the timetable. Nobody measured it, so it says "about".' : ' The page cannot tell for sure which trip of the timetable this is, so it does not say how late the bus is.'} Seen from afar the box is longer than a bus.`);
     $('#card dl').lastChild.replaceChildren(CYPRUSBUS(), ', from the GPS of the operators. National Access Point');
+    openBus = {b, heading: $('#card h2'), seen: b.seen, late, start: trip?.start, t: trip?.t};
     if (b.p != null) showRoute(title, op, op.routes[op.patterns[b.p][0]][2], [b.p]);
   };
   const busCard = (b) => {
@@ -429,10 +433,16 @@
     if (gps) $('#card dl').lastChild.append('. Positions of the buses: ', CYPRUSBUS());
     openStop = {stop: s, count: s.uses.length, heading: $('#card h2'), said: JSON.stringify(rows)};
   };
-  const renew = () => {                              // an open card of a stop follows the buses, and goes back to the timetable when they fall silent
-    if (!openStop || $('#card').hidden || !openStop.heading.isConnected || JSON.stringify(board(openStop.stop, L.now() / 1000).rows) === openStop.said) return;
-    const focused = $('#card .close') === document.activeElement, down = $('#card').scrollTop;
-    stopCard(openStop.stop); $('#card').scrollTop = down; if (focused) $('#card .close').focus();
+  const renew = () => {                              // follow the selected bus or stop, without moving keyboard focus to the page
+    if ($('#card').hidden) return;
+    const b = openBus?.heading.isConnected && openBus.b;
+    if (b) {
+      if (gps.get(b.id) !== b) { $('#card').hidden = true; openBus = null; return; }
+      if (openBus.seen === b.seen && openBus.late === b.late && openBus.start === b.trip?.start && openBus.t === b.trip?.t) return;
+    } else if (!openStop?.heading.isConnected || JSON.stringify(board(openStop.stop, L.now() / 1000).rows) === openStop.said) return;
+    const focused = ['.close', 'a', '.ride'].find(s => $('#card ' + s) === document.activeElement), down = $('#card').scrollTop;
+    if (b) CARDS.buses(b); else stopCard(openStop.stop);
+    $('#card').scrollTop = down; if (focused) ($('#card ' + focused) || $('#card .close')).focus({preventScroll: true});
   };
   const lineCard = (l) => {                          // a line that the search found: the layer comes on, and the line is drawn once its operator's file is here
     if (!L.on) { L.on = true; L.start(); show(); rows(); }

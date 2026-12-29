@@ -33,7 +33,8 @@ const operators = async () => {
   while (Date.now() < end) {
     const now = Date.now(), said = [];
     if (now >= a) { a = now + 20e3; said.push(await positions().then(n => n + ' positions', e => { write({kind: 'failed', what: 'positions', at: now, why: String(e.message)}); return 'positions failed'; })); }
-    if (now >= b) { b = now + 31e3; said.push(await operators().then(n => n + ' from the operators', e => { write({kind: 'failed', what: 'operators', at: now, why: String(e.message)}); return 'operators failed'; })); }
+    const requestAt = Date.now(); // positions() may have taken up to 15 seconds
+    if (requestAt >= b) { b = requestAt + 31e3; said.push(await operators().then(n => n + ' from the operators', e => { write({kind: 'failed', what: 'operators', at: requestAt, why: String(e.message)}); return 'operators failed'; })); }
     if (said.length) console.log(new Date().toISOString(), said.join(', '));
     await sleep(1000);
   }

@@ -806,6 +806,30 @@ const late = (page, id = 'npt:4613') => page.evaluate(id => { const L = LAYERS.b
 const open7 = (page, id = 'npt:4613') => page.evaluate(id => CARDS.buses(LAYERS.buses.items.find(b => b.gps && b.id === id)), id).then(() => cardText(page));
 const openStop = (page, name) => page.evaluate(name => CARDS.buses(LAYERS.buses.items.find(s => s.stop && s.name.startsWith(name))), name).then(() => cardText(page));
 const about = (x, s, slack = 6) => typeof x === 'number' && Math.abs(x - s) <= slack;
+T('M11 review: all three plausible departures stay off the map', {files: TRIPS([0, 0, [480, 484, 488]])}, async page => {
+  const feed = await gpsOn(page, WED); feed.list = [on7(456, {})]; await page.click(BUS_ROW);
+  await page.waitForFunction(() => LAYERS.buses.items?.some(b => b.gps));
+  assert.equal(await late(page), null);
+  assert.equal(await page.evaluate(() => LAYERS.buses.items.filter(b => b.op?.key === 'npt' && !b.gps).length), 0);
+});
+T('M11 review: the open bus card cannot keep an expired estimate', {files: HALF_HOURLY}, async page => {
+  const feed = await gpsOn(page, WED); feed.list = [on7(456, {})]; await page.click(BUS_ROW);
+  await page.waitForFunction(() => LAYERS.buses.items?.some(b => b.gps));
+  assert.match(await open7(page), /5 minutes late/);
+  feed.down = true;
+  await page.evaluate(() => { const old = Date.now; Date.now = () => old() + 151000; refresh('buses'); });
+  assert.doesNotMatch(await cardText(page) || '', /by GPS|5 minutes late/);
+});
+T('M11 review: stop credit keeps keyboard focus on a small phone', {files: HALF_HOURLY, size: {width:320,height:568}, calm:true, touch:true}, async page => {
+  const feed = await gpsOn(page, WED); feed.list = [on7(456, {})];
+  await page.evaluate(() => light('night')); await page.focus('#fold'); await page.keyboard.press('Enter');
+  await page.focus(BUS_ROW); await page.keyboard.press('Enter'); await page.waitForFunction(() => LAYERS.buses.items?.some(b => b.gps));
+  await openStop(page, 'Gamma'); await page.focus('#card .close'); await page.keyboard.press('Tab');
+  const focused = () => page.evaluate(() => document.activeElement === $('#card a'));
+  assert(await focused()); assert(await page.evaluate(() => $('#card').scrollWidth <= $('#card').clientWidth));
+  await hears(page, feed, WED, [on7(500, {last_update:'2027-03-10T08:08:30+02:00'})]);
+  assert.match(await cardText(page), /6 minutes late/); assert(await focused(), 'credit lost keyboard focus');
+});
 T('how late a bus is: late, on time, early, and waiting at its first stop, on the card and as LAYERS.buses.delay', {files: HALF_HOURLY}, async page => {
   const feed = await gpsOn(page, WED); await page.click(BUS_ROW); await page.waitForFunction(settled, null, {timeout: 10000});
   await hears(page, feed, WED, [on7(456, {})]); assert(about(await late(page), 300), 'five minutes late: ' + await late(page));                      // 456 m is due at 08:02:30, the bus was there at 08:07:30

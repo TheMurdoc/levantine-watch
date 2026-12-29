@@ -8,6 +8,16 @@ nobody measured it. Where it cannot tell the trip, it says nothing.
 between Christmas and New Year: 168 buses at the start, 79 at the end, empty roads. The task asks for busy traffic. A recording of a morning has still to be made,
 see "Left out".
 
+**Pre-publication review, 30 December 2026, around 01:45 Cyprus time.** Both sources answered: seven positions, seven operator vehicles and two trip updates.
+With all seven published timetables the page drew seven GPS buses, offered no delay estimates and dropped all seven after a simulated 181 seconds.
+This is not a busy-traffic validation. The evening percentages below are from the original run, not a replay of the reviewed code.
+Coverage in that table is among comparable bus observations, not all GPS reports. Correctness compares route and start, not a unique GTFS trip ID.
+Before publication, repeat the comparison in busy weekday traffic for at least 30 minutes and check the 95% threshold.
+
+The review fixed expired bus cards, keyboard focus on refreshed credits and duplicate timetable markers when more than two trips fit.
+Each bus now has its own unmatched slot at the same cost, so a large batch of idle buses does not compete for identical slots.
+The recorder now counts its 31 seconds from the actual operator request, not from before a possibly slow positions request.
+
 ## What the page does now
 
 | Where | What |
@@ -42,13 +52,13 @@ late, line 47 on time, line 26 about 4 minutes late) and two by timetable; the c
 6. **Staying with it.** A bus that was sure keeps its trip, once it has left its first stop, until another trip fits better than its own. At the first stop there is
    no such loyalty: a bus there may just be parked.
 7. **The delay** is the middle one of the last three reports on that trip. At its last stop it stays as it was on arrival.
-8. **Never the same trip twice.** The trip that a bus gets is not drawn by timetable, sure or not. If the bus is not sure, the other trip that it might be
-   is not drawn either. A bus that is not on any road of its line hides the timetable's buses of the route it names, as before M11.
+8. **Never the same trip twice.** The trip that a bus gets is not drawn by timetable, sure or not. Neither are other trips nearly as good for that bus.
+   A bus that is not on any road of its line hides the timetable's buses of the route it names, as before M11.
 
 ## Measured against the operators' feed
 
 How: `tools/buses/record.js` wrote down, side by side, what the page gets from cyprusbus.info (once in 20 seconds) and the operators' GTFS-realtime feed (once in
-31 seconds; number plates are thrown away before anything is written). `tools/buses/measure.js` then runs the page's own `3d/buses.js` on the recorded positions
+31 seconds intended; the original recorder could poll sooner after a slow positions response; number plates are thrown away before anything is written). `tools/buses/measure.js` then runs the page's own `3d/buses.js` on the recorded positions
 at the recorded moments, and compares each bus with the operators' vehicle of the same number: the trip by its route and start time, the delay with the operators'
 delay at the next stop. Timetable: the files on the site, made on 29 December 2026 at 17:33 UTC from the version `…20261227062407`.
 
