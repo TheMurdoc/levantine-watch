@@ -1,6 +1,6 @@
 # Cyprus in 3D: what to build
 
-One web page with the whole island in 3D, for a laptop or a phone, at https://themurdoc.github.io/levantine-watch/cyprus-3d.html.
+One web page with the whole island in 3D, for a laptop or a phone, at https://themurdoc.github.io/levantine-watch/cyprus3d.
 It should do for Cyprus what nicosia.abasis.ai does for the capital, with our own content. Mapbox draws the ground, the houses and
 the streets. Everything on top is ours.
 
@@ -15,7 +15,7 @@ the streets. Everything on top is ours.
 | – | Smooth on weak computers: the page counts its own pictures and leaves things out when they come too slowly. A setting "Quality" | works, never measured on Mapbox's real map (`speed-report.md`) |
 | Moving cars | Cars by the real state of the traffic | M8 |
 | – | The next 24 hours on a slider | M4 |
-| Bus arrival times | Buses of all seven operators where their timetables put them, and the next departures at a stop. By timetable, not GPS | works |
+| Bus arrival times | Buses of all seven operators by GPS, by timetable where a line does not report, and the next departures at a stop, by timetable | works; how late each bus is: M11 |
 | An audio tour with 15 stops | 39 landmarks with a pin and a short text, and three tours of the island with 11 stops each, read aloud on request | works |
 | – | Woods and orchards, wind turbines, lighthouses | M9 |
 | – | Ten landmarks and two rings of city walls as models of our own, built in Blender | works, more in M6 |
@@ -25,6 +25,9 @@ the streets. Everything on top is ours.
 
 ## How the page is built
 - `cyprus-3d.html` holds the page, its styles and its script. Features live in `3d/`. The `add-a-map-layer` skill says how they join.
+- The workflow publishes it as `cyprus3d`, with the token and the commit in it. The owner's token works only at that address, so Mapbox refuses the page anywhere else, on localhost too. `look.js` therefore
+  opens the page's own address in a test browser and takes our files from the working folder. Do not start a server for it.
+- A source that must always be in sight names itself with `thanks` in its layer: it stands at the bottom of the map while the layer is on.
 - Library: Mapbox GL JS 3.37.1, from Mapbox's own address. Two looks: `miniature` (Mapbox `standard`) and `satellite` (`standard-satellite`).
 - Houses: `houses()` takes the outlines in sight from Mapbox Streets v8, in memory only, and gives them to Mapbox's `building` layer as the source `houses`: roof,
   windows, and the height of the ground under each. From zoom 15, the 6,000 nearest (2,500 on a phone). The layer `blocks` shows what that layer cannot
@@ -40,8 +43,13 @@ the streets. Everything on top is ours.
 - Search: `3d/search.js` looks through `3d/places.json` (OpenStreetMap, made by `tools/places.py`, loaded when somebody first searches) and through the layers' `items`.
   It asks no search service. A feature adds its own things with `FINDS`.
 - Buses: `3d/buses.js` reads `data/buses/index.json` and one file for each operator, made by `collector/buses.py` from the operators' timetables (GTFS) once a week at most.
-  Nothing is loaded before the layer is switched on, except the index at the first search. A bus is drawn where its timetable puts it now, along its shape: no bus reports
-  its position. Its clock is `LAYERS.buses.now`, so a later feature (the slider of M4) can move it. `docs/cyprus-3d/buses-report.md` has the numbers and what was left out.
+  Nothing is loaded before the layer is switched on, except the index at the first search. Its clock is `LAYERS.buses.now`, so a later feature (the slider
+  of M4) can move it. `docs/cyprus-3d/buses-report.md` has the numbers and what was left out.
+- Real positions of the buses: cyprusbus.info (`LAYERS.buses.live`), asked once in 20 seconds while the layer is on, in sight and shows the present. A bus belongs to the route with the same number
+  and the same long name, and is drawn along that route from where it is to its last report, at most at 100 km/h. More than 60 metres off, it is drawn where it reports to be. A line with
+  a bus that reports shows no buses by timetable. After three minutes without news a bus is gone. Names come from our own timetable files, never from the feed, because the collector takes out
+  military ones. The feed's `label` is a number plate at four operators: nobody may read it. The row says "by GPS, from cyprusbus.info by Roman Iakimenok" at any hour, also when no bus
+  reports at night; only when no positions come, or when the clock was moved, it says "by timetable" and why. The tests are named "buses by GPS".
 - Landmarks: `3d/landmarks.js` reads `3d/landmarks.json` with the page, because the layer is on from the start (25 kB). Each landmark has a place from OpenStreetMap, checked
   against Wikidata by `tools/landmarks/places.py`, and 30 to 80 words of our own that state only what the page in its `source` says. The order of the list is the order of importance:
   from afar a pin shows only when it is 56 pixels away from every landmark before it. The search box finds landmarks by their English, Greek and Turkish names.
@@ -56,8 +64,7 @@ the streets. Everything on top is ours.
 - Landmarks in 3D: `3d/models.js` places the GLB files of `3d/models/` that `3d/models.json` lists, near the middle of the map only, and takes Mapbox's buildings under them out of
   `blocks` and `houses` (`HOUSES.filter`). Blender builds the files: `tools/landmarks/build.py`, one function for each landmark, on the shapes in `shapes.py`. The outlines are in
   `outlines.txt` (OpenStreetMap, ODbL). The city walls are plain extrusions, because one stiff model cannot follow the ground over 1.6 km. The skill `add-a-3d-model` says how to add one.
-- Vehicles and the ride: `3d/ride.js`. It asks `LAYERS.buses.where(bus, time)` and `.next(bus, time)` where a bus is, so real positions can take over by answering the same two
-  questions and setting `gps` on the bus. The camera is Mapbox's free camera. The models come from `tools/vehicles/build.py`.
+- Vehicles and the ride: `3d/ride.js`. It asks `LAYERS.buses.where(bus, time)` and `.next(bus, time)` where a bus is, by GPS (`gps` on the bus) or by timetable. The camera is Mapbox's free camera. The models come from `tools/vehicles/build.py`.
 - The map library swaps the object behind a source of the type `model` a moment after it was added, and it cannot say what lies under the mouse in such a layer. So call `map.getSource()` every
   time, and keep such layers out of `ids`.
 - Smooth: `3d/speed.js`, see "Smooth" below. What is decided when the map is made is in `SPARE` in the page: no smoothing of edges where pixels are small or the quality is low,

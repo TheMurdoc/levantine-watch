@@ -1,7 +1,7 @@
 /* Buses, ships and aircraft as 3D models close up, and a ride along with one of them. The models come from Blender (tools/vehicles/build.py) and are examples of
-   their kind: the data does not say which vehicle it really is. The camera follows a bus where its timetable puts it, and a ship on the course and at the speed it last
+   their kind: the data does not say which vehicle it really is. The camera follows a bus where its GPS or its timetable puts it, and a ship on the course and at the speed it last
    reported. An aircraft can be followed only while its position is fresh.
-   LAYERS.buses.where(bus, time) and .next(bus, time) say where a bus is. A later source of real positions only has to answer the same two questions. */
+   LAYERS.buses.where(bus, time) and .next(bus, time) say where a bus is, by its GPS or by its timetable. */
 {
   const here = file => new URL('3d/' + file, location.href.split('#')[0]).href, bus = LAYERS.buses, ship = LAYERS.ships, plane = LAYERS.aircraft;
   const NEAR = 14.8, MOST = 24, KNOT = .514444;
@@ -20,12 +20,12 @@
 
   let ride = null, cost = 40, timer = null;
   // is this what we ride with? The page makes a new object for the same bus every second, and for the same ship with all new data
-  const ridden = v => { const r = ride?.item; return !!r && (v === r || (r.bus ? v.op === r.op && v.t === r.t && v.start === r.start : r.mmsi ? v.mmsi === r.mmsi : !!r.hex && v.hex === r.hex)); };
+  const ridden = v => { const r = ride?.item; return !!r && (v === r || (r.gps || v.gps ? v.id === r.id : r.bus ? v.op === r.op && v.t === r.t && v.start === r.start : r.mmsi ? v.mmsi === r.mmsi : !!r.hex && v.hex === r.hex)); };
   const shownBuses = () => bus.on && map.getZoom() >= NEAR ? (bus.items || []).filter(b => b.bus && !ridden(b) && away(b) < 2500).sort((a, b) => away(a) - away(b)).slice(0, MOST) : [];
   const traffic = () => {                              // the nearest buses, between the seconds as well
     const source = map.getSource('buses-3d'); if (!source || !ready) return;
     const now = bus.now();
-    source.setModels(Object.fromEntries(shownBuses().map((b, n) => { const [lon, lat, way] = bus.where(b, now) || [b.lon, b.lat, b.way]; return ['bus' + n, dressed('bus', lon, lat, way, b.op.colour)]; })));
+    source.setModels(Object.fromEntries(shownBuses().map((b, n) => { const [lon, lat, way] = bus.where(b, now) || [b.lon, b.lat, b.way]; return ['bus' + n, dressed('bus', lon, lat, way, b.pale ? '#aab1ba' : b.op.colour)]; })));
   };
   const busy = () => ready && bus.on && map.getZoom() >= NEAR && !document.hidden && !calm;
   const beat = () => {                            // often enough to look alive, but never more than a quarter of the computer's time
@@ -111,8 +111,8 @@
   const kmh = x => `${Math.round(x)} km/h`;
   const rideBus = b => {
     const pace = ms => { const p = bus.where(b, ms - 700), q = bus.where(b, ms + 700); return p && q ? Math.hypot((q[0] - p[0]) * Math.cos(p[1] * Math.PI / 180), q[1] - p[1]) / METRE / 1.4 * 3.6 : 0; };
-    follow({item: b, model: 'bus', colour: b.op.colour, size: 12, eye: 2.7, ease: .55, clock: bus.now, over: 'The bus has reached its last stop.', at: ms => { const p = bus.where(b, ms); return p && {lon: p[0], lat: p[1], way: p[2]}; },
-      words: () => { const ms = bus.now(), n = bus.next(b, ms); return [`Line ${n?.line ?? ''} to ${n?.to ?? ''}`, `${kmh(pace(ms))}${n ? `, next stop ${n.name} at ${n.at}` : ''}. ${b.gps ? 'By GPS' : 'By timetable, not GPS'}`]; }});
+    follow({item: b, model: 'bus', colour: b.op.colour, size: 12, eye: 2.7, ease: .55, clock: bus.now, over: b.gps ? 'The bus no longer reports where it is.' : 'The bus has reached its last stop.', at: ms => { const p = bus.where(b, ms); return p && {lon: p[0], lat: p[1], way: p[2]}; },
+      words: () => { const ms = bus.now(), n = bus.next(b, ms); return [`Line ${n?.line ?? ''}${n?.to ? ' to ' + n.to : ''}`, `${kmh(pace(ms))}${n?.name ? `, next stop ${n.name}${n.at ? ' at ' + n.at : ''}` : ''}. ${b.gps ? 'By GPS, about a minute behind' : 'By timetable, not GPS'}`]; }});
   };
   const sail = (v, speed, way, high) => { const from = Date.now(); return ms => { const m = speed * KNOT * (ms - from) / 1000, a = way * Math.PI / 180, [lon, lat] = offset(v.lon, v.lat, Math.sin(a) * m, Math.cos(a) * m); return {lon, lat, way, high}; }; };
   const rideShip = v => { const [w, l] = SIZE[shipKind(v)], size = Math.max(14, v.length || l), name = (v.name || 'Unnamed ship').replaceAll('_', ' '), way = v.cog ?? course(v);
@@ -128,7 +128,7 @@
   const any = el('button', {textContent: 'Ride along', onclick: async () => {
     if (!bus.on) { bus.on = true; bus.start(); show(); rows(); }
     let list = []; const say = text => { line.textContent = text; more.textContent = ''; look3.hidden = true; box.hidden = false; };
-    for (let i = 0; i < 40 && !list.length && !bus.lost; i++) { list = (bus.items || []).filter(b => b.bus && bus.where(b, bus.now() + 5 * 60000)); if (list.length) break; if (i > 6 && bus.items?.length && !/Loading/.test(bus.note || '')) break; say('Looking for a bus'); await new Promise(r => setTimeout(r, 300)); }
+    for (let i = 0; i < 40 && !list.length && !bus.lost; i++) { list = (bus.items || []).filter(b => b.bus && (b.gps ? b.speed > 1 : bus.where(b, bus.now() + 5 * 60000))); if (list.length) break; if (i > 6 && bus.items?.length && !/Loading/.test(bus.note || '')) break; say('Looking for a bus'); await new Promise(r => setTimeout(r, 300)); }
     look3.hidden = false; box.hidden = true;
     const nearest = l => l.sort((a, b) => away(a) - away(b))[0], b = nearest(list), v = nearest((ship.items || []).filter(v => v.sog > 3));
     if (b) { rideBus(b); if (innerWidth > 720) busCardQuietly(b); } else if (v) rideShip(v); else { say('No bus is on the road at this hour, and no ship is moving near the island.'); setTimeout(() => { if (!ride) box.hidden = true; }, 6000); }

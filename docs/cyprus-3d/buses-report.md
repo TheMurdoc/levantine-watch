@@ -1,5 +1,8 @@
 # Buses on the 3D map: what the timetables hold (task M2)
 
+Since 28 December 2026 the page draws most buses by GPS (`SPEC.md`, "Real positions of the buses"). This report is about the timetables: the departures at a stop, the lines
+whose buses do not report, and the times when no positions come.
+
 Everything here is by timetable, not GPS. The numbers come from the seven GTFS zips from the addresses in `sources.yaml`
 (all seven carry the version `…20261226063439`) and the finished files dated 27 December 2026. The index records 03:32:35 UTC as their fetch time.
 Make the numbers again with `python collector/buses.py --out data --summary`.

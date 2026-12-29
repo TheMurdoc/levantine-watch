@@ -271,7 +271,8 @@ def main():
     json.dump({'a': [a.real, a.imag], 'b': [complex(b).real, complex(b).imag], 'z0': z0, 'T': T.tolist(), 'at': [lon, lat]}, open(work / 'place.json', 'w'))
     print(f'  3d/models/{o.id}.glb: {count:,} triangles, {size / 1024:,.0f} KB, {high:.1f} m high. Size, place and direction from {how}')
     if o.out == ROOT: subprocess.run([sys.executable, ROOT / 'tools/landmarks/build.py', '--index'], check=True)
-    print('Now look at it: python3 -m http.server 8080, then http://localhost:8080/cyprus-3d.html#17.5/%.5f/%.5f/20/62' % (lat, lon))
+    print('Now look at it. A picture: node tests/cyprus-3d/look.js out.png 17.5/%.5f/%.5f/20/62' % (lat, lon))
+    print('Or publish it, then open https://themurdoc.github.io/levantine-watch/cyprus3d#17.5/%.5f/%.5f/20/62' % (lat, lon))
 
 
 if __name__ == '__main__':

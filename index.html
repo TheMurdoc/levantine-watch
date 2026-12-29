@@ -372,7 +372,7 @@ a.tbtn{text-decoration:none;font-size:9.5px;letter-spacing:.04em}
   <div class="meta">
     <span>Snapshot<b id="snap-date">—</b></span>
     <span><span id="hex-lab">GNSS grid hour</span><b id="hex-time">—</b></span>
-    <a class="badge" href="cyprus-3d.html">Cyprus in 3D</a>
+    <a class="badge" href="https://themurdoc.github.io/levantine-watch/cyprus3d">Cyprus in 3D</a>
     <button class="badge" id="live-badge" type="button" disabled>Static snapshot</button>
   </div>
 </header>
@@ -1353,7 +1353,7 @@ data.hazards.forEach((e, i) => {
 data.weather = data.weather || []; data.air = data.air || []; data.cameras = data.cameras || []; data.roads = data.roads || [];
 const local = t => { const d = new Date(t); return isNaN(d) ? '\u2014' : d.toLocaleString('en-GB', {timeZone: 'Asia/Nicosia', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) + ' Cyprus time'; };
 const compassOf = d => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(d / 45) % 8];
-const in3d = (o, zoom = 16.5) => ({...lk('Cyprus in 3D', `cyprus-3d.html#${zoom}/${o.lat}/${o.lon}/0/62`, true), full: 'See it in 3D'});
+const in3d = (o, zoom = 16.5) => ({...lk('Cyprus in 3D', `https://themurdoc.github.io/levantine-watch/cyprus3d#${zoom}/${o.lat}/${o.lon}/0/62`, true), full: 'See it in 3D'});
 const WARM = t => t < 5 ? '#7aa7ff' : t < 12 ? '#8fe3ee' : t < 20 ? '#b9e08a' : t < 28 ? '#ffd23f' : t < 35 ? '#ff9f43' : '#ff5d5d';
 const DUST = v => v == null ? '#9fb0c0' : v < 50 ? '#8fcf7c' : v < 100 ? '#f2c14e' : v < 200 ? '#f0743c' : '#ff5a5a';
 const RD_NAME = {JAM: 'Traffic jam', ACCIDENT: 'Crash', HAZARD: 'Hazard on the road', ROAD_CLOSED: 'Road closed'}, RD_COL = {JAM: '#ff8a3c', ACCIDENT: '#ff5a5a', HAZARD: '#ffd23f', ROAD_CLOSED: '#d8262f'};

@@ -95,6 +95,23 @@ sources:
     read: 2026-12-27
     seen: 2026-12-27  # version 20261226063439: 26 December 2026 to 26 March 2027 (Pame Express 28 December to 29 January). 5,346 stops, 286 lines, 58,248 trips
 
+  - name: Bus positions by GPS (cyprusbus.info, by Roman Iakimenok)
+    url: https://api.cyprusbus.info/cy/bus-positions
+    page: https://cyprusbus.info
+    code: https://github.com/roma8ok/cyprus-bus     # a description, no code and no licence
+    terms: none are written down
+    allows: >-
+      it is a public project, and its server lets every web page read this address. The owner of this map knows the project, has credited its author before, and decided on
+      28 December 2026 to use it with credit. If the author ever objects, set LAYERS.buses.live to '': everything goes on by timetable
+    credit: "Live bus positions: cyprusbus.info by Roman Iakimenok, with a link to https://cyprusbus.info"
+    limits: 10 requests a second for one address, says its answer. His own page asks every 10 seconds, ours every 20, and only while the layer is on and in sight
+    where: 3d/buses.js, "real positions". The credit is in the list of layers at any hour, at the bottom of the map and in the map's credits while the layer is on, and on the card of every bus that is drawn by GPS. Nothing is stored
+    note: >-
+      The operators' real-time feed (see not_used) as JSON: vehicle, longitude, latitude, heading in steps of 45 degrees, speed in m/s, time, route and headsign. No trip, no start time,
+      no delay. A bus reports about every 30 seconds. `label` is a number plate at EMEL, Intercity Buses, OSEA and OSYPA: never read, store or show it
+    read: 2026-12-28
+    seen: 2026-12-28  # 18:26 to 19:15: 253 to 279 buses of six operators, 41 to 51 seconds old in the median
+
   - name: OpenStreetMap (names and places, tasks M1, M3, M6 and M9)
     url: https://download.geofabrik.de/europe/cyprus-latest.osm.pbf
     terms: ODbL 1.0 (https://www.openstreetmap.org/copyright)
@@ -165,8 +182,8 @@ not_used:
     why: its terms forbid it, see above
   - name: Real-time bus feed (http://20.19.98.194:8328/Api/api/gtfs-realtime)
     why: >-
-      not yet. It is plain http from a bare address, so a web page on https cannot read it: it needs a relay (task M11). The National Access Point lists it as "Public Transport
-      Real-Time Data (GTFS-RT)". Seen on 28 December 2026 at 04:34: real GPS positions of three buses of NPT, 21 to 69 seconds old, each with its trip, route, start time, direction,
+      it is plain http from a bare address, so a web page on https cannot read it. cyprusbus.info passes its positions on, see above. What is only here: the trip, its start time and
+      the delays. Task M11 may read it on the developer's computer, to check its estimates. The National Access Point lists it as "Public Transport Real-Time Data (GTFS-RT)". Seen on 28 December 2026 at 04:34: real GPS positions of three buses of NPT, 21 to 69 seconds old, each with its trip, route, start time, direction,
       speed and vehicle, and trip updates. /9 is NPT, /6 EMEL, /10 LPT, /2 OSYPA, /4 OSEA, /5 Intercity, /11 Pame Express. Empty at night
   - name: Smart Nicosia (counts of its traffic cameras, street air, parking bays; nokia.smartnicosia.eu)
     why: only with the municipality's permission. Its camera pictures are private

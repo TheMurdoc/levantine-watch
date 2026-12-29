@@ -12,7 +12,7 @@ A public dashboard for Cyprus, the Levant and the Eastern Mediterranean, and a 3
 WORK is the folder that holds your tools. The task gives its path.
 - Collector tests, one script each: `for t in collector/tests/test_*.py; do "$WORK/venv/bin/python" "$t"; done`
 - 3D map, all tests: `bash tests/cyprus-3d/run.sh`. One test: `node tests/cyprus-3d/test.js "part of its name"`
-- 3D map, a picture of the real thing: `node tests/cyprus-3d/look.js out.png 15.5/35.3385/33.3195/168/72` (it says so if the owner left no token)
+- 3D map, a picture of the real thing: `node tests/cyprus-3d/look.js out.png 15.5/35.3385/33.3195/168/72` (it opens the page's own address with the files of this folder; Mapbox refuses localhost)
 
 The last two `node` commands need `NODE_PATH="$WORK/node/node_modules"`.
 
