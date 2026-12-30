@@ -151,6 +151,7 @@ Three differences that remain, each (by eye, against the photos):
 ## 5. Tests
 
 `bash tests/cyprus-3d/run.sh` now also runs `tests/cyprus-3d/kinds-test.py` with Blender (ten made-up buildings, about 50 s). It stops with one line if Blender is missing.
+On 30 December 2026 it printed: ten of ten kinds passed, `139 of 139 passed` for the page (129 before L0), `test_cyprus3d: ok`.
 
 New page tests (all start with "many landmarks"): at most 90 at once and always the nearest, four at a time, the order, what is far away goes; small ones only from zoom 15
 (and what "small" is); a phone (30, two at a time); every step of the speed on a laptop and on a phone, none at the slowest, all again with "High"; Mapbox's plain building

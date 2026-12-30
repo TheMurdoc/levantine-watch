@@ -12,7 +12,7 @@ by `tools/landmarks/places.py`. The Greek and Turkish labels in `names` and the 
 texts are our own; each states facts from the English Wikipedia page in its `source` and copies no sentence of it.
 
 `models.json` and the landmarks in `models/` are built on outlines from OpenStreetMap: © OpenStreetMap contributors, Open Database License 1.0, as above. They were read on
-28 December 2026 through the Overpass API (the twelve of task M6 on 30 December 2026) and are in `tools/landmarks/outlines.txt`. The shapes, the stone and the vehicles are our own, made in Blender by the scripts in `tools/`.
+28 December 2026 through the Overpass API (the twelve of task M6 on 30 December 2026; those of the owner's list were brought in by `tools/landmarks/outline.py` and committed on that day) and are in `tools/landmarks/outlines.txt`. The shapes, the stone and the vehicles are our own, made in Blender by the scripts in `tools/`.
 A size on a model's card names where it is from: "OpenStreetMap" means measured on that outline, "Wikipedia" a number stated on the English Wikipedia page of the place. Photos on Wikimedia Commons were looked at to count
 windows, domes and arches; none of them, and no part of one, is in these files.
 

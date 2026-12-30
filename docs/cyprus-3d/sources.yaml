@@ -158,6 +158,11 @@ sources:
       Task M6 (30 December 2026): the sizes on the cards of the twelve new 3D models that say "Wikipedia" (3d/models.json, `known`) are numbers from the page in `more`, or for the
       Venetian Column from https://en.wikipedia.org/wiki/Iplik_Bazar%E2%80%93Korkut_Effendi. About 30 requests to the API. Photos on Wikimedia Commons (about 75 thumbnails, each under its
       own licence) were looked at to count windows and arches and then thrown away: none is in the repository or on the page
+      Task L0 (30 December 2026): the texts and cards of four more landmarks (Haydar Pasha Mosque, İplik Pazarı Mosque, Gamblers' Inn, ONE Limassol) state what their
+      Wikipedia pages say; four requests to the API. For ONE Limassol the card and the text also give one number that Wikipedia does not: 37 floors above ground, from the
+      page of the Council on Tall Buildings and Urban Habitat (https://www.skyscrapercenter.com/building/one/27905), named beside it; the developer
+      (https://www.pafilia.com/one-limassol) and the architect of record (https://www.papachristou.org/project/one/) say the same. Twenty photos on Wikimedia Commons were
+      looked at beside the models and thrown away: none is in the repository or on the page
     note: >-
       Some of these pages use words for places and events that one community does not accept. The texts on the map do not repeat them:
       see "Words" in the report. One rule for the whole island: the English page, whoever looks after the place.
