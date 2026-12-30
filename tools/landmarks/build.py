@@ -11,7 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; sys.path.insert(0, str(HERE))
 from shapes import Frame, Shape, anticlockwise, arc, area, bake, fresh, glb, inset, mesh, opening, photograph, triangles, PLAIN  # noqa: E402
-from kinds import FOOT, bell_tower, church, gothic, house, minaret, mosque, office, oval, row, tower, watchtower, yard  # noqa: E402, F401  (the common kinds of building, and their parts)
+from kinds import write, FOOT, bell_tower, church, gothic, house, minaret, mosque, office, oval, row, tower, watchtower, yard  # noqa: E402, F401  (the common kinds of building, and their parts)
 
 
 def outlines():
@@ -556,7 +556,7 @@ def kumarcilar_han():                                # every room shows its vaul
 
 
 def one_limassol():                                  # an oval that swells above its foot and narrows to a slanted top, a balcony all round every floor
-    return tower(OSM['one-limassol']['o'][0], 'one-limassol', 37, 170, foot=(4, 3.0), top=None, pattern='bands', curved=2, belly=lambda t: .84 + .5 * t - .7 * t * t, slant=7)
+    return tower(OSM['one-limassol']['o'][0], 'one-limassol', 37, 170, foot=(4, 3.0), top=None, pattern='bands', curved=2, belly=lambda t: .84 + .5 * t - .7 * t * t, slant=7, glass='#86786a', slabs='#eadcc2')
 
 
 LANDMARKS = {'kolossi': kolossi, 'selimiye': selimiye, 'lala-mustafa': lala_mustafa, 'paphos-castle': paphos_castle, 'lazarus': lazarus, 'tekke': tekke, 'buyuk-han': buyuk_han, 'kyrenia-castle': kyrenia_castle, 'othello': othello, 'gsp-stadium': gsp_stadium,
@@ -683,7 +683,7 @@ def main():
     for name in wanted:
         fresh(); shape = LANDMARKS[name](); o = mesh(shape, name)
         picture = bake(o, int(os.environ.get('BAKE', getattr(shape, 'skin', 1024))))                       # a building from kinds.py asks for a skin of 512 pixels
-        size, count = glb(out / f'{name}.glb', triangles(o), picture, looks={k: (v, .25, 0, 0) for k, v in PLAIN.items()})
+        size, count = write(out / f'{name}.glb', o, picture, shape)                                       # kinds.py: a building of a kind stays under 100 KB
         print(f'{name:16} {count:6,} triangles {size / 1024:6.0f} KB', flush=True)
         if pictures:
             pictures.mkdir(parents=True, exist_ok=True); from PIL import Image

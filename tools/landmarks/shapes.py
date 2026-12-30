@@ -322,7 +322,7 @@ def mesh(shape, name='model'):
         if x in own: me.materials.append(material(x, *own[x][:4], **own[x][4]))
         elif x in STONE: me.materials.append(material(x, *STONE[x]))
         else:
-            m = bpy.data.materials.new(x); m.use_nodes = True; m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = rgb(PLAIN[x]); m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .25; me.materials.append(m)
+            m = bpy.data.materials.new(x); m.use_nodes = True; m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = rgb(getattr(shape, 'glass', {}).get(x, PLAIN[x])); m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .25; me.materials.append(m)
     for f, x in zip(me.polygons, shape.names): f.material_index = names.index(x)
     b = bmesh.new(); b.from_mesh(me); bmesh.ops.remove_doubles(b, verts=b.verts, dist=.002)
     bmesh.ops.dissolve_degenerate(b, dist=.002, edges=b.edges); b.to_mesh(me); b.free(); me.validate()

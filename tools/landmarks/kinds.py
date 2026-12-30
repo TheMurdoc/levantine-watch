@@ -60,6 +60,17 @@ def start(name, skin=512, **own):
     return s, look
 
 
+def write(path, o, picture, shape, most=98e3):
+    """The file of a building: the mesh `o` of `shape` with its skin `picture`. A building of a kind must stay under 100 KB, and most of a file is its picture:
+    so the picture is saved a little coarser, step by step, until the file fits. Gives (bytes, triangles)."""
+    from shapes import PLAIN, glb, triangles
+    looks = {k: (getattr(shape, 'glass', {}).get(k, v), .25, 0, 0) for k, v in PLAIN.items()}; groups = triangles(o)
+    for quality in (80, 74, 68, 62) if getattr(shape, 'skin', 0) == 512 else (80,):
+        size, count = glb(path, groups, picture, quality=quality, looks=looks)
+        if size < most: break
+    return size, count
+
+
 # ---------- the outline ----------
 class Lay:
     """An outline laid along its longest side. at: its frame; long, wide: the box round it; ring: the outline in that frame; turn: the direction of u in degrees.
@@ -455,19 +466,21 @@ def office(ring, name, front='s', floors=2, arcade=True, flags=2, bays=None, roo
     return s
 
 
-def tower(ring, name, floors, high, foot=(2, 3.0), top='plant', pattern='bands', depth=1.1, lit=.45, belly=None, curved=0, slant=0.0, corners=12, most=1380):
+def tower(ring, name, floors, high, foot=(2, 3.0), top='plant', pattern='bands', depth=1.1, lit=.45, belly=None, curved=0, slant=0.0, corners=12, most=1380, glass=None, slabs=None):
     """A tower block: every floor is a slab with a white edge, glass between the slabs, balconies in a pattern, a lower building at its foot and something on the roof.
     floors, high: with the lower building. foot: (its floors, how far it stands out), or None. top: 'plant' (a plant room), 'garden', or None.
     pattern: 'bands' (a balcony all round every floor), 'alternate' (every second floor), 'stagger' (every second side, the other ones on the next floor), 'none'.
     The outline may have any shape. curved=2 rounds the box round it into an oval, curved=4 into a box with round corners, for a tower that OpenStreetMap drew as a box.
     belly: a function of the height (0 at the foot, 1 at the top) that gives the size of a floor, for a tower that swells or tapers. slant: metres by which the roof rises along u.
-    At night an uneven share (`lit`) of the glass is lit. With many corners and floors the glass is one piece for two or more floors, to stay under `most` triangles.
+    glass, slabs: their colours, if the tower is not blue-grey glass between white slabs. At night an uneven share (`lit`) of the glass is lit. With many corners and floors the glass is one piece for two or more floors, to stay under `most` triangles.
 
         tower(OSM['trilogy-west']['o'][0], 'trilogy-west', 39, 170, pattern='stagger', top='garden')"""
-    lay = Lay(ring); at, L, W = lay.at, lay.long, lay.wide; s, look = start(name, slabs=look_colour(name, ('#f0ebe0', '#ece4d2', '#e9e6de', '#efe0c6')))
+    lay = Lay(ring); at, L, W = lay.at, lay.long, lay.wide; s, look = start(name, slabs=slabs or look_colour(name, ('#f0ebe0', '#ece4d2', '#e9e6de', '#efe0c6')))
+    if glass: s.glass = {'window': glass, 'pane': tint(glass, 0, -.12, 0)}                      # by day; at night the page lights the one and leaves the other dark
     if curved: line = [(L / 2 * abs(math.cos(a)) ** (2 / curved) * (1 if math.cos(a) >= 0 else -1), W / 2 * abs(math.sin(a)) ** (2 / curved) * (1 if math.sin(a) >= 0 else -1)) for a in (math.tau * (k + .5) / corners for k in range(corners))]
     else: line = simpler(lay.ring, corners)
-    low, out = foot or (0, 0); F = floors - low; ph = low * 4.4; crown = 3.6 if top else 1.2; fh = (high - ph - crown - abs(slant)) / F
+    low, out = foot or (0, 0); out, depth = look.near(out, .12), look.near(depth, .12)     # how far the foot and the balconies stand out is this tower's own; floors and height are facts
+    F = floors - low; ph = low * look.near(4.4, .05); crown = 3.6 if top else 1.2; fh = (high - ph - crown - abs(slant)) / F
     n = len(line); chunk = 1                                                                 # how many floors one piece of glass stands for
     while 2 * n * F + 2 * n * math.ceil(F / chunk) + 6 * n + 60 > most and (chunk < 4 or n > 6):
         if chunk < 4: chunk += 1
