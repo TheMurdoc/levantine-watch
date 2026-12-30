@@ -57,12 +57,16 @@ const SPEED = {level: 0, quality: 'automatic', frame: null, lost: 0};
     lowered = low; sizing = true;
     try { const box = map.getContainer(); box.style.right = '1px'; map.resize(); box.style.right = ''; map.resize(); } finally { sizing = false; }
   };
+  // back after a second of rest, not between two strokes of a finger; and not between two pictures of a map so slow that each takes a second
+  const home = () => { if (going) return; if (watching) back = setTimeout(home, 250); else landmarks(true); };
   const apply = () => {
     if (!ready) return;
     const n = SPEED.level;
     if (map.getLayer('houses')) map.setPaintProperty('houses', 'building-cast-shadows', n < 1);
     if (fewer !== n >= 2) { fewer = n >= 2; HOUSES.most = fewer ? Math.round(all * .4) : all; HOUSES.made = ''; housesSoon(); }
-    landmarks(n < 3 || !going);
+    // From step 3 on Mapbox's landmarks are away while the map moves, and only a second of rest brings them back (`home`). A ride along moves the camera picture by picture:
+    // between two of them no movement is under way (`going`), but the map does not rest (`watching`). To show them here for one picture would make Mapbox load their tiles twice.
+    if (n < 3) landmarks(true); else if (going || watching) { landmarks(false); if (!going) { clearTimeout(back); back = setTimeout(home, BACK); } }
     ratio(n >= 4);
   };
   const to = n => {
@@ -86,8 +90,6 @@ const SPEED = {level: 0, quality: 'automatic', frame: null, lost: 0};
       if (SPEED.quality === 'automatic') kept.set('quality-step', SPEED.level || null);
       map.on('move', SPEED.moved);
       map.on('movestart', () => { if (sizing) return; going = true; clearTimeout(back); if (SPEED.level >= 3) landmarks(false); });
-      // back after a second of rest, not between two strokes of a finger; and not between two pictures of a map so slow that each takes a second
-      const home = () => { if (going) return; if (watching) back = setTimeout(home, 250); else landmarks(true); };
       map.on('moveend', () => { if (sizing) return; going = false; clearTimeout(back); if (!shown) back = setTimeout(home, BACK); });
       map.on('webglcontextlost', () => { SPEED.lost++; if (SPEED.quality === 'automatic') to(Math.max(SPEED.level, LOW)); say(true); });                 // the graphics memory ran out: do not wait for slow pictures
     }

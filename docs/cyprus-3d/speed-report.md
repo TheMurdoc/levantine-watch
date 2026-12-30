@@ -4,6 +4,24 @@
 https://themurdoc.github.io/levantine-watch/cyprus3d with Mapbox GL JS 3.37.1. Chromium used SwiftShader, not a laptop GPU or a physical phone.
 The owner's 26 December figures remain the only hardware frame measurements.
 
+## Found with M11, 30 December 2026: a step during a ride showed Mapbox's landmarks again
+From step 3 on, Mapbox's landmark models are away while the map moves. A ride along moves the camera picture by picture, so between two pictures no movement is under way. When the
+page took a further step at such a moment (4 or 5), it showed those models again until the next picture hid them, and Mapbox loaded their tiles twice. In the test browser the next
+picture came 1.0 second later; the test "real slow pictures step down by themselves" looked 1.5 seconds later, so it passed on a quiet computer and failed on a busy one. Now a step
+changes nothing about those models while the map has moved in the last pictures; only a second of rest brings them back. The test asks at once after every step.
+
+### The tests on this computer: three more that failed once each, and what is known
+The whole check ran seven times on 29 and 30 December (Ryzen 9 6900HX, 16 threads, two tests side by side, the test browser draws without a graphics chip and
+keeps all 16 threads busy by itself). Three runs passed with 114 of 114, the last one on the commit with the change above. Four failed with 113 of 114, each with
+another test, and each of those tests passes alone:
+- "speed: real slow pictures step down by themselves": the fault described above, in the page. Repaired.
+- "speed: the setting is obeyed, remembered, and works with the keyboard": `page.reload: Timeout 30000ms exceeded`, once. Measured: after the page says it is ready,
+  the test browser still has drawing ordered that takes it between 4 ms and 12.3 s to finish on a quiet computer (eight tries), and a reload waits for that. With the
+  drawing finished first, a reload took 0.32 to 0.48 s. It is the same before M11 (a reload took 0.35 to 4.3 s on the commit before it, 0.6 to 16 s on this one, five
+  and nine tries, no difference to be seen). Nothing of the page is at fault and the test was not changed: it gives a reload the browser's usual 30 seconds.
+- "houses in pieces: the same houses as all at once" (built twice where once was expected) and "tour: the button opens a list" (paused where it should run): once
+  each, while other programs ran beside the tests. The cause is not found. Neither touches the buses.
+
 ## After merging GPS buses and the new map address, 29 December
 
 | Test | Result |
