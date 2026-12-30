@@ -572,9 +572,14 @@ T('tour: the button opens a list; a tour flies to each stop, circles, shows its 
   await page.waitForFunction(() => round.length > 1 && round.at(-1)[1] > round[0][1] + 1.5, null, {timeout: 15000}).catch(async () => assert.fail('it does not go on round: ' + await tourSays(page) + ' ' + await page.evaluate(() => JSON.stringify(round.slice(-3)))));
   const rate = await page.evaluate(() => (round.at(-1)[1] - round[0][1]) / (round.at(-1)[0] - round[0][0]) * 1000); assert(rate > 3.2 && rate < 3.8, 'not slowly round: degrees a second ' + rate + ' ' + await page.evaluate(() => JSON.stringify(round.slice(0, 6).map(r => [Math.round(r[0]), +r[1].toFixed(3)]))));
   await reaches(page, /2 of 3$/); assert.equal(await tourSays(page), 'First tour · 2 of 3 | Gamma Abbey | Pause'); assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Pause', 'the focus stays where it was');
+  // At 4x a software renderer can finish the last stop while Playwright waits for Back
+  // to be clickable. Back from a finished tour correctly stays paused. Test playback
+  // controls at normal speed, then accelerate the automatic advances again.
+  await page.evaluate(() => { LAYERS.landmarks.pace = 1; });
   await page.click('#tour button:has-text("Next")'); assert.equal(await tourSays(page), 'First tour · 3 of 3 | Delta Bridge | Pause'); assert.match(await page.innerText('#tour'), /Delta is no landmark\.[\s\S]*Facts: example\.org\./); assert.equal(await page.isDisabled('#tour button:has-text("Next")'), true);
   await page.click('#tour button:has-text("Back")'); assert.equal(await tourSays(page), 'First tour · 2 of 3 | Gamma Abbey | Pause');
   await page.click('#tour button:has-text("Pause")'); assert.equal(await tourSays(page), 'First tour · 2 of 3 · paused | Gamma Abbey | Continue'); await page.waitForTimeout(300); assert.equal(await page.evaluate(() => map.isMoving()), false, 'paused, and it still moves');
+  await page.evaluate(() => { LAYERS.landmarks.pace = .25; });
   await page.click('#tour button:has-text("Next")'); assert.equal(await tourSays(page), 'First tour · 3 of 3 · paused | Delta Bridge | Continue'); await page.waitForFunction(() => !map.isMoving(), null, {timeout: 15000});
   assert(close(await view(page), 33.6, 34.95, 14), 'Next did not fly while paused'); const still = await page.evaluate(() => map.getBearing()); await page.waitForTimeout(400); assert.equal(await page.evaluate(() => map.getBearing()), still, 'paused, and it circles');
   await page.click('#tour button:has-text("Back")'); await page.click('#tour button:has-text("Continue")'); assert.equal(await tourSays(page), 'First tour · 2 of 3 | Gamma Abbey | Pause');
