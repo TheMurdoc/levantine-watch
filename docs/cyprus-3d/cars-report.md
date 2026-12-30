@@ -1,5 +1,15 @@
 # Cars on the roads: what was built, what was measured, and what is guessed (task M8)
 
+## Review, 30 December 2026
+
+The implementation notes and original measurements below predate five regression tests (`cars: review`). Late opposite-direction lines could leave a car in a nonexistent lane with non-finite coordinates. An empty view with roads outside the chosen radius repeatedly requested new frames. A hidden tab could lose its pending animation. With reduced motion the first frame could keep its cars transparent, and a bus could appear over a stationary car without hiding it. All five cases were reproduced and corrected.
+
+Using the real map in a 640 × 480 software browser, with reduced motion, night lighting and the density clock set to midnight in Cyprus, Nicosia (Miniature) drew 64 vehicles and Kyrenia (Satellite) drew 9. These are simulated counts, not observations of vehicles. Neither view reported a WebGL error. The respective traffic reads took 26.7 and 25.2 ms and road selection took 19.5 and 9.3 ms. A 320 × 640 test with 10,000 synthetic lines capped the list at 150 but took 159 ms to read and 67.4 ms to select. These are one-off main-thread costs, not steady frame times.
+
+**The 5 ms target is not verified.** For a hardware comparison use the same camera and redraw workload both times, not a stationary camera with cars versus a turning camera without them. At zoom 16.2 with High quality, set `map.repaint = true` in the console and compare frame intervals in a browser performance recording with Cars off and on after tiles settle. Repeat in reverse order. Restore `map.repaint = false` afterwards. Check tile refreshes separately for stalls.
+
+## Original implementation and measurements
+
 30 December 2026. Measured on the owner's laptop (Ryzen 9 6900HX) inside WSL, where the test browser draws **without a graphics chip** (SwiftShader).
 So everything about our own code is measured, and nothing about the graphics chip is. "Not measured" below means exactly that.
 

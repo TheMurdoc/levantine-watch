@@ -136,7 +136,8 @@
           const s0 = ch.S[a], road = {X: ch.X.slice(a, b + 1), Y: ch.Y.slice(a, b + 1), Z: ch.Z.slice(a, b + 1), S: ch.S.slice(a, b + 1).map(s => s - s0), len: ch.S[b] - s0, lanes: ch.lanes, side: ch.side, lorries: ch.lorries, flow: flowOf(ch), cars: [], due: Math.random(),
             away: Math.min(Math.hypot(ch.X[a] - cx, ch.Y[a] - cy), Math.hypot(ch.X[b] - cx, ch.Y[b] - cy), Math.hypot(ch.X[(a + b) >> 1] - cx, ch.Y[(a + b) >> 1] - cy)),
             spans: ch.spans.filter(p => p.to > s0 && p.from < ch.S[b]).map(p => ({...p, from: Math.max(p.from, s0) - s0, to: Math.min(p.to, ch.S[b]) - s0, off: Math.max(p.from, s0) - p.from}))};
-          for (const p of road.spans) for (const car of old.get(p.key) || []) if (car.d >= p.off - .5 && car.d <= p.off + p.to - p.from + .5 && !car.road) { car.road = road; car.s = Math.min(road.len, Math.max(0, p.from + car.d - p.off)); car.span = road.spans.indexOf(p); car.seg = 0; road.cars.push(car); }
+          // A late opposite direction can turn a two-lane one-way road into one lane each way.
+          for (const p of road.spans) for (const car of old.get(p.key) || []) if (car.lane < road.lanes && car.d >= p.off - .5 && car.d <= p.off + p.to - p.from + .5 && !car.road) { car.road = road; car.s = Math.min(road.len, Math.max(0, p.from + car.d - p.off)); car.span = road.spans.indexOf(p); car.seg = 0; road.cars.push(car); }
           roads.push(road);
         }
         a = b;
@@ -174,7 +175,7 @@
     if (fresh || moved()) { choose(); map.triggerRepaint(); told(); }
   };
   const soon = (ms = 300) => { if (!due && running()) due = setTimeout(look, ms); };
-  const moved = () => { const c = map.getCenter(); return !origin || !roads.length && chains.length || Math.abs(bigger(map.getZoom()) - scale) > .08 || Math.hypot((mx(c.lng) - origin[0]) / origin[2] - middle[0], (origin[1] - my(c.lat)) / origin[2] - middle[1]) > Math.max(40, reach / 5); };
+  const moved = () => { const c = map.getCenter(); return !origin || Math.abs(bigger(map.getZoom()) - scale) > .08 || Math.hypot((mx(c.lng) - origin[0]) / origin[2] - middle[0], (origin[1] - my(c.lat)) / origin[2] - middle[1]) > Math.max(40, reach / 5); };
   const clear = () => { if (roads.length || total) { roads = []; total = 0; signed = ''; told(); } };
   let said = -1;
   const told = () => { const n = running() && chains.length ? total : -1; if (n === said || n >= 0 && said >= 0 && Math.abs(n - said) <= Math.max(3, said * .15)) return; said = n; rows(); };      // the number in the row, when it has changed enough to be worth it
@@ -311,7 +312,13 @@ void main() { float m = max(0., 1. - dot(v_uv, v_uv)); o = v_col * m * m; }`;
       place(road, c, Math.min(road.len, c.s + half)); const fx = px, fy = py, fz = pz;
       place(road, c, Math.max(0, c.s - half)); const dx = fx - px, dy = fy - py, l = Math.hypot(dx, dy) || 1, hx = dx / l, hy = dy / l, off = (road.side[c.lane] + c.dodge / sc) * sc;
       c.x = (fx + px) / 2 - hy * off; c.y = (fy + py) / 2 + hx * off; c.z = (fz + pz) / 2; c.hx = hx; c.hy = hy;
-      const o = n * 9, a = Math.min(1, (now - c.born) / 700, (road.len - c.s) / (9 * sc) + .05, c.s / (6 * sc) + .15);        // comes and goes softly at the ends of its line
+      // With no driving step, check the bus at the final position without advancing the car.
+      if (calm || L.still) c.show = blocks.some(b => {
+        const dx = b.x - c.x, dy = b.y - c.y, dot = Math.abs(b.hx * hx + b.hy * hy), across = Math.sqrt(Math.max(0, 1 - dot * dot));
+        return Math.abs(dx * hx + dy * hy) < (6 * dot + 1.3 * across + HALF[c.kind]) * sc &&
+          Math.abs(dy * hx - dx * hy) < (1.3 * dot + 6 * across + [.88, .98, 1.25, .3][c.kind]) * sc;
+      }) ? 0 : 1;
+      const o = n * 9, a = Math.min(1, calm || L.still ? 1 : (now - c.born) / 700, (road.len - c.s) / (9 * sc) + .05, c.s / (6 * sc) + .15);        // a still picture has no next frame for a fade-in
       F[o] = c.x; F[o + 1] = c.y; F[o + 2] = c.z + .12; F[o + 3] = dx; F[o + 4] = dy; F[o + 5] = fz - pz; F[o + 6] = c.kind; F[o + 7] = sc;
       B.set(c.colour, n * STRIDE + 32); B[n * STRIDE + 35] = Math.max(0, a) * c.show * 255;
     }
@@ -326,7 +333,8 @@ void main() { float m = max(0., 1. - dot(v_uv, v_uv)); o = v_col * m * m; }`;
       if (!program || g !== gl || g.isContextLost()) { if (g.isContextLost()) return; try { drop(); make(g); } catch { return; } }
       const now = performance.now(), real = Math.min(1, Math.max(0, (now - last) / 1000)), steps = Math.ceil(real / .1) || 1; last = now;      // after a pause they go on from where they were
       const rest = calm || L.still;
-      if (!rest) { if (now - blocksAt > 100) buses(now); for (let i = 0; i < steps; i++) step(real / steps); }      // a slow picture is several short steps: nobody jumps into the car in front
+      if (rest || now - blocksAt > 100) buses(now);
+      if (!rest) for (let i = 0; i < steps; i++) step(real / steps);      // a slow picture is several short steps: nobody jumps into the car in front
       const drove = performance.now() - now;
       if (now - chosenAt > 1000 && moved()) soon(0);                                // the map moves on and on, as on a ride: new roads come in on the way
       const n = fill(now);
@@ -368,7 +376,11 @@ void main() { float m = max(0., 1. - dot(v_uv, v_uv)); o = v_col * m * m; }`;
     card(KINDS[c.kind], 'Drawn from how busy the roads are, not a real car', [['Road', name], ['Traffic there', `${p.jam}, live from Mapbox`], ['Drawn at', `about ${Math.round(p.v * 3.6 / 5) * 5} km/h`], ['How many', `${total} near the middle of the map`]],
       'Nobody tracks these cars, and none of them is real. Mapbox says how much each road is slowed down right now. How fast cars drive on such a road, how many there are at this hour, and what they look like, is our guess.'); };
   document.addEventListener('speed-changed', () => { L.note = SPEED.share < 1 ? NOTE + '; fewer, to keep the map smooth' : NOTE; signed = ''; soon(); rows(); });
-  document.addEventListener('visibilitychange', () => { last = performance.now(); soon(); });
+  document.addEventListener('visibilitychange', () => {
+    last = performance.now();
+    if (document.hidden) { clearTimeout(due); clearTimeout(wake); due = wake = 0; return; }
+    if (running()) { map.triggerRepaint(); soon(); }
+  });
   L.start = () => { signed = ''; last = performance.now(); soon(50); };          // switched on
   $('.layers').addEventListener('click', () => setTimeout(() => { if (!L.on) clear(); }));
   /* for the tests, and for the console: every car with its place, its direction in degrees, its speed in m/s and its road */

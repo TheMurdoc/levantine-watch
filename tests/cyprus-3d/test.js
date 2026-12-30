@@ -1174,6 +1174,78 @@ const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
 // the map has drawn nothing for three seconds: the test browser can need more than one for a single picture
 const rests = page => page.evaluate(() => new Promise((yes, no) => { let t = setTimeout(done, 3000); const on = () => { clearTimeout(t); t = setTimeout(done, 3000); }, late = setTimeout(() => { map.off('render', on); no(Error('the map never came to rest')); }, 40000);
     function done() { clearTimeout(late); map.off('render', on); yes(); } map.on('render', on); }));
+T('cars: review late opposite lane, missing traffic and midnight on a 320px phone', {size: {width: 320, height: 640}, touch: true, calm: true}, async page => {
+  await traffic(page, [['primary', 'severe', [[500, 0], [-500, 0]]]]);
+  await carsThere(page, 30);
+  const result = await page.evaluate(() => {
+    const l = LAYERS.cars, f = madeTraffic[0], second = {...f, geometry: {...f.geometry, coordinates: [...f.geometry.coordinates].reverse()}};
+    f.properties.name = 'Λευκωσία <b>Lefkoşa</b>';
+    const two = l.list().some(c => c.lane === 1);
+    madeTraffic.push(second); l.now = () => Date.parse('2026-12-29T22:00:00Z'); l.look(); l.spend();
+    const bad = l.list().filter(c => !Number.isFinite(c.lon) || !Number.isFinite(c.lat)).length;
+    madeTraffic.length = 0; l.look();
+    return {two, bad, midnight: l.last.busy, empty: l.list().length, overflow: document.documentElement.scrollWidth > 320};
+  });
+  assert.deepEqual(result, {two: true, bad: 0, midnight: .08, empty: 0, overflow: false});
+});
+T('cars: review distant roads do not keep an empty view repainting', {size: {width: 320, height: 640}, calm: true}, async page => {
+  await traffic(page, both('primary', 'heavy', [-200, 1100], [200, 1100]));
+  const result = await page.evaluate(() => {
+    const l = LAYERS.cars;
+    l.look();
+    const repaint = map.triggerRepaint;
+    let repeats = 0;
+    map.triggerRepaint = () => { repeats++; };
+    try { l.look(); l.look(); } finally { map.triggerRepaint = repaint; }
+    return [l.last.roads, repeats];
+  });
+  assert.deepEqual(result, [0, 0]);
+});
+T('cars: review a bus arriving over a stationary car hides it without moving it', {calm: true}, async page => {
+  await traffic(page, both('primary', 'heavy', [-500, 0], [500, 0])); await carsThere(page, 10);
+  const c = (await cars(page)).sort((a, b) => Math.abs(a.east) - Math.abs(b.east))[0];
+  for (const on of [true, false]) {
+    const frame = await page.evaluate(([c, on]) => {
+      Object.assign(LAYERS.buses, {on, items: [{bus: true, gps: true, id: 'b1', lon: c.lon, lat: c.lat, way: c.way, op: {n: 0, colour: '#3a7'}}], where: () => [c.lon, c.lat, c.way]});
+      map.triggerRepaint(); return LAYERS.cars.frames;
+    }, [c, on]);
+    await page.waitForFunction(f => LAYERS.cars.frames > f, frame);
+    const after = (await cars(page)).find(x => x.id === c.id);
+    assert.deepEqual([after.lon, after.lat, after.hidden], [c.lon, c.lat, on]);
+  }
+});
+T('cars: review visible in the first reduced motion frame', {calm: true}, async page => {
+  await page.evaluate(() => {
+    const g = map.painter.context.gl, send = g.bufferSubData.bind(g);
+    window.opacity = [];
+    // A fast renderer can draw in the same millisecond as the cars are made.
+    const now = performance.now();
+    performance.now = () => now;
+    g.bufferSubData = (...args) => {
+      const [, , bytes, start, length] = args;
+      if (bytes instanceof Uint8Array && bytes.length === 4 * LAYERS.cars.most * 36 && !opacity.length)
+        for (let i = start + 35; i < start + length; i += 36) opacity.push(bytes[i]);
+      if (opacity.length) delete performance.now;
+      return send(...args);
+    };
+  });
+  await traffic(page, both('primary', 'heavy', [-500, 0], [500, 0])); await carsThere(page, 10);
+  assert(await page.evaluate(() => opacity.includes(255)), 'all cars translucent or invisible at rest');
+});
+T('cars: review returning to the tab restarts a settled map without new tiles', {}, async page => {
+  await traffic(page, both('primary', 'heavy', [-500, 0], [500, 0])); await carsThere(page, 10);
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', {value: true, configurable: true}); document.dispatchEvent(new Event('visibilitychange')); });
+  await rests(page);
+  const frames = await page.evaluate(() => {
+    let requested = false;
+    const repaint = map.triggerRepaint;
+    map.triggerRepaint = function () { requested = true; return repaint.call(this); };
+    delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); map.triggerRepaint = repaint;
+    return requested ? LAYERS.cars.frames : -1;
+  });
+  assert.notEqual(frames, -1, 'no frame requested on return; animation depends on unrelated map updates');
+  await page.waitForFunction(f => LAYERS.cars.frames > f + 1, frames, {timeout: 10000});
+});
 T('cars: many on busy roads and few on a quiet one, never more than 400, fewer when the map is slow', {}, async page => {
   const grid = Array.from({length: 12}, (_, i) => both('primary', 'heavy', [-800, (i - 6) * 60], [800, (i - 6) * 60])).flat();
   await traffic(page, grid); await carsThere(page, 250);
