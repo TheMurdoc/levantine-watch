@@ -15,6 +15,9 @@ A landmark names its own evidence: `osm` is the OpenStreetMap object whose middl
 - Is `source` the English Wikipedia page that Wikidata links to that item?
 It ends with an error if a coordinate has moved, if Wikidata is more than 1 km away, or if a field is wrong.
 It also reads 3d/models.json: a landmark that stands there as a 3D model must have the same id, and its pin must be within 5 m of the model.
+No pin may lie inside the outline of a model with another id: that would be the same place under two ids. (Up to task L0 the rule was 60 m between them. In old
+Nicosia two landmarks stand closer than that.)
+A landmark without a Wikidata item is allowed when its `source` is no Wikipedia page: then nothing is asked of Wikidata for it, and the table says so.
 """
 import json
 import math
@@ -40,6 +43,28 @@ def metres(a, b):
     return math.hypot(x, (a[1] - b[1]) * 111320)
 
 
+def inside(c, ring):
+    """Is the place within this outline of longitudes and latitudes?"""
+    x, y, is_in = c[0], c[1], False
+    for i in range(len(ring)):
+        (a, b), (p, q) = ring[i], ring[i - 1]
+        if (b > y) != (q > y) and x < (p - a) * (y - b) / (q - b) + a:
+            is_in = not is_in
+    return is_in
+
+
+def host(url):
+    try:
+        return (urllib.parse.urlparse(url).hostname or "").rstrip(".")
+    except ValueError:
+        return ""
+
+
+def wikipedia(url):
+    name = host(url)
+    return name == "wikipedia.org" or name.endswith(".wikipedia.org")
+
+
 def fields(x):
     """What is wrong with a landmark or a stop, as a list of words."""
     bad = []
@@ -50,7 +75,7 @@ def fields(x):
         bad.append("not on the island")
     if not (isinstance(view, list) and len(view) == 3 and 8 <= view[0] <= 18 and 0 <= view[1] <= 80 and -180 <= view[2] <= 360):
         bad.append("view")
-    if not x["source"].startswith("https://"):
+    if not x["source"].startswith("https://") or not host(x["source"]):
         bad.append("source")
     if not WORDS[0] <= len(x["text"].split()) <= WORDS[1]:
         bad.append(f"{len(x['text'].split())} words")
@@ -79,6 +104,8 @@ def main():
     for x in everything:
         for b in fields(x):
             errors.append(f"{x.get('name') or x.get('id')}: {b}")
+        if not x.get("wikidata") and isinstance(x.get("source"), str) and x["source"].startswith("https://") and wikipedia(x["source"]):
+            errors.append(f"{x.get('name')}: no Wikidata item, although its source is a Wikipedia page")
     # A place that also stands on the map as a 3D model (3d/models.json) has the same id in both files, so that the page gives it one pin and one card
     models_file = ROOT / "3d/models.json"
     models = json.loads(models_file.read_text(encoding="utf-8")) if models_file.exists() else {}
@@ -90,8 +117,8 @@ def main():
             if metres(twin["c"], m["at"]) > 5:
                 errors.append(f"{twin['name']}: the pin is {metres(twin['c'], m['at']):.0f} m from the model with the same id")
         for x in landmarks:
-            if x is not twin and metres(x["c"], m["at"]) < 60:
-                errors.append(f"{x['name']} ({x.get('id')}) and the model {m['id']} are the same place under two ids")
+            if x is not twin and any(inside(x["c"], ring) for ring in m.get("hide", [])):
+                errors.append(f"{x['name']} ({x.get('id')}): its pin lies inside the outline of the model {m['id']}. The same place under two ids?")
     print(f"{len(landmarks)} landmarks, {len(tours)} tours, {len(extra)} stops that are not landmarks, {shared} landmarks with a model", file=sys.stderr)
     if "--offline" in sys.argv:
         return finish(errors)
@@ -119,6 +146,13 @@ def main():
     print("|---|---|---|---|---|---|---|")
     for x in everything:
         o, w = osm.get(x.get("osm")), wd.get(x.get("wikidata"))
+        if o and not x.get("wikidata"):                            # allowed when the source is no Wikipedia page: checked above
+            moved = metres(x["c"], o["c"])
+            if moved > 25:
+                errors.append(f"{x['name']}: {moved:.0f} m from the middle of {x['osm']}")
+            name = o["tags"].get("name:en") or o["tags"].get("name") or "no name"
+            print(f"| {x['name']} | {x['c'][0]}, {x['c'][1]} | [{x['osm']}](https://www.openstreetmap.org/{x['osm']}) \"{name}\" | no item | – | – | its source is not Wikipedia |")
+            continue
         if not o or not w:
             errors.append(f"{x['name']}: " + ("OpenStreetMap object not found" if not o else "Wikidata item not found"))
             continue

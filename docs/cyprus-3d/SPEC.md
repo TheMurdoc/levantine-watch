@@ -16,9 +16,9 @@ the streets. Everything on top is ours.
 | Moving cars | Cars drawn from the real state of the traffic: many where a road is busy, slow where it is jammed. Not real cars, and the page says so | works |
 | – | The next 24 hours on a slider | M4 |
 | Bus arrival times | Buses of all seven operators by GPS, by timetable where no bus explains a trip. How late a bus is, and when it should be at a stop, where the page can tell which trip it drives; else the departures by timetable | works |
-| An audio tour with 15 stops | 39 landmarks with a pin and a short text, and three tours of the island with 11 stops each, read aloud on request | works |
+| An audio tour with 15 stops | 43 landmarks with a pin and a short text, and three tours of the island with 11 stops each, read aloud on request | works |
 | – | Woods and orchards, wind turbines, lighthouses | M9 |
-| – | 22 landmarks and two rings of city walls as models of our own, built in Blender: ten from the first round, twelve in Nicosia and along the south coast from M6 (`models-report.md`) | works |
+| – | 26 landmarks and two rings of city walls as models of our own, built in Blender: ten from the first round, twelve in Nicosia and along the south coast from M6 (`models-report.md`), four from L0 with the kinds of building in `tools/landmarks/kinds.py` (`landmarks-L0-report.md`). The page is ready for about 150 | works |
 | – | A ride along with a bus or a ship, in three views | works |
 | – | Buses, ships and aircraft as 3D models close up | works |
 | Greek, English and Russian | English, Greek, Turkish and Russian | M5 |
@@ -61,18 +61,25 @@ the streets. Everything on top is ours.
   measures the page against it. Nothing of it is in the page. `docs/cyprus-3d/live-buses-report.md` has the numbers. The tests are named "how late a bus is".
 - Landmarks: `3d/landmarks.js` reads `3d/landmarks.json` with the page, because the layer is on from the start (25 kB). Each landmark has a place from OpenStreetMap, checked
   against Wikidata by `tools/landmarks/places.py`, and 30 to 80 words of our own that state only what the page in its `source` says. The order of the list is the order of importance:
-  from afar a pin shows only when it is 56 pixels away from every landmark before it. The search box finds landmarks by their English, Greek and Turkish names.
+  up to zoom 17 a pin shows only when it is 56 pixels away from every landmark before it, so that there are only as many pins as there is room for (in old Nicosia some 55 stand
+  within a square kilometre); from zoom 17 on every pin shows. The map library decides this at whole zooms, so between two of them the pins stand a little farther apart. A name gives
+  way to the name of a more important landmark (`symbol-sort-key`), the pin itself stays. A landmark whose pin does not show is still found by the search and by a click on its model.
+  The search box finds landmarks by their English, Greek and Turkish names.
   A landmark that also stands on the map as a model (`3d/models.json`, below) has the same `id` in both files. While both layers are on, such a place has one pin and one name
-  (the landmark's, above the model's roof, from the zoom at which the pin shows; before that the model's own name), one card (the landmark's text first, then what the model's card says) and one line in the search. `tools/landmarks/places.py` and
-  a test refuse the same place under two ids.
+  (the landmark's, above the model's roof; the model has no name of its own, which would fill the gaps that the pins leave on purpose), one card (the landmark's text first, then what the model's card says) and one line in the search. `tools/landmarks/places.py` and
+  a test refuse the same place under two ids: no pin may lie inside the outline of a model with another `id`. A landmark without a Wikidata item is allowed when its `source` is no Wikipedia page.
 - Tours: `3d/tours.js` reads `3d/tours.json` when "Tour" is first pressed. A stop is the id of a landmark, or an object with the same fields. A tour flies to a stop, turns
   round it at 3.5 degrees a second, shows its text for as long as reading takes (0.42 s a word and 4 s more) and moves on. Anything that moves the map pauses it, a ride
   along too; a tour that goes on ends the ride. No stop of a tour is a ride yet. With
   reduced motion it jumps and does not turn. "Read aloud" is the browser's `speechSynthesis`: off until pressed, hidden where the browser lists no voice. The old tour of the
   towns is "Round the island" in the same list. `docs/cyprus-3d/tours-report.md` has every landmark, its source and how its place was checked.
-- Landmarks in 3D: `3d/models.js` places the GLB files of `3d/models/` that `3d/models.json` lists, near the middle of the map only, and takes Mapbox's buildings under them out of
+- Landmarks in 3D: `3d/models.js` places the GLB files of `3d/models/` that `3d/models.json` lists, near the middle of the map only: the nearest first, at most 90 at once (30 on a
+  phone; 5/6, 2/3, 1/2 and 1/3 of that with the steps of `3d/speed.js`, none at the last), within 7 km up to zoom 14 and half of that with each zoom, never under 2.5 km. A model under
+  25 m wide and under 20 m high stands only from zoom 15. They come four at a time (two on a phone), the next handful when the last one stands, a large one before a small one up
+  to twice as far away; what is far away goes. Until a model stands, and when it is not loaded, Mapbox's plain building stays in its place. A visitor who looks at old Nicosia only
+  must not load more than 8 MB of models: a test adds them up. It takes Mapbox's buildings under the models that stand out of
   `blocks` and `houses` (`HOUSES.filter`). What the basemap itself still draws there (a low block for each building, a model for a well-known one, a tree) is cut out inside the
-  model's outline by the layer `models-clip`. Blender builds the files: `tools/landmarks/build.py`, one function for each landmark, on the shapes in `shapes.py`. The outlines are in
+  model's outline by the layer `models-clip`. Blender builds the files: `tools/landmarks/build.py`, one function for each landmark, on the shapes in `shapes.py` and the kinds of building in `kinds.py` (church, Gothic church, mosque, yard building, town house, office of the British time, tower block, watchtower). The outlines are in
   `outlines.txt` (OpenStreetMap, ODbL): a ring, a line (`l`, the aqueduct) or a single point (a column). The ground a model stands on (`hide` in `models.json`) is that ring, 2 m to both sides of the line, or 2.5 m around
   the point. The city walls are plain extrusions, because one stiff model cannot follow the ground over 1.6 km. The skill `add-a-3d-model` says how to add one; `docs/cyprus-3d/models-report.md` has every model of M6, its sizes and what is estimated.
 - Vehicles and the ride: `3d/ride.js`. It asks `LAYERS.buses.where(bus, time)` and `.next(bus, time)` where a bus is, by GPS (`gps` on the bus) or by timetable. The camera is Mapbox's free camera. The models come from `tools/vehicles/build.py`.
