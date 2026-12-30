@@ -60,7 +60,7 @@
         'text-field': ['step', ['zoom'], '', 11, ['get', 'name']], 'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'], 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, .2], 'text-max-width': 9, 'text-optional': true},
       paint: {'symbol-z-offset': ['get', 'up'], 'icon-emissive-strength': 1, 'text-color': css('--ink'), 'text-halo-color': css('--bg'), 'text-halo-width': 1.4, 'text-emissive-strength': 1}});
     draw(); agreed = null; agree();               // after a change of look the map has forgotten everything
-    if (!wired) { wired = true; map.on('idle', agree); }
+    if (!wired) { wired = true; for (const t of ['idle', 'moveend']) map.on(t, agree); }      // moving cars (3d/cars.js) keep the map from coming to rest
   });
   let wired = false;
   $('.layers').addEventListener('click', () => setTimeout(agree));

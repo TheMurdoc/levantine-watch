@@ -420,7 +420,7 @@ function addLayers() {
   const slow = (low, moderate, heavy, severe) => ['match', ['get', 'congestion'], 'moderate', moderate, 'heavy', heavy, 'severe', severe, low];
   add({id: 'traffic', slot: 'middle', type: 'line', source: 'traffic', 'source-layer': 'traffic', minzoom: 8.5, filter: ['!=', ['get', 'congestion'], 'unknown'], layout: {'line-cap': 'round', 'line-sort-key': slow(0, 1, 2, 3)},
     paint: {'line-color': slow(css('--traffic'), '#f2b01e', '#ff6d3a', '#d8262f'), 'line-width': ['interpolate', ['linear'], ['zoom'], 9, slow(.6, 1.4, 2, 2.4), 13, slow(1.6, 3, 4, 4), 17, slow(3, 5, 6, 6)], 'line-opacity': slow(.6, .95, 1, 1),
-      'line-offset': ['interpolate', ['linear'], ['zoom'], 13.5, 0, 17, -7], 'line-emissive-strength': .9}});      // minus: people drive on the left here
+      'line-offset': ['interpolate', ['linear'], ['zoom'], 13.5, 0, 17, 7], 'line-emissive-strength': .9}});       // plus, as everywhere: where people drive on the left Mapbox turns its lines round (see 3d/cars.js)
   add({id: 'gnss', type: 'fill', source: 'gnss', paint: {'fill-color': css('--gnss'), 'fill-opacity': ['interpolate', ['linear'], ['get', 'sev'], .1, .12, 1, .5], 'fill-emissive-strength': 1}});
   add({id: 'gnss-line', type: 'line', source: 'gnss', paint: {'line-color': css('--gnss'), 'line-width': 1, 'line-opacity': .6, 'line-emissive-strength': 1}});
   add({id: 'sea-area', type: 'fill', source: 'sea', filter: ['==', ['geometry-type'], 'Polygon'], paint: {'fill-color': css('--sea'), 'fill-opacity': .2, 'fill-emissive-strength': 1}});
@@ -704,5 +704,6 @@ else ask();
 <script src="3d/ride.js"></script>
 <script src="3d/landmarks.js"></script>
 <script src="3d/tours.js"></script>
+<script src="3d/cars.js"></script>
 </body>
 </html>

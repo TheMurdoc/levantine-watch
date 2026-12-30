@@ -10,8 +10,10 @@ if (!out || !/^[\d.]+(\/-?[\d.]+){2,4}$/.test(view || '')) { console.error('usag
 (async () => {
   const {browser, page, log} = await openReal({size: more.includes('phone') ? {width: 390, height: 844} : {width: 1280, height: 800}, touch: more.includes('phone'), view: '#' + view});
   if (more.includes('satellite')) { await page.evaluate(() => look('satellite')); await page.waitForFunction(() => ready && map.getLayer('aircraft'), null, {timeout: 60000}); }
+  // The cars keep the map drawing, and this browser needs a second for each picture: they stand for the photograph. A script may set `still` to false again.
+  await page.evaluate(() => { if (LAYERS.cars) LAYERS.cars.still = true; });
   if (script) await page.evaluate(fs.readFileSync(script, 'utf8'));
   await page.waitForFunction(() => map.areTilesLoaded() && !map.isMoving(), null, {timeout: 120000}).catch(() => log.errors.push('not everything had loaded'));
-  await page.waitForTimeout(2000); await page.screenshot({path: out}); await browser.close();
+  await page.waitForTimeout(2000); await page.screenshot({path: out, timeout: 240000}); await browser.close();
   console.log(out + (log.errors.length ? '\nerrors: ' + log.errors.join('\n        ') : ''));
 })();

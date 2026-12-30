@@ -1153,6 +1153,126 @@ T('the first view: none of the vehicles\u2019 files, no model, less than 2 MB of
   await jump(page, {center: [33.02, 34.64], zoom: 12}); await until(page, () => false); assert.deepEqual(log.asked.filter(u => u.endsWith('.glb')).map(u => u.split('/').pop()).sort(), ['airliner.glb', 'light-plane.glb', 'ship-cargo.glb', 'ship-passenger.glb', 'ship-sail.glb', 'ship-small.glb', 'ship-tanker.glb']);
 });
 
+/* ---------- cars (3d/cars.js) ---------- */
+// Made-up traffic lines in place of Mapbox's: [class, congestion, [[metres east, metres north], ...] round the middle, tile]. In Cyprus Mapbox's lines run against the cars.
+// 08:00 on a working day is a busy hour. The middle lies where the made-up data of the other layers has nothing.
+const MID = [33.2, 35.05], NORTH = 1 / 111320, EAST = NORTH / Math.cos(MID[1] * Math.PI / 180), SIZE = 3 - (16.2 - 14.8) / 1.6 * 1.65;      // how much larger than life a car is drawn at zoom 16.2
+const traffic = (page, lines, view = {}) => page.evaluate(([lines, view, MID, EAST, NORTH]) => {
+  window.madeTraffic = lines.map(([cls, jam, c, tile]) => ({type: 'Feature', properties: {class: cls, congestion: jam}, geometry: {type: 'LineString', coordinates: c.map(([x, y]) => [MID[0] + x * EAST, MID[1] + y * NORTH])}, ...(tile ? {tile} : {})}));
+  if (!window.askedBefore) { const ask = window.askedBefore = map.querySourceFeatures.bind(map), loaded = map.isSourceLoaded.bind(map);
+    map.querySourceFeatures = (id, q) => id === 'traffic' ? window.madeTraffic : ask(id, q); map.isSourceLoaded = id => id === 'traffic' || id === 'ground' || loaded(id); }
+  LAYERS.cars.now = () => Date.parse('2027-03-10T08:00:00+02:00');
+  map.jumpTo({center: MID, zoom: 16.2, pitch: 0, bearing: 0, ...view}); LAYERS.cars.start();
+}, [lines, view, MID, EAST, NORTH]);
+const carsThere = (page, n = 1) => page.waitForFunction(n => LAYERS.cars.last?.roads > 0 && LAYERS.cars.last.drawn >= n && LAYERS.cars.list().length >= n, n, {timeout: 20000});
+// every car: kind, metres east and north of the middle, direction in degrees, speed in m/s, the traffic and the kind of its road
+const cars = page => page.evaluate(([MID, EAST, NORTH]) => LAYERS.cars.list().map(c => ({...c, east: (c.lon - MID[0]) / EAST, north: (c.lat - MID[1]) / NORTH})), [MID, EAST, NORTH]);
+const renders = (page, ms = 1000) => page.evaluate(ms => new Promise(r => { let n = 0; const on = () => n++; map.on('render', on); setTimeout(() => { map.off('render', on); r(n); }, ms); }), ms);
+const both = (cls, jam, a, b) => [[cls, jam, [a, b]], [cls, jam, [b, a]]];
+const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+
+// the map has drawn nothing for three seconds: the test browser can need more than one for a single picture
+const rests = page => page.evaluate(() => new Promise((yes, no) => { let t = setTimeout(done, 3000); const on = () => { clearTimeout(t); t = setTimeout(done, 3000); }, late = setTimeout(() => { map.off('render', on); no(Error('the map never came to rest')); }, 40000);
+    function done() { clearTimeout(late); map.off('render', on); yes(); } map.on('render', on); }));
+T('cars: many on busy roads and few on a quiet one, never more than 400, fewer when the map is slow', {}, async page => {
+  const grid = Array.from({length: 12}, (_, i) => both('primary', 'heavy', [-800, (i - 6) * 60], [800, (i - 6) * 60])).flat();
+  await traffic(page, grid); await carsThere(page, 250);
+  let n = (await cars(page)).length; assert(n > 250 && n <= 400, `${n} cars on a dozen busy roads`);
+  await page.waitForTimeout(2500); n = (await cars(page)).length; assert(n > 250 && n <= 400, `${n} cars two seconds later`);
+  assert.equal(await page.evaluate(() => LAYERS.cars.count), n, 'the row counts them');
+  await page.evaluate(() => SPEED.hold(2)); await page.waitForFunction(() => LAYERS.cars.list().length <= 200, null, {timeout: 10000}); await page.waitForTimeout(1500);
+  n = (await cars(page)).length; assert(n > 120 && n <= 200, `${n} cars at half`); assert.match(await page.innerText('.layers'), /not real cars; fewer, to keep the map smooth/);
+  await page.evaluate(() => SPEED.hold(0));
+  await traffic(page, both('street', 'low', [-600, 0], [600, 0])); await page.waitForFunction(() => LAYERS.cars.last.roads === 2, null, {timeout: 10000}); await page.waitForTimeout(1500);
+  const quiet = (await cars(page)).length; assert(quiet <= 16, `${quiet} cars on a quiet street`);
+  await traffic(page, both('street', 'severe', [-600, 0], [600, 0])); await carsThere(page, 30); const jam = (await cars(page)).length; assert(jam >= 40 && jam > quiet * 3, `${jam} cars in a jam on the same street, ${quiet} without`);
+});
+T('cars: at most 150 on a phone', {size: {width: 390, height: 844}, touch: true}, async page => {
+  await traffic(page, Array.from({length: 12}, (_, i) => both('primary', 'heavy', [-800, (i - 6) * 60], [800, (i - 6) * 60])).flat()); await carsThere(page, 90);
+  await page.waitForTimeout(2000); const n = (await cars(page)).length; assert(n > 90 && n <= 150, `${n} cars`);
+});
+T('cars: they drive on the left, against the way Mapbox draws its lines', {}, async page => {
+  // a road with two directions from south to north through the middle, and a one-way street 300 m to the east whose line runs north
+  await traffic(page, [...both('secondary', 'moderate', [0, -500], [0, 500]), ['street', 'severe', [[300, -400], [300, 400]]]]); await carsThere(page, 12); await page.waitForTimeout(1000);
+  const all = await cars(page), road = all.filter(c => c.road === 'secondary'), street = all.filter(c => c.road === 'street'), lane = 1.6 * SIZE;
+  const north = road.filter(c => Math.abs(c.way) < 3 || c.way > 357), south = road.filter(c => Math.abs(c.way - 180) < 3);
+  assert(north.length > 2 && south.length > 2 && north.length + south.length === road.length, `${north.length} north, ${south.length} south of ${road.length}`);
+  for (const c of north) assert(Math.abs(c.east + lane) < .3, `a car that drives north is ${c.east.toFixed(1)} m east of the middle of the road: left is west`);
+  for (const c of south) assert(Math.abs(c.east - lane) < .3, `a car that drives south is ${c.east.toFixed(1)} m east of the middle of the road: left is east`);
+  assert(street.length > 5); for (const c of street) { assert(Math.abs(c.way - 180) < 3, `on a line that runs north a car drives ${c.way.toFixed(0)}`); assert(Math.abs(c.east - 300) < .3, 'a one-way street: in its middle'); }
+  await page.waitForTimeout(2500); const later = await cars(page), same = all.flatMap(c => { const d = later.find(x => x.id === c.id); return d ? [[c, d]] : []; });       // and they really move that way
+  assert(same.length > 8); for (const [was, is] of same) assert(Math.abs(was.way - 180) < 3 ? is.north < was.north : is.north > was.north, `a car that looks ${was.way.toFixed(0)} went from ${was.north.toFixed(1)} to ${is.north.toFixed(1)} m north`);
+});
+T('cars: slower and closer together in a jam', {}, async page => {
+  await traffic(page, [...both('primary', 'low', [-600, 120], [600, 120]), ...both('primary', 'severe', [-600, -120], [600, -120])]); await carsThere(page, 40); await page.waitForTimeout(4000);
+  const all = await cars(page), free = all.filter(c => c.jam === 'low'), jam = all.filter(c => c.jam === 'severe');
+  assert(free.every(c => c.north > 100) && jam.every(c => c.north < -100), 'each on its own road');
+  assert(mean(free.map(c => c.speed)) > 9 && mean(jam.map(c => c.speed)) < 2.5, `${mean(free.map(c => c.speed)).toFixed(1)} m/s on the free road, ${mean(jam.map(c => c.speed)).toFixed(1)} in the jam`);
+  assert(jam.length > free.length * 3, `${jam.length} cars in the jam, ${free.length} on the free road of the same length`);
+  const gaps = list => { const x = list.filter(c => c.way > 180).map(c => c.east).sort((a, b) => a - b); return mean(x.slice(1).map((v, i) => v - x[i])); };
+  assert(gaps(jam) < gaps(free) / 3, `${gaps(jam).toFixed(0)} m apart in the jam, ${gaps(free).toFixed(0)} m on the free road`);
+  for (const c of all) assert(['Car', 'Van', 'Lorry', 'Moped'].includes(c.kind));
+});
+T('cars: off, far away or in a hidden tab nothing runs', {}, async page => {
+  await traffic(page, both('primary', 'heavy', [-600, 0], [600, 0])); await carsThere(page, 20);
+  const moving = async why => page.waitForFunction(f => LAYERS.cars.frames > f + 3, await page.evaluate(() => LAYERS.cars.frames), {timeout: 20000}).catch(() => assert.fail(why + ': they do not move'));
+  await moving('at first');
+  const off = async why => { await page.waitForTimeout(300); await rests(page); const frames = await page.evaluate(() => LAYERS.cars.frames); assert.equal(await renders(page), 0, `${why}: the map is still drawn`);
+    assert.equal(await page.evaluate(() => LAYERS.cars.frames), frames, `${why}: the cars are still drawn`); assert.equal(await page.evaluate(() => LAYERS.cars.count), undefined, `${why}: the row still counts`); };
+  await page.locator('.layer', {hasText: 'Cars'}).click(); await off('switched off'); assert.equal((await cars(page)).length, 0);
+  assert.equal(await page.evaluate(() => map.getLayoutProperty('cars-roads', 'visibility')), 'none', 'Mapbox still loads the traffic for them');
+  await page.locator('.layer', {hasText: 'Cars'}).click(); await carsThere(page, 20); await moving('switched on again');
+  await page.evaluate(() => map.jumpTo({zoom: 13.5})); await off('far away');
+  await page.evaluate(() => map.jumpTo({zoom: 16.2})); await carsThere(page, 20); await moving('near again');
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', {get: () => true, configurable: true}); document.dispatchEvent(new Event('visibilitychange')); }); await off('a hidden tab');
+});
+T('cars: with reduced motion they stand still', {calm: true}, async page => {
+  await traffic(page, both('primary', 'heavy', [-600, 0], [600, 0])); await carsThere(page, 20);
+  await rests(page);                                  // or the map is drawn again and again for cars that stand
+  const a = await cars(page); await page.waitForTimeout(1500); const b = await cars(page);
+  assert.deepEqual(b.map(c => [c.lon, c.lat]), a.map(c => [c.lon, c.lat])); assert.equal(await renders(page), 0);
+});
+T('cars: the row and the card say that they are not real', {}, async page => {
+  assert.match(await page.innerText('.layers'), /Cars\s+drawn from how busy the roads are, not real cars/);
+  await traffic(page, both('primary', 'heavy', [-600, 0], [600, 0])); await carsThere(page, 20);
+  assert.match(await page.locator('.layer', {hasText: 'Cars'}).innerText(), /not real cars\s+\d+/, 'the row counts them');
+  await page.evaluate(() => { LAYERS.cars.still = true; }); await page.waitForTimeout(400);
+  const c = (await cars(page)).sort((a, b) => Math.abs(a.east) - Math.abs(b.east))[0]; await page.mouse.click(...await at(page, c.lon, c.lat));
+  const t = await cardText(page); assert.match(t || '', /^(.|\n){0,3}(Car|Van|Lorry|Moped)\n/); assert.match(t, /Drawn from how busy the roads are, not a real car/); assert.match(t, /main road/); assert.match(t, /heavy, live from Mapbox/); assert.match(t, /about 15 km\/h/);
+  assert.match(t, /none of them is real/); assert.match(t, /our guess/);
+  await page.mouse.click(...await at(page, MID[0], MID[1] + 120 * NORTH)); assert.equal(await cardText(page), null, 'a click beside the road');
+});
+T('cars: a car does not drive through a bus', {}, async page => {
+  await traffic(page, both('tertiary', 'moderate', [0, -500], [0, 500])); await carsThere(page, 10);
+  // a bus drives north in the middle of the road at 2 m/s, slower than the cars, and begins 20 m in front of one of them; later it stands
+  const behind = (await cars(page)).filter(c => (c.way < 90 || c.way > 270) && c.north < 150).sort((a, b) => Math.abs(a.north + 100) - Math.abs(b.north + 100))[0]; assert(behind, 'no car drives north');
+  await page.evaluate(([MID, NORTH, from]) => { const t0 = performance.now(); window.busAt = () => from + Math.min(10, (performance.now() - t0) / 1000) * 2;
+    Object.assign(LAYERS.buses, {on: true, items: [{bus: true, gps: true, id: 'b1', lon: MID[0], lat: MID[1], way: 0, op: {n: 0, colour: '#3a7'}}], where: () => [MID[0], MID[1] + window.busAt() * NORTH, 0]}); }, [MID, NORTH, behind.north + 20]);
+  let followed = 0, passed = 0, oncoming = 0; const long = {Car: 2.15, Van: 2.65, Lorry: 3.9, Moped: .95}, wide = {Car: .88, Van: .98, Lorry: 1.25, Moped: .3};
+  await page.waitForTimeout(1500);                    // a car that stood where the bus appeared is not shown
+  for (let i = 0; i < 60; i++) {
+    const {list, bus} = await page.evaluate(() => ({bus: LAYERS.cars.buses()[0], list: LAYERS.cars.list().filter(c => !c.hidden)}));      // as they were in the same picture
+    for (const c of bus ? list : []) {
+      const ahead = c.y - bus.y, side = Math.abs(c.x - bus.x), goesNorth = c.way < 90 || c.way > 270;
+      assert(!(Math.abs(ahead) < (6 + long[c.kind]) * SIZE * .9 && side < (1.275 + wide[c.kind]) * SIZE * .9), `a ${c.kind} that drives ${goesNorth ? 'north' : 'south'} is in the bus: ${ahead.toFixed(1)} m ahead of its middle, ${side.toFixed(1)} m beside it, after ${(i * .3).toFixed(1)} s`);
+      if (goesNorth && ahead < 0 && ahead > -25 * SIZE && c.speed < 3.2 && i < 30) followed++;
+      if (goesNorth && Math.abs(ahead) < 8 && i > 48) passed++;
+      if (!goesNorth && Math.abs(ahead) < 8) oncoming++;
+    }
+    await page.waitForTimeout(300);
+  }
+  assert(followed > 0, 'no car ever slowed down behind the bus'); assert(passed + oncoming > 0, 'no car ever went past the bus');
+});
+T('cars: a road in two tiles is one road, and a change of look keeps them', {}, async page => {
+  // a one-way street from west to east over the edge between two tiles: each tile has its part and a little of the other's
+  const n = 2 ** 16, x = Math.floor((MID[0] + 180) / 360 * n), edge = ((x + 1) / n * 360 - 180 - MID[0]) / EAST, y = Math.floor((.5 - Math.log(Math.tan(Math.PI / 4 + MID[1] * Math.PI / 360)) / (2 * Math.PI)) * n);
+  await traffic(page, [['street', 'heavy', [[edge + 6, 0], [edge - 200, 0]], {z: 16, x, y}], ['street', 'heavy', [[edge + 200, 0], [edge - 6, 0]], {z: 16, x: x + 1, y}]]); await carsThere(page, 5);
+  assert.equal(await page.evaluate(() => LAYERS.cars.last.roads), 1, 'the two parts are not one road'); await page.waitForTimeout(1500);
+  const all = await cars(page); assert(all.some(c => c.east < edge - 20) && all.some(c => c.east > edge + 20) && all.every(c => Math.abs(c.way - 90) < 3), 'cars on both sides of the edge, all driving east');
+  await page.locator('#look button', {hasText: 'Satellite'}).click(); await page.waitForFunction(() => ready && map.getLayer('cars') && map.getLayer('cars-roads'), null, {timeout: 20000}); await carsThere(page, 5);
+  const frames = await page.evaluate(() => LAYERS.cars.frames); await page.waitForFunction(f => LAYERS.cars.frames > f + 3, frames, {timeout: 10000});
+});
+
 (async () => {
   let bad = 0; const list = results.filter(r => !only || r[0].includes(only)); const queue = [...list];
   await Promise.all([0, 1].map(async () => { for (let r; (r = queue.shift());) { const [name, options, body] = r; let b; try { b = await open(options); await body(b.page, b.log); const e = quiet(b.log.errors); if (e.length) throw Error('page errors: ' + e.join(' | ')); console.log('ok   ' + name); } catch (e) { bad++; console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n').slice(0, 60).join('\n     ')); } finally { await b?.browser.close(); } } }));
