@@ -6,6 +6,10 @@ sources:
     allows: showing the map in a web page, with the logo and the credits visible
     forbids: tracing, deriving, extracting, scraping, downloading or caching its data (product terms of 21 July 2026, 1.6 and 1.9)
     price: 50,000 map loads a month are free, then 5 USD for 1,000 (https://www.mapbox.com/pricing)
+    traffic: >-
+      https://docs.mapbox.com/data/tilesets/reference/mapbox-traffic-v1/ (read 2026-12-30). Each line has `congestion` (low, moderate, heavy, severe) and `class`, and is
+      renewed about every 8 minutes. In regions that drive on the left the lines are turned round, so a positive `line-offset` is right everywhere: seen for Cyprus on
+      2026-12-30. The cars of 3d/cars.js are drawn from these lines in the visitor's browser, in memory only; they are our own drawing, not Mapbox's data and not real cars.
     read: 2026-12-26
     seen: 2026-12-26
 

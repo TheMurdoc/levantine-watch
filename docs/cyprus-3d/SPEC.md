@@ -13,7 +13,7 @@ the streets. Everything on top is ours.
 | – | Ships, aircraft, airspace notices, sea warnings, GNSS interference | works |
 | – | A search box for places, ships, aircraft, cameras and stations | works |
 | – | Smooth on weak computers: the page counts its own pictures and leaves things out when they come too slowly. A setting "Quality" | measured with real tiles in software; hardware check pending (`speed-report.md`) |
-| Moving cars | Cars by the real state of the traffic | M8 |
+| Moving cars | Cars drawn from the real state of the traffic: many where a road is busy, slow where it is jammed. Not real cars, and the page says so | works |
 | – | The next 24 hours on a slider | M4 |
 | Bus arrival times | Buses of all seven operators by GPS, by timetable where no bus explains a trip. How late a bus is, and when it should be at a stop, where the page can tell which trip it drives; else the departures by timetable | works |
 | An audio tour with 15 stops | 39 landmarks with a pin and a short text, and three tours of the island with 11 stops each, read aloud on request | works |
@@ -76,6 +76,14 @@ the streets. Everything on top is ours.
 - Vehicles and the ride: `3d/ride.js`. It asks `LAYERS.buses.where(bus, time)` and `.next(bus, time)` where a bus is, by GPS (`gps` on the bus) or by timetable. The camera is Mapbox's free camera. The models come from `tools/vehicles/build.py`.
 - The map library swaps the object behind a source of the type `model` a moment after it was added, and it cannot say what lies under the mouse in such a layer. So call `map.getSource()` every
   time, and keep such layers out of `ids`.
+- Cars: `3d/cars.js`, from zoom 15, up to 400 near the middle of the map (150 on a phone, times `SPEED.share`). It reads Mapbox's traffic lines in sight (`congestion`, `class`), in memory only, puts the
+  pieces from several tiles together into roads, and lets cars drive along them: speed and number by the kind of road and its traffic, which is our guess (the tables at the top of the file), the
+  number also by the hour of the day in Cyprus (`LAYERS.cars.now`, for the slider of M4). **In Cyprus Mapbox's traffic lines run against the traffic**: where people drive on the left it turns
+  them round, so that a positive `line-offset` is right everywhere. So the cars drive against the line and keep to its right, which is the left of the road, and the layer `traffic` has a positive offset.
+  A car follows the one in front, follows a bus that drives, and goes round one that stands. All cars are one mesh drawn once for each car, in a layer of our own (`type: 'custom'`); Mapbox cannot be
+  asked what lies under the mouse there, so a click looks for the nearest car itself. While cars move the map draws every picture and never comes to rest (`idle`): a feature that waits for
+  `idle` must also listen to `moveend`. `LAYERS.cars.still = true` makes them stand, as reduced motion does: `look.js` sets it for its picture. `LAYERS.cars.list()` says where each one is,
+  `LAYERS.cars.last` what the last picture cost. `docs/cyprus-3d/cars-report.md` has the numbers and what is guessed. The tests are named "cars:".
 - Smooth: `3d/speed.js`, see "Smooth" below. What is decided when the map is made is in `SPARE` in the page: no smoothing of edges where pixels are small or the quality is low,
   and on a phone 8 unseen tiles of each kind instead of about 30.
 - The address keeps the view: `#zoom/latitude/longitude/bearing/pitch`.

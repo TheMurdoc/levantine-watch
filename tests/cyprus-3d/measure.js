@@ -4,13 +4,15 @@
 //   node tests/cyprus-3d/measure.js houses [real]           how long the page is held up while the houses are built: all at once (as before) and in pieces
 //   node tests/cyprus-3d/measure.js memory [phone] [before] [real]   memory after each of twenty places of the tours, one after the other. `before`: the map made as it was before M10
 //   node tests/cyprus-3d/measure.js frames [low|high] [real]  pictures while turning over Nicosia
+//   node tests/cyprus-3d/measure.js cars [phone|small] [real]  what the cars of 3d/cars.js cost in a picture, beside the same number of cars in a `model` layer of Mapbox's
 // The test browser draws without a graphics chip. So the time of a picture here says nothing about a laptop or a phone: for that, open the page there, move the map and
 // read the line under "Quality".
 const fs = require('fs'), harness = require('./page.js');
 const [what, ...more] = process.argv.slice(2), real = more.includes('real'), phone = more.includes('phone'), quality = 'automatic';
 const base = real ? harness.SITE : 'http://page.test/', oursFile = u => u.startsWith(base) && !u.startsWith(base + 'data/');
 const open = ({view = '', ...options}) => real ? harness.openReal({...options, view}) : harness.open({...options, url: base + 'cyprus-3d.html' + view});
-const size = phone ? {width: 390, height: 844} : {width: 1022, height: 904}, ratio = phone ? 3 : 1.25;      // the owner's laptop window, and a usual phone
+const small = more.includes('small');               // a window of 400 x 300 points: the test browser draws without a graphics chip, and in a small window our own code and Mapbox's workers show better
+const size = phone ? {width: 390, height: 844} : small ? {width: 400, height: 300} : {width: 1022, height: 904}, ratio = phone ? 3 : small ? 1 : 1.25;      // the owner's laptop window, and a usual phone
 /* 9,000 made-up outlines round the middle of the map, of which the page keeps the nearest 6,000: about what Nicosia has in sight at zoom 16.4 */
 const madeUp = page => page.evaluate(() => {
   const found = [], mid = map.getCenter(); let seed = 7; const any = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -93,6 +95,53 @@ const RUN = {
     console.log('  ' + JSON.stringify(await memory(browser, page)));
     await browser.close();
   },
+  /* The cars: the same view drawn again and again (`map.repaint`), as it is while cars move. First without cars, then with our layer (the time of our own code in a picture, and
+     the time the drawing itself takes where the browser can say), then with what Mapbox offers for it: a `model` layer on GeoJSON with 3d/models/car.glb, standing, and moved in
+     every picture with setData. Without `real` the roads are made up: a grid of busy main roads round the middle. */
+  async cars() {
+    const {browser, page, log} = await open({size, ratio, quality, touch: phone, view: '#16.2/35.169/33.3608/-8/66'}), secs = real ? 25 : 12;
+    await settled(page); await page.waitForTimeout(real ? 6000 : 1500);
+    await page.evaluate(real => {
+      SPEED.hold(0); LAYERS.cars.now = () => Date.parse('2027-03-10T08:00:00+02:00');                       // a busy hour, so that there are as many cars as there may be
+      if (!real) { const c = map.getCenter(), m = 1 / 111320, e = m / Math.cos(c.lat * Math.PI / 180), made = [];
+        for (let i = -8; i <= 8; i++) for (const [a, b] of [[[-900, i * 70], [900, i * 70]], [[900, i * 70], [-900, i * 70]], [[i * 70, -900], [i * 70, 900]], [[i * 70, 900], [i * 70, -900]]])
+          made.push({type: 'Feature', properties: {class: 'primary', congestion: i % 3 ? 'moderate' : 'heavy'}, geometry: {type: 'LineString', coordinates: [a, b].map(([x, y]) => [c.lng + x * e, c.lat + y * m])}});
+        const ask = map.querySourceFeatures.bind(map), loaded = map.isSourceLoaded.bind(map); map.querySourceFeatures = (id, q) => id === 'traffic' ? made : ask(id, q); map.isSourceLoaded = id => id === 'traffic' || id === 'ground' || loaded(id); }
+      LAYERS.cars.start();
+    }, real);
+    await page.waitForFunction(() => LAYERS.cars.last?.drawn > 20, null, {timeout: 60000}).catch(() => console.log('  (no cars came)')); await page.waitForTimeout(3000);
+    const sample = (ms, more = '') => page.evaluate(([ms, more]) => new Promise(done => { const frames = []; let last = 0, on = true; const extra = more ? new Function(more) : null;
+      const tick = t => { if (last) frames.push(t - last); last = t; extra?.(); if (on) requestAnimationFrame(tick); }; requestAnimationFrame(tick); setTimeout(() => { on = false; done(frames); }, ms); }), [ms, more]);
+    const say = (name, f, more = '') => console.log(`  ${name.padEnd(46)} ${String(f.length).padStart(4)} pictures in ${secs} s, typical ${round(median(f))} ms${more}`);
+    const where = await page.evaluate(() => LAYERS.cars.list().map(c => [c.lon, c.lat, c.way]));
+    console.log(`cars over Nicosia at zoom 16.2, window ${size.width} x ${size.height}, pixel ratio ${ratio}, ${real ? 'the real map' : 'the stand-in map with made-up roads'}, drawn by ${await page.evaluate(() => { const g = map.painter.context.gl, e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'an unnamed chip'; })}`);
+    await page.evaluate(() => { LAYERS.cars.on = false; show(); map.repaint = true; }); await page.waitForTimeout(2000);
+    say('no cars', await sample(secs * 1000));
+    // our layer, with a clock round our own code in each picture. A picture that took longer than a tenth of a second drives several steps, so the same code is also
+    // timed by itself, 300 times: a sixtieth of a second of driving and the list of all cars for the graphics chip (`LAYERS.cars.spend`)
+    await page.evaluate(() => { LAYERS.cars.on = true; LAYERS.cars.start(); show(); const layer = map.getLayer('cars'), render = layer.render; window.timed = [];
+      layer.render = function (g, m) { const t = performance.now(); render.call(this, g, m); timed.push(performance.now() - t); }; });
+    await page.waitForFunction(() => LAYERS.cars.last.drawn > 20 && timed.length > 2, null, {timeout: 120000}).catch(() => {}); await page.evaluate(() => { timed.length = 0; });
+    const ours = await sample(secs * 1000), t = await page.evaluate(() => { const alone = []; for (let i = 0; i < 300; i++) alone.push(LAYERS.cars.spend()); return {js: timed, alone, n: LAYERS.cars.list().length, last: LAYERS.cars.last}; });
+    const two = x => Math.round(x * 100) / 100;
+    say(`our layer, ${t.n} cars, moving`, ours, `; our own code in those pictures ${two(median(t.js))} ms (longest ${two(Math.max(0, ...t.js))})`);
+    console.log(`    our own code by itself, 300 times: ${two(median(t.alone))} ms for a picture (longest ${two(Math.max(...t.alone))}). That is driving and the list of cars; the drawing itself is the graphics chip's and cannot be timed here`);
+    console.log(`    when new roads come into sight: reading Mapbox's lines ${round(t.last.read)} ms, choosing the roads ${round(t.last.chose)} ms, ${t.last.roads} roads within ${t.last.reach} m`);
+    // Mapbox's own way: a model for every point of a GeoJSON source
+    await page.evaluate(where => { LAYERS.cars.on = false; show();
+      window.modelCars = () => collection(where.map(([lon, lat, way], i) => feature('Point', [lon, lat], {i, turn: [0, 0, way]})));
+      map.addModel('car-measured', new URL('3d/models/car.glb', location.href.split('#')[0]).href); map.addSource('cars-measured', {type: 'geojson', data: modelCars()});
+      map.addLayer({id: 'cars-measured', slot: 'middle', type: 'model', source: 'cars-measured', layout: {'model-id': 'car-measured'}, paint: {'model-rotation': ['array', 'number', 3, ['get', 'turn']], 'model-scale': [1.5, 1.5, 1.5]}});
+      window.arrived = 0; map.on('sourcedata', e => { if (e.sourceId === 'cars-measured' && e.sourceDataType === 'content') arrived++; }); window.sent = []; }, where);
+    await page.waitForTimeout(real ? 8000 : 4000);
+    say(`Mapbox's model layer, ${where.length} cars, standing`, await sample(secs * 1000));
+    await page.evaluate(() => { window.arrived = 0; });
+    const moved = await sample(secs * 1000, `const d = modelCars(), k = performance.now() / 1e7 % 1e-4; for (const f of d.features) f.geometry.coordinates[0] += k; const t = performance.now(); map.getSource('cars-measured').setData(d); sent.push(performance.now() - t);`);
+    const m = await page.evaluate(() => ({arrived, sent}));
+    say(`Mapbox's model layer, moved in every picture`, moved, `; setData ${round(median(m.sent))} ms a picture; new places reached the map ${m.arrived} times, ${round(m.arrived / secs)} a second`);
+    if (log.errors.length) console.log('browser errors: ' + log.errors.slice(0, 3).join(' | '));
+    await browser.close();
+  },
   async memory() {
     const {browser, page, log} = await open({size, ratio, quality, touch: phone, edit: more.includes('before') ? h => h.replace('antialias: SPARE.smooth, ...(SMALL ? {maxTileCacheSize: SPARE.tiles} : {}),', 'antialias: true,') : undefined});
     await settled(page);
@@ -120,5 +169,5 @@ const RUN = {
     await browser.close();
   },
 };
-if (!RUN[what]) { console.error('usage: measure.js first | houses | memory [phone] | frames [low|high], each with `real` for the real map'); process.exit(2); }
+if (!RUN[what]) { console.error('usage: measure.js first | houses | memory [phone] | frames [low|high] | cars [phone], each with `real` for the real map'); process.exit(2); }
 RUN[what]().catch(e => { console.error(e.message.split('\n')[0]); process.exit(1); });
