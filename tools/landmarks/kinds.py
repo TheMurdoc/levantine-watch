@@ -190,10 +190,10 @@ def porch(s, side, n, depth, high, box, at, wall, roof, kind='round', ends=True)
 
 
 # ---------- the kinds ----------
-def church(ring, name, aisles=1, roof='vault', domes=1, apse='e', porch_at=None, arches=5, belfry='front', high=None, bays=None, wall=None, cap='tiles', buttresses=0, rise=None, stages=None, cover='terrace', depth=None, tower_at=None, lean='tiles', porch_roof='tiles'):
+def church(ring, name, aisles=1, roof='vault', domes=1, apse='e', porch_at=None, arches=5, belfry='front', high=None, bays=None, wall=None, cap='tiles', buttresses=0, rise=None, stages=None, cover='terrace', depth=None, tower_at=None, lean='tiles', porch_roof='tiles', lantern=False):
     """An Orthodox church. roof: 'vault', 'gable', or 'domes' (how many: `domes`) on drums. apse: the compass side it looks to. porch_at: 'n', 's' or 'w' side by the compass, with
     `arches` (`depth`: how deep it is). belfry: 'front' (an open gable with bells over the door), a compass corner such as 'nw' (a tower), or None. stages: the heights of the open storeys of a
-    taller tower at that corner, such as (3.2, 2.8); tower_at: its place (u, v) in the church's own frame, if it stands beside the church and not in its corner.
+    taller tower at that corner, such as (3.2, 2.8), with an eight-sided `lantern` on top or without; tower_at: its place (u, v) in the church's own frame, if it stands beside the church and not in its corner.
     buttresses: how many stand along each long side, inside the outline (the walls move in). rise: the height of the roof as a share of its half width, for a low one.
     cover: what a vault is covered with ('terrace', 'tiles', 'lead'). lean: what covers the aisles of a church with three ('tiles', or 'terrace' for a flat pale roof).
 
@@ -245,7 +245,7 @@ def church(ring, name, aisles=1, roof='vault', domes=1, apse='e', porch_at=None,
     elif belfry:
         su, sv = lay.corner(belfry); half = look.near(1.6); x, y = (w + half - .07 if su < 0 else e - half), sv * (b - half + .07); z = h + 1.0
         if tower_at: x, y = tower_at[0], tower_at[1] - c
-        if stages: bell_tower(s, x, y, half, z, stages, wall, at, cap=wall, lantern=False)
+        if stages: bell_tower(s, x, y, half, z, stages, wall, at, cap=wall, lantern=lantern)
         else:
             s.box(x - half, x + half, y - half, y + half, FOOT, z, wall, at=at); s.belfry(x, y, half - .15, z, z + 2.9, wall, at, wide=half * .9, thick=.4, sill=.6, roof='terrace')
             s.turned([(half * 1.1, z + 2.9), (0, z + 2.9 + half * 1.2)], x, y, 'tiles', 4, at, start=45); s.cross(x, y, z + 2.9 + half * 1.2, .8, 'white', at)
