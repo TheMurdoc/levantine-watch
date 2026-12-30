@@ -1461,6 +1461,22 @@ T('many landmarks: Mapbox\'s plain building stays until the model stands; a file
   await page.click(MODELS); await stand(page, 0); assert.deepEqual(await out(), ['', ''], 'switched off, the plain buildings are back at once'); await page.click(MODELS); await stand(page, 6); await until(page, () => LAYERS.models.items[1].failed); assert.equal(asked(), 2, 'the switch asks for the missing file once more');
   const other = log.errors.filter(e => !/copy-1|404/.test(e)); log.errors.length = 0; log.errors.push(...other);       // that the file is missing is what this test is about
 });
+T('many landmarks: a stalled download in the previous town cannot block the new town', {files: (() => {
+  const c = crowd(2), m = c.models[1]; m.at[0] += .5; for (const p of m.hide[0]) p[0] += .5; return c.files;
+})()}, async page => {
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  await page.route('**/3d/models/copy-0.glb', async r => { await hold; await r.fallback(); });
+  try {
+    await Promise.all([page.waitForRequest('**/3d/models/copy-0.glb'), page.evaluate(center => { map.jumpTo({center, zoom: 16}); }, OLD_TOWN)]);
+    await page.evaluate(center => { map.jumpTo({center, zoom: 16}); }, [OLD_TOWN[0] + .5, OLD_TOWN[1]]);
+    await until(page, () => LAYERS.models.standing().includes('copy-1'));
+    assert.deepEqual(await standing(page), ['copy-1'], 'the previous town is still blocking this view');
+  } finally { release(); }
+  await page.evaluate(center => { map.jumpTo({center, zoom: 16}); }, OLD_TOWN);
+  await until(page, () => LAYERS.models.standing().includes('copy-0'));
+  assert.deepEqual(await standing(page), ['copy-0'], 'leaving town should not mark a model failed');
+});
 const PINS = crowd(60, {reach: 200, pins: true});       // 60 within 400 m: closer together than in old Nicosia
 T('many landmarks: pins in a crowd. Up to zoom 17 a pin shows only 56 pixels away from every more important one, from 17 on all show; the names give way in the same order; a pin that is not shown is found by the search and by a click on its model', {files: {...PINS.files, '3d/places.json': MADE_UP}}, async page => {
   await page.waitForFunction(() => LAYERS.landmarks.items.length === 60); await loaded(page); await page.fill('#q', '');

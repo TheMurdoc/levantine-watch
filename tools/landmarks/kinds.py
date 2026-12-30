@@ -345,7 +345,7 @@ def yard(ring, hole, name, floors=2, upper='arches', top='flat', gate='s', chimn
     for i in range(len(ring)):                                                              # the outside: plain below, small windows above, the gate
         p, q = ring[i], ring[(i + 1) % len(ring)]; n = math.dist(p, q); k = max(1, round(n / room)); bay = n / k; g = min(k - 1, max(0, int(door / bay))) if i == front else None
         gate_hole = [opening((g + .5) * bay, 0, min(2.9, bay * .66), f * .98, kind, 2)] if g is not None else []
-        lights = [opening(m, f + 1.2, .8, 1.0, 'flat') for j, m in enumerate(row(0, n, k)) if j != g]
+        lights = [opening(m, f + 1.2, .8, 1.0, 'flat') for j, m in enumerate(row(0, n, k)) if j != g] if floors > 1 else []
         if top == 'vaults':
             ux, uy = (q[0] - p[0]) / n, (q[1] - p[1]) / n; deep = max(2.5, min(abs((c[0] - p[0]) * uy - (c[1] - p[1]) * ux) for c in back) - .05)
             end = n - .04; line = [(0, FOOT), (end, FOOT)]; lobes = []
@@ -480,7 +480,7 @@ def tower(ring, name, floors, high, foot=(2, 3.0), top='plant', pattern='bands',
     if curved: line = [(L / 2 * abs(math.cos(a)) ** (2 / curved) * (1 if math.cos(a) >= 0 else -1), W / 2 * abs(math.sin(a)) ** (2 / curved) * (1 if math.sin(a) >= 0 else -1)) for a in (math.tau * (k + .5) / corners for k in range(corners))]
     else: line = simpler(lay.ring, corners)
     low, out = foot or (0, 0); out, depth = look.near(out, .12), look.near(depth, .12)     # how far the foot and the balconies stand out is this tower's own; floors and height are facts
-    F = floors - low; ph = low * look.near(4.4, .05); crown = 3.6 if top else 1.2; fh = (high - ph - crown - abs(slant)) / F
+    F = floors - low; ph = low * look.near(4.4, .05); crown = 3.6 if top else .5; fh = (high - ph - crown - abs(slant)) / F
     n = len(line); chunk = 1                                                                 # how many floors one piece of glass stands for
     while 2 * n * F + 2 * n * math.ceil(F / chunk) + 6 * n + 60 > most and (chunk < 4 or n > 6):
         if chunk < 4: chunk += 1
@@ -494,6 +494,15 @@ def tower(ring, name, floors, high, foot=(2, 3.0), top='plant', pattern='bands',
     balcony = {'bands': lambda k, i: True, 'alternate': lambda k, i: k % 2 == 0, 'stagger': lambda k, i: (k + i) % 2 == 0, 'none': lambda k, i: False}[pattern]
     def edge_of(k):                                                                          # the edge of a floor: farther out where it has a balcony
         r = floor(k); far, near = grow(r, depth), grow(r, .14); deep = [balcony(k, i) for i in range(n)]
+        if pattern == 'stagger':
+            # At a shared corner, extend along the shallow side, not out from both walls.
+            def corner(i):
+                if deep[i] == deep[i - 1]: return far[i] if deep[i] else near[i]
+                j = i - 1 if deep[i] else (i + 1) % n
+                dx, dy = (r[i][a] - r[j][a] for a in (0, 1))
+                scale = (depth - .14) / math.hypot(dx, dy)
+                return near[i][0] + dx * scale, near[i][1] + dy * scale
+            return [corner(i) for i in range(n)]
         return [far[i] if deep[i] or deep[i - 1] else near[i] for i in range(n)]
     for k in range(F + 1):
         e = edge_of(min(k, F - 1)); a, b = z(k) - .25, z(k) + (.85 if k < F else .5)
@@ -501,7 +510,10 @@ def tower(ring, name, floors, high, foot=(2, 3.0), top='plant', pattern='bands',
     for k in range(0, F, chunk):                                                             # the glass leans from the edge of its floor to the foot of the next slab, so that no gap shows from above
         m = min(F, k + chunk); e, r = edge_of(k), grow(floor(m), -.05 if m < F else .0)
         for i in range(n): j = (i + 1) % n; s.face([at(*e[i], z(k) + .85), at(*e[j], z(k) + .85), at(*r[j], z(m) - .25), at(*r[i], z(m) - .25)], look.lit(lit))
-    roof = z(F) + .5; last = edge_of(F - 1); lid = lambda x, y: at(x, y, roof + slant * (x / L + .5) if slant else roof)
+    roof = z(F) + .5; last = edge_of(F - 1)
+    # The roof spans the last slab, not the box at ground level. Either end can be the high end.
+    left, right = min(x for x, _ in last), max(x for x, _ in last)
+    lid = lambda x, y: at(x, y, roof + slant * (x - (left if slant > 0 else right)) / (right - left) if slant else roof)
     if slant:
         for i in range(n): j = (i + 1) % n; s.face([at(*last[i], roof), at(*last[j], roof), lid(*last[j]), lid(*last[i])], 'slabs')
     s.filled(last, [], lid, 'terrace' if top != 'garden' else 'grass')

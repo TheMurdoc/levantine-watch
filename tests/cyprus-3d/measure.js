@@ -163,7 +163,19 @@ const RUN = {
     const coming = await page.evaluate(took => { const until = t0 + took + 5000, f = frames.filter(([t]) => t <= until).map(x => x[1]), h = held.filter(([t]) => t >= t0 && t <= until).map(x => x[1]); let seen = new Set(), most = 0;
       for (const [, l] of lists) { const fresh = l.filter(id => !seen.has(id)).length; most = Math.max(most, fresh); for (const id of l) seen.add(id); }
       return {steps: lists.length, most, f, h, first: lists[0]?.[1].slice(0, 4)}; }, took);
-    await page.evaluate(() => { frames.length = 0; held.length = 0; map.rotateTo(map.getBearing() + 359, {duration: 20000, easing: t => t}); }); await page.waitForTimeout(21000);
+    await page.evaluate(() => {
+      window.swept = 0; let last = map.getBearing();
+      map.on('rotate', () => { const next = map.getBearing(); swept += (next - last + 540) % 360 - 180; last = next; });
+    });
+    // rotateTo takes the shorter arc. Three 120 degree legs make a full turn.
+    await page.evaluate(async () => {
+      frames.length = 0; held.length = 0;
+      for (let i = 0; i < 3; i++) await new Promise(done => {
+        map.once('rotateend', done); map.rotateTo(map.getBearing() + 120, {duration: 20000 / 3, easing: t => t});
+      });
+    });
+    const degrees = await page.evaluate(() => swept);
+    if (Math.abs(degrees - 360) > 1) { await browser.close(); throw Error('Expected a full turn, measured ' + degrees + ' degrees'); }
     const turn = await page.evaluate(() => ({f: frames.map(x => x[1]), h: held.map(x => x[1])})), after = await memory(browser, page);
     const asked = log.asked.filter(u => /copy-\d+\.glb$/.test(u)).map(u => 'copy-' + /copy-(\d+)\.glb$/.exec(u)[1]), bytes = [...new Set(asked)].reduce((a, id) => a + files[`3d/models/${id}.glb`].length, 0);
     const sum = a => a.reduce((x, y) => x + y, 0);

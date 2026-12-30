@@ -15,8 +15,8 @@
 | Small ones only from zoom 15 | small: under 25 m wide and under 20 m high. Wide is the longer side of the box round the outline, laid along its longest wall | `CLOSE`, `m.small` |
 | A few at a time | 4 new models in one step (2 on a phone). The next step waits until those stand and the map has drawn one picture with them | `FEW` |
 | Order | by distance; a small one waits as if it were twice as far away | `L.wanted()` |
-| The plain building | Mapbox's building stays until the model stands, and is back when the model goes. The houses of the view are built again at most every 1.5 s while models arrive | `settle()`, `leave()`, `SETTLE` |
-| A file that does not come | is given up when the map says so, or after 20 s. The others do not wait for it; its plain building stays; the switch tries again | `PATIENCE` |
+| The plain building | Mapbox's building stays until the model stands, and is back when the model goes. The houses of the view are built again at most every 4 s while models arrive | `settle()`, `leave()`, `SETTLE` |
+| A file that does not come | is given up when the map says so, or after 20 s. A new town does not wait for the old one; its plain building stays; the switch tries again | `PATIENCE` |
 
 Why "the map has drawn one picture": the first picture with a new model is the expensive one, because the model goes to the graphics chip then. Without this wait,
 several handfuls piled up between two pictures in the test browser, and one picture then took as long as all of them (36 models in one picture of 1.7 s).
@@ -67,7 +67,7 @@ files and bytes are asked for, and the memory.
 | Until all stand | 3.3 s | 15.5 s | 2.0 s | 7.2 s | 1.2 s | 103 s |
 | Page held up for more than 50 ms while they came | 2 times, longest 2.28 s, 2.3 s in all | 13 times, longest 0.92 s, 7.0 s in all | once, 0.97 s | 6 times, longest 0.52 s, 1.5 s in all | 3 times, longest 4.13 s, 4.4 s in all | 56 times, longest 4.73 s, 31 s in all |
 | Longest picture while they came | 2.28 s | 1.35 s | 0.98 s | 0.65 s | not counted: no picture came in that time | 23.9 s |
-| A full turn afterwards, typical picture | 617 ms | 500 ms | 150 ms | 183 ms | 1.27 s | 3.25 s |
+| Original 1° turn, typical picture (not a full turn) | 617 ms | 500 ms | 150 ms | 183 ms | 1.27 s | 3.25 s |
 | Memory of the drawing process, without and with the models | 382 and 708 MB | 379 and 705 MB | 341 and 672 MB | 357 and 525 MB | 626 and 1,015 MB | 643 and 1,025 MB |
 
 Window 1022 x 904 at pixel ratio 1.25 (the owner's laptop window) and 390 x 844 at pixel ratio 3. One run each. From run to run the times differ by up to a factor of two
@@ -89,6 +89,25 @@ What the numbers say, and what they do not:
 - **The houses.** Each change of the models that stand builds the houses of the view again. With one change for each handful that was fifteen times; now it is every four
   seconds at most while models arrive, and at once when the last one stands.
 
+### Review: corrected turn, 60 copies
+
+The original benchmark asked for +359°. Mapbox took the short way, −1°. The original row above does not measure a full turn.
+The benchmark now performs three 120° rotations and checks the accumulated angle. The other rows above describe the original run.
+
+| Stand-in map, 1022 × 904, 1.25×, SwiftShader | Before L0 | Review |
+|---|---:|---:|
+| Models standing / lists / largest batch | 60 / 1 / 60 | 60 / 15 / 4 |
+| Files / MiB requested | 60 / 12.7 | 60 / 12.7 |
+| Time until all stood | 2.7 s | 27.2 s |
+| Longest main-thread hold while loading | 1,800 ms | 2,501 ms |
+| Median frame interval during the verified turn | 550 ms | 1,400 ms |
+| Drawing memory before → after | 380 → 703 MiB | 373 → 713 MiB |
+
+These are single runs on a busy machine, with other checks running concurrently. Both logged a failed resource request on the
+stand-in map; all 60 GLBs arrived. The results verify batching, not a speed improvement. The 60 copies deliberately repeat
+older large assets. The actual 10 eligible Nicosia files total 1,971,692 bytes. Check frame times and load stalls on the owner's GPU
+before treating the smoothness goal as met. The phone and real-map full-turn timings have not been remeasured.
+
 ## 3. The kinds of building (`tools/landmarks/kinds.py`)
 
 Each function takes the outline (metres east and north of the anchor, from `outlines.txt`) and a few measures and gives a `Shape`. `Lay` lays the building along its longest
@@ -105,7 +124,7 @@ under 100 KB. The pictures are Blender's, of made-up outlines (`kinds-test.py --
 | `yard` | wings round a yard; arches below; arches or a wooden gallery above; flat, tiled, or a vault over each room; gate by compass side or at a place; chimneys | 1,427, 96 | ![yard](pictures/kind-yard.jpg) |
 | `house` | two floors, stone below, plaster above, shutters, a closed wooden balcony on brackets over the street, tiles with wide eaves, a yard wall | 207, 48 | ![house](pictures/kind-house.jpg) |
 | `office` | dressed stone, arcade, cornice, low tiled roof behind a parapet, flagpoles. The flags are plain: of no country | 495, 59 | ![office](pictures/kind-office.jpg) |
-| `tower` | floors as slabs, glass between them, balconies in a pattern (`bands`, `alternate`, `stagger`, `none`), a lower building at its foot, a plant room or a garden on top; any outline, also rounded (`curved`), swelling (`belly`), with a slanted top. At night an uneven share of the glass is lit | 1,312, 87 (curved, 37 floors); 532, 74 (a block of 24 floors) | ![tower](pictures/kind-tower.jpg) ![block](pictures/kind-block.jpg) |
+| `tower` | floors as slabs, glass between them, balconies in a pattern (`bands`, `alternate`, `stagger`, `none`), a lower building at its foot, a plant room or a garden on top; any outline, also rounded (`curved`), swelling (`belly`), with a slanted top. At night an uneven share of the glass is lit | 1,308, 87 (curved, 37 floors); 532, 76 (a block of 24 floors) | ![tower](pictures/kind-tower.jpg) ![block](pictures/kind-block.jpg) |
 | `watchtower` | sloping foot, corbels, parapet or battlements, a door high up | 443, 67 | ![watchtower](pictures/kind-watchtower.jpg) |
 
 The parts are there to use on their own: `minaret`, `bell_tower`, `oval` (moved from `build.py`; the 22 older models come out the same, point for point), `arcade`, `porch`,
@@ -121,7 +140,7 @@ Commons. The pictures here are Blender's. Pictures of the real map are not in th
 | `haydarpasa-mosque` | `gothic` | 697 | 82 KB | 21 by 13 m (OpenStreetMap) | all heights (walls 13.6 m, minaret 27.5 m), windows, doors, apse, the room beside it, the place of the minaret: as seen on photos |
 | `iplik-pazari-mosque` | `mosque` | 456 | 62 KB | 16 by 10 m (OpenStreetMap) | all heights (hall 6.2 m, minaret 19.5 m), the tiled roof, the windows; porch and minaret as seen on photos |
 | `kumarcilar-han` | `yard` | 1,312 | 94 KB | 35 by 26 m, yard 23 by 16 m, the entrance in the south (OpenStreetMap) | all heights, the number of rooms, vaults, chimneys, arches, gallery |
-| `one-limassol` | `tower` | 1,384 | 87 KB | 170 m; 37 floors above ground (CTBUH), 38 (Wikipedia, OpenStreetMap); outline 25 by 21 m (OpenStreetMap) | the oval plan and how it swells and narrows, the height of a floor, balconies, slanted top, four floors for the lower building; which windows are lit |
+| `one-limassol` | `tower` | 1,380 | 87 KB | 170 m; 37 floors above ground (CTBUH), 38 (Wikipedia, OpenStreetMap); outline 25 by 21 m (OpenStreetMap) | the oval plan and how it swells and narrows, the height of a floor, balconies, slanted top, four floors for the lower building; which windows are lit |
 
 ![Haydar Pasha Mosque](pictures/L0-haydarpasa-mosque.jpg) ![İplik Pazarı Mosque](pictures/L0-iplik-pazari-mosque.jpg)
 ![Gamblers' Inn](pictures/L0-kumarcilar-han.jpg) ![ONE Limassol](pictures/L0-one-limassol.jpg)
@@ -171,6 +190,13 @@ Turned into rules that hold for any number of landmarks, so that the next tasks 
 | speed: our own landmark models go last … | waited for any filter | waits for the plain building under the model to go |
 
 `tests/cyprus-3d/page.js`: `files` may hold a model (a Buffer); an address in an error message loses its token before it is kept.
+
+### Review regressions
+
+- A stalled file could block a different town for up to 20 seconds. The loader waits only for downloads still wanted, and the test returns to the first town too.
+- A single-storey yard had upstairs windows above the roof. Staggered balconies on a rectangular tower were identical to continuous bands. Both cases now have geometry checks.
+- ONE's roof reached 168.356 m, not 170 m. The slant now runs across the actual top slab; the rebuilt GLB reaches 170 m (87,152 bytes). The other three L0 shapes are unchanged.
+- Source validation checks the whole Wikipedia domain, including subdomains and a trailing DNS dot. Unrelated domains ending in the same letters are allowed; a malformed host is a validation error rather than a traceback.
 
 ## 6. What the next agents must watch out for
 

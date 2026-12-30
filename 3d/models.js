@@ -44,9 +44,9 @@
   const place = (look = true) => {                   // one step: what is far away goes, and the next handful is asked for. `look`: also look for Mapbox's buildings under the models
     const source = ready && map.getSource('models'); if (!source || !L.items) return;
     const want = wanted(), there = standing(), now = performance.now(), coming = sent.filter(m => !there.has(m.id) && !m.failed);
-    if (coming.length && want.length) {              // a handful is on its way. To ask for anything else now would stop it and start it again
+    if (coming.some(m => want.includes(m))) {       // don't restart a wanted download, but never wait for a town we have left
       if (now - sentAt < PATIENCE) { later(); return settle(want, there, look); }
-      for (const m of coming) m.failed = true;       // a file that does not come must not hold up the others for ever. Its plain building stays; the switch tries again
+      for (const m of coming) if (want.includes(m)) m.failed = true;       // the switch retries timed-out models
       return place(look);
     }
     // The handful stands, but the map has not drawn it yet, and the first picture of a model is the expensive one: it goes to the graphics chip then. Without this wait

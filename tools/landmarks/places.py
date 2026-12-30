@@ -53,8 +53,16 @@ def inside(c, ring):
     return is_in
 
 
+def host(url):
+    try:
+        return (urllib.parse.urlparse(url).hostname or "").rstrip(".")
+    except ValueError:
+        return ""
+
+
 def wikipedia(url):
-    return urllib.parse.urlparse(url).hostname.endswith("wikipedia.org")
+    name = host(url)
+    return name == "wikipedia.org" or name.endswith(".wikipedia.org")
 
 
 def fields(x):
@@ -67,7 +75,7 @@ def fields(x):
         bad.append("not on the island")
     if not (isinstance(view, list) and len(view) == 3 and 8 <= view[0] <= 18 and 0 <= view[1] <= 80 and -180 <= view[2] <= 360):
         bad.append("view")
-    if not x["source"].startswith("https://"):
+    if not x["source"].startswith("https://") or not host(x["source"]):
         bad.append("source")
     if not WORDS[0] <= len(x["text"].split()) <= WORDS[1]:
         bad.append(f"{len(x['text'].split())} words")

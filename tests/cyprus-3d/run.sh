@@ -9,6 +9,7 @@ if [ -d 3d ]; then
   while IFS= read -r f; do node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$f"; done < <(find 3d -name '*.json')
 fi
 node tests/cyprus-3d/bus-review.js
+python3 tests/cyprus-3d/places-test.py
 # The kinds of building (tools/landmarks/kinds.py) are made with Blender. Without it no landmark can be built or checked.
 BLENDER="$WORK/blender/bin/python"
 [ -x "$BLENDER" ] || { echo "No Blender at $WORK/blender. Run: bash ~/cyprus-3d-agent-kit/setup-blender.sh"; exit 1; }

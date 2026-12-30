@@ -40,6 +40,14 @@ def size(s): return (max(p[2] for p in s.points), max(max(p[0] for p in s.points
 def check(kind, out, pictures=None):
     (high, wide), make = MADE[kind]; wrong = []
     a, again, other = make('made-up ' + kind), make('made-up ' + kind), make('another ' + kind)
+    if kind == 'yard':
+        one = kinds.yard(box(30, 24), box(16, 10), 'one floor', floors=1, high=4.2, chimneys=False)
+        if any(one.points[i][2] > 4.2 for face, material in zip(one.faces, one.names) if material in PLAIN for i in face):
+            wrong.append('a single-storey inn has windows floating above the roof')
+    if kind == 'block':
+        build = lambda pattern: kinds.tower(box(24, 16), 'same tower', 12, 50, pattern=pattern)
+        if build('stagger').points == build('bands').points:
+            wrong.append('staggered balconies are identical to continuous bands on a rectangular tower')
     if not same(a, again): wrong.append('built twice for the same name, it is not the same building')
     if same(a, other): wrong.append('two buildings of this kind are copies of each other')
     used = sorted(set(a.names) & set(a.look))
@@ -47,6 +55,8 @@ def check(kind, out, pictures=None):
     if all(abs(x - y) < .05 for x, y in zip(size(a), size(other))) and len(a.points) == len(other.points) and all(math.dist(p, q) < .05 for p, q in zip(a.points, other.points)):
         wrong.append('two buildings of this kind have the same proportions')
     top, across = size(a)
+    if kind == 'tower' and abs(top - 170) > .01:
+        wrong.append(f'tapered tower requested at 170 m ends at {top:.3f} m')
     if top < high or across < wide: wrong.append(f'{top:.1f} m high and {across:.1f} m wide: that is no {kind}')
     if min(p[2] for p in a.points) > -1: wrong.append('it does not reach under the ground, and would float on a slope')
     for k in used:
