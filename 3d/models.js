@@ -4,48 +4,85 @@
 {
   const L = LAYERS.models = {name: 'Landmarks in 3D', on: true, ids: ['models-wall', 'models-hit', 'models-names'], colour: '#e7c184', note: 'our own models, simplified'};
   // the layer `models` itself is not among the ids: the map library cannot be asked what lies under the mouse in it, and it is emptied when the switch is off
-  const FROM = 13.2, REACH = 7000, here = file => new URL('3d/' + file, location.href.split('#')[0]).href;
-  let asked = null, placed = '', gone = new Set();
+  /* ---------- which models stand, and in which order they come ----------
+     With ten landmarks every model near the middle of the map could come at once. With 150, some 55 of them inside the walls of Nicosia, the rule is:
+     - the nearest first: at most MOST at once (90, on a phone 30, fewer with each step of 3d/speed.js), within REACH of the middle of the map. The reach shrinks as the map comes closer,
+       because less of the land is in the picture then: 7 km up to zoom 14, half of it with each zoom, never under 2.5 km;
+     - a small one (under 25 m wide and under 20 m high) only from zoom 15: from farther away it is a few pixels, and Mapbox's plain building does as well;
+     - a few at a time (FEW), the next handful when the last one stands, so that the picture does not jerk. A large one comes before a small one up to twice as far away;
+     - what is far away goes. A model that stands stays a little longer (STAY times the reach), so that it does not come and go at the edge;
+     - until a model stands, and when it is not loaded, Mapbox's plain building stays in its place: only under a model that stands is it taken out. */
+  const FROM = 13.2, CLOSE = 15, REACH = 7000, LEAST = 2500, STAY = 1.3, MOST = SMALL ? 30 : 90, FEW = SMALL ? 2 : 4, PAUSE = 150, PATIENCE = 20000;
+  const here = file => new URL('3d/' + file, location.href.split('#')[0]).href;
+  let asked = null, placed = '', sent = [], sentAt = 0, timer = 0, under = '';
+  const wide = m => {                                // the longer side of the box round its outline, laid along its longest wall, in metres
+    const r = m.hide[0], k = Math.cos(m.lat * Math.PI / 180); let long = 0, ux = 1, uy = 0;
+    r.forEach((p, i) => { const q = r[(i + 1) % r.length], x = (q[0] - p[0]) * k, y = q[1] - p[1], d = Math.hypot(x, y); if (d > long) { long = d; ux = x / d; uy = y / d; } });
+    const a = r.map(p => p[0] * k * ux + p[1] * uy), b = r.map(p => p[1] * ux - p[0] * k * uy);
+    return Math.max(Math.max(...a) - Math.min(...a), Math.max(...b) - Math.min(...b)) / METRE;
+  };
   const load = () => asked ??= get('3d/models.json').then(d => {
-    L.items = [...d.models, ...d.walls].map(m => ({...m, lon: m.at[0], lat: m.at[1]})); L.lost = false;
-    fill(); place(); rows(); document.dispatchEvent(new Event('layers-refreshed'));
+    L.items = [...d.models, ...d.walls].map(m => ({...m, lon: m.at[0], lat: m.at[1]}));
+    for (const m of L.items) if (m.hide) m.small = wide(m) < 25 && m.high < 20;
+    L.lost = false; fill(); place(); rows(); document.dispatchEvent(new Event('layers-refreshed'));
   }).catch(() => { asked = null; L.lost = !L.items; L.note = L.lost ? undefined : L.note; rows(); });
   const far = m => { const c = map.getCenter(); return Math.hypot((m.lon - c.lng) * Math.cos(c.lat * Math.PI / 180), m.lat - c.lat) / METRE; };
+  L.most = () => L.on ? Math.round(MOST * [1, 5 / 6, 2 / 3, 1 / 2, 1 / 3, 0][SPEED.level]) : 0;      // 90, 75, 60, 45, 30 and none; on a phone 30, 25, 20, 15, 10 and none
+  const standing = () => new Set((map.getSource('models')?.getModels?.() || []).map(m => m.id));       // the models that are really there, as the map library says
+  L.standing = () => [...standing()];
+  /* The models that should stand now, in the order in which they come. */
+  const wanted = L.wanted = () => {
+    const z = map.getZoom(), most = L.most(); if (!L.items || !most || z < FROM) return [];
+    const reach = Math.min(REACH, Math.max(LEAST, REACH * 2 ** (14 - z))), there = standing();
+    return L.items.filter(m => m.hide && !m.failed && (z >= CLOSE || !m.small)).map(m => [far(m), m]).filter(([d, m]) => d < reach * (there.has(m.id) ? STAY : 1))
+      .sort((a, b) => a[0] - b[0]).slice(0, most).sort((a, b) => a[0] * (a[1].small ? 2 : 1) - b[0] * (b[1].small ? 2 : 1)).map(([, m]) => m);
+  };
 
   /* by night the windows are lit and the stone stands in floodlight. That is decoration, like the windows of the houses */
   const NIGHT = {day: [0, 0], dawn: [.45, .05], dusk: [.9, .14], night: [1, .3]};
-  const place = () => {                              // the models near the middle of the map, dressed for the hour
+  const later = () => { clearTimeout(timer); timer = setTimeout(() => place(false), PAUSE); };
+  const place = (look = true) => {                   // one step: what is far away goes, and the next handful is asked for. `look`: also look for Mapbox's buildings under the models
     const source = ready && map.getSource('models'); if (!source || !L.items) return;
-    const near = L.on && SPEED.level < 5 && map.getZoom() >= FROM ? L.items.filter(m => m.hide && far(m) < REACH) : [], key = near.map(m => m.id) + preset();
+    const want = wanted(), there = standing(), now = performance.now(), coming = sent.filter(m => !there.has(m.id) && !m.failed);
+    if (coming.length && want.length) {              // a handful is on its way. To ask for anything else now would stop it and start it again
+      if (now - sentAt < PATIENCE) { later(); return settle(want, there, look); }
+      for (const m of coming) m.failed = true;       // a file that does not come must not hold up the others for ever. Its plain building stays; the switch tries again
+      return place(look);
+    }
+    const list = [...want.filter(m => there.has(m.id)), ...want.filter(m => !there.has(m.id)).slice(0, FEW)], key = list.map(m => m.id).sort() + preset();
     if (key !== placed) {
       const [lit, flood] = NIGHT[preset()];
-      placed = key;
-      source.setModels(Object.fromEntries(near.map(m => [m.id, {uri: here(`models/${m.id}.glb`), position: m.at, orientation: [0, 0, 0],
+      placed = key; sent = list; sentAt = now;
+      source.setModels(Object.fromEntries(list.map(m => [m.id, {uri: here(`models/${m.id}.glb`), position: m.at, orientation: [0, 0, 0],
         materialOverrides: {window: {'model-color': '#ffcf87', 'model-color-mix-intensity': lit ? 1 : 0, 'model-emissive-strength': lit}, body: {'model-emissive-strength': flood}}}])));
     }
-    clear(near);
+    if (list.some(m => !there.has(m.id))) later();
+    settle(want, standing(), look);
   };
 
-  /* Mapbox's buildings under a model: their numbers are found once, when their tile is there, and stay out from then on */
+  /* Mapbox's buildings under a model: their numbers are found once, when their tile is there. They stay out while the model stands, and are back when it is not there */
   const inside = (x, y, ring) => { let is = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [a, b] = ring[i], [c, d] = ring[j]; if (b > y !== d > y && x < (c - a) * (y - b) / (d - b) + a) is = !is; } return is; };
-  const leave = () => {                           // without the layer, the plain buildings come back
-    const filter = L.on && SPEED.level < 5 && gone.size ? ['all', BUILT, ['!', ['in', ['id'], ['literal', [...gone]]]]] : BUILT;
-    const cut = L.on && SPEED.level < 5 ? 'visible' : 'none';
-    if (map.getLayer('models-clip') && map.getLayoutProperty('models-clip', 'visibility') !== cut) map.setLayoutProperty('models-clip', 'visibility', cut);
-    if (JSON.stringify(filter) === JSON.stringify(HOUSES.filter || BUILT)) return;
-    HOUSES.filter = filter; HOUSES.made = '';
-    map.getLayer('blocks') && map.setFilter('blocks', filter); housesSoon();
-  };
-  const clear = (near) => {
-    const wanted = near.filter(m => !m.clear && far(m) < 1500);
-    if (wanted.length && map.getZoom() >= 14 && map.isSourceLoaded('streets')) {
+  const settle = (want, there, look) => {
+    const todo = look ? want.filter(m => !m.under && far(m) < 1500) : [];
+    if (todo.length && map.getZoom() >= 14 && map.isSourceLoaded('streets')) {
       for (const f of map.querySourceFeatures('streets', {sourceLayer: 'building', filter: BUILT})) {
         const all = (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).flatMap(p => p[0]), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
         const x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2;
-        for (const m of wanted) if (Math.abs(x - m.lon) < .003 && Math.abs(y - m.lat) < .003 && m.hide.some(r => inside(x, y, r))) { gone.add(f.id); m.clear = true; }
+        for (const m of todo) if (Math.abs(x - m.lon) < .003 && Math.abs(y - m.lat) < .003 && m.hide.some(r => inside(x, y, r))) (m.under ||= new Set()).add(f.id);
       }
     }
-    leave();
+    leave(there);
+  };
+  const leave = (there = standing()) => {            // without the layer, or without the model, the plain buildings are there
+    const on = L.on && SPEED.level < 5, up = on ? (L.items || []).map((m, i) => [m, i]).filter(([m]) => there.has(m.id)) : [], gone = [...new Set(up.flatMap(([m]) => [...m.under || []]))].sort((a, b) => a - b);
+    const filter = gone.length ? ['all', BUILT, ['!', ['in', ['id'], ['literal', gone]]]] : BUILT, cut = on ? 'visible' : 'none', key = up.map(([, i]) => i).join();
+    if (map.getLayer('models-clip')) {
+      if (map.getLayoutProperty('models-clip', 'visibility') !== cut) map.setLayoutProperty('models-clip', 'visibility', cut);
+      if (key !== under) { under = key; map.setFilter('models-clip', ['in', ['get', 'i'], ['literal', up.map(([, i]) => i)]]); }       // what the basemap draws is cut out only where a model stands
+    }
+    if (JSON.stringify(filter) === JSON.stringify(HOUSES.filter || BUILT)) return;
+    HOUSES.filter = filter; HOUSES.made = '';
+    map.getLayer('blocks') && map.setFilter('blocks', filter); housesSoon();
   };
 
   /* the walls follow the ground, which one rigid model could not */
@@ -71,18 +108,21 @@
     add({id: 'models-hit', slot: 'middle', type: 'fill-extrusion', source: 'models-hit', minzoom: FROM, paint: {'fill-extrusion-height': ['get', 'high'], 'fill-extrusion-opacity': 0}});           // unseen: what a click finds
     // The basemap draws something of its own where a building stands, even with its buildings switched off: a low block, and a model for some well-known ones. It showed in the
     // yard of Larnaca Castle and around the church of Kiti, dark at night. This takes it out inside the outline of each model, and Mapbox's trees with it. Our own layers stay.
-    add({id: 'models-clip', type: 'clip', source: 'models-hit', minzoom: FROM, layout: {'clip-layer-types': ['model'], 'clip-layer-scope': ['basemap']}});
+    add({id: 'models-clip', type: 'clip', source: 'models-hit', minzoom: FROM, filter: ['in', ['get', 'i'], ['literal', []]], layout: {'clip-layer-types': ['model'], 'clip-layer-scope': ['basemap']}});
     add({id: 'models-names', type: 'symbol', source: 'models-names', minzoom: 11.6, layout: {'text-field': ['get', 'name'], 'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 11, 17, 14], 'text-max-width': 9, 'text-anchor': 'bottom'},
       paint: {'symbol-z-offset': ['get', 'up'], 'text-color': L.colour, 'text-halo-color': css('--bg'), 'text-halo-width': 1.4, 'text-emissive-strength': 1, 'text-occlusion-opacity': .3}});
-    placed = ''; HOUSES.filter = null; fill();
-    if (!wired) { wired = true; for (const type of ['idle', 'moveend']) map.on(type, () => { if (map.getZoom() > 10.5) load(); place(); }); }
+    placed = ''; under = ''; sent = []; HOUSES.filter = null; fill();       // after a change of look the map has forgotten everything, the models too
+    if (!wired) {
+      wired = true; for (const type of ['idle', 'moveend']) map.on(type, () => { if (map.getZoom() > 10.5) load(); place(); });
+      map.on('error', e => { const id = /^Could not load model (\S+) from/.exec(e.error?.message || '')?.[1], m = id && sent.find(m => m.id === id); if (m) { m.failed = true; later(); } });       // a file that is not there: the others need not wait for it
+    }
     place();
   });
   let wired = false;
   // the last thing the page gives up when the map is too slow (3d/speed.js): the models go, Mapbox's plain buildings come back in their place, the names and the cards stay
   document.addEventListener('speed-changed', () => { if (!L.lost) L.note = SPEED.level < 5 ? 'our own models, simplified' : 'left out, to keep the map smooth'; rows(); if (ready) { place(); leave(); } });
   const glowBefore = glow; glow = () => { glowBefore(); place(); };       // the page calls glow() whenever the light changes
-  L.start = () => { load(); setTimeout(place); };                         // switched on again
+  L.start = () => { for (const m of L.items || []) m.failed = false; load(); setTimeout(place); };       // switched on again: a file that did not come is asked for once more
   $('.layers').addEventListener('click', () => setTimeout(() => { if (ready) { place(); leave(); } }));
 
   CARDS.models = m => card(m.name, m.kind, [['Greek', m.el], ['Turkish', m.tr], ['Known', m.known], ['Estimated', m.guessed], ['Photos', m.photos && m.photos + (m.by ? ' by ' + m.by : '')], ['Outline', 'OpenStreetMap contributors, ODbL']],

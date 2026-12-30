@@ -11,8 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; sys.path.insert(0, str(HERE))
 from shapes import Frame, Shape, anticlockwise, arc, area, bake, fresh, glb, inset, mesh, opening, photograph, triangles, PLAIN  # noqa: E402
-
-FOOT = -4.0                                          # every wall starts this far below the ground: the ground of the map is not level
+from kinds import FOOT, bell_tower, church, gothic, house, minaret, mosque, office, oval, row, tower, watchtower, yard  # noqa: E402, F401  (the common kinds of building, and their parts)
 
 
 def outlines():
@@ -26,7 +25,6 @@ def outlines():
 
 
 OSM = outlines()
-row = lambda a, b, n: [a + (b - a) * (i + .5) / n for i in range(n)]                    # n places evenly along a wall
 
 
 def kolossi():
@@ -47,14 +45,6 @@ def kolossi():
     for p, q, h in (((9, -14), (24, -14), 1.7), ((24, -14), (24, 12), 1.2), ((9, 12), (24, 12), .9), ((-12, -20), (9, -20), 1.4)):
         x0, x1, y0, y1 = min(p[0], q[0]) - .6, max(p[0], q[0]) + .6, min(p[1], q[1]) - .6, max(p[1], q[1]) + .6; s.box(x0, x1, y0, y1, FOOT, h, 'old', at=at)
     return s
-
-
-def minaret(s, x, y, z, high, r, at, balcony=.62):
-    b = z + (high - z) * balcony; tip = high - (high - z) * .16; foot = min(3.4, (high - z) * .12)
-    s.turned([(r * 1.45, z), (r * 1.45, z + foot * .65), (r, z + foot), (r * .96, b - 1.2), (r * 1.75, b), (r * 1.75, b + 1.05), (r * .92, b + 1.05), (r * .86, tip), (r * 1.12, tip), (.06, high - 1.0), (.05, high)], x, y, 'white', 14, at,
-             names=['stone', 'stone', 'stone', 'stone', 'stone', 'stone', 'stone', 'stone', 'lead', 'lead'])
-    a = math.radians(200); w = r * .42                                             # the door to the balcony
-    s.face([at(x + r * .97 * math.cos(a) + w * i * math.sin(a), y + r * .97 * math.sin(a) - w * i * math.cos(a), h) for i, h in ((-1, b + 1.05), (1, b + 1.05), (1, b + 2.6), (-1, b + 2.6))], 'shade')
 
 
 def selimiye():
@@ -304,10 +294,6 @@ def gsp_stadium():
 
 
 # ---------- twelve more: Nicosia and the south coast (task M6) ----------
-def oval(x, z, wide, high, n=10):
-    return [(x + wide / 2 * math.cos(math.tau * k / n), z + high / 2 * math.sin(math.tau * k / n)) for k in range(n)]
-
-
 def famagusta_gate():
     s, at = Shape(), Frame(0, 0, -29.4); a, b, roof = 22.3, 11.9, 5.6               # u runs along the passage, from the town in the north-west out to the moat; v to its left
     w = 3.0; c = b                                                                  # the buttress at each end of the front, and the middle of the front
@@ -457,20 +443,6 @@ def agia_kyriaki():
     return s
 
 
-def bell_tower(s, x, y, half, foot, stages, side, at, cap='lead', lantern=True):
-    """A bell tower on (x, y): a closed foot up to `foot`, then open storeys of the given heights, each a little narrower, an eight-sided lantern and a small dome. Returns its height."""
-    s.box(x - half, x + half, y - half, y + half, FOOT, foot, side, at=at); z = foot
-    for k, h in enumerate(stages):
-        r = half - .18 * (k + 1); s.box(x - r - .2, x + r + .2, y - r - .2, y + r + .2, z - .3, z - .04, side, at=at, floor=True); s.belfry(x, y, r, z, z + h, side, at, wide=r * .95, thick=.45, sill=.7); z += h
-    r = half - .18 * len(stages) - .3
-    if lantern:
-        s.turned([(r, z), (r, z + 2.2), (r + .15, z + 2.2), (r + .15, z + 2.4)], x, y, side, 8, at, start=22.5)
-        for k in range(8): p = Frame(*at(x, y)[:2], math.degrees(math.atan2(at(1, 0)[1] - at(0, 0)[1], at(1, 0)[0] - at(0, 0)[0])) + 45 * k); s.filled(opening(0, z + .4, r * .42, 1.5, 'round', 2), [], lambda a, b, p=p, r=r: p(r * math.cos(math.radians(22.5)) + .03, a, b), 'shade')
-        z += 2.4
-    s.dome(x, y, r + .1, z, r * 1.0, cap, 10, 3, at); s.cross(x, y, z + r, .9, 'white', at)
-    return z + r + .9
-
-
 def faneromeni():
     s, at = Shape(), Frame(0, 0, -16.4); a, b, n = 19.6, 9.7, 4.3                 # u runs to the apse in the east. The nave is 2 n wide
     e = a - 4.0; aisle, nave = 8.2, 12.2                                           # where the apse begins, and how high the walls are
@@ -570,10 +542,28 @@ def archbishops_palace():
     return s
 
 
+# ---------- task L0: four landmarks from kinds.py. One line each says which kind it is and what was seen on photos ----------
+def haydarpasa():                                    # three bays between buttresses, doors in the west and in the south, the minaret at the south-west corner
+    return gothic(OSM['haydarpasa-mosque']['o'][0], 'haydarpasa-mosque', bays=3, high=13.6, minaret_at='sw', tall=27.5, thick=1.35, doors='ws', cap='lime', turret='ne')
+
+
+def iplik_pazari():                                  # the porch of three arches looks north-west, the old minaret with its stone cap stands at the north corner
+    return mosque(OSM['iplik-pazari-mosque']['o'][0], 'iplik-pazari-mosque', roof='tiles', porch_at='nw', arches=3, minaret_at='n', cap='stone', high=6.2, tall=19.5, thick=1.05, wall='lime', porch_wall='stone')
+
+
+def kumarcilar_han():                                # every room shows its vault on the outside; a wooden gallery round the yard; the gate in the south (OpenStreetMap node 5943274766)
+    return yard(OSM['kumarcilar-han']['o'][0], OSM['kumarcilar-han']['i'][0], 'kumarcilar-han', upper='posts', top='vaults', gate=(1.3, -16.8), kind='pointed', high=7.3)
+
+
+def one_limassol():                                  # an oval that swells above its foot and narrows to a slanted top, a balcony all round every floor
+    return tower(OSM['one-limassol']['o'][0], 'one-limassol', 37, 170, foot=(4, 3.0), top=None, pattern='bands', curved=2, belly=lambda t: .84 + .5 * t - .7 * t * t, slant=7)
+
+
 LANDMARKS = {'kolossi': kolossi, 'selimiye': selimiye, 'lala-mustafa': lala_mustafa, 'paphos-castle': paphos_castle, 'lazarus': lazarus, 'tekke': tekke, 'buyuk-han': buyuk_han, 'kyrenia-castle': kyrenia_castle, 'othello': othello, 'gsp-stadium': gsp_stadium,
              'famagusta-gate': famagusta_gate, 'venetian-column': venetian_column, 'paphos-lighthouse': paphos_lighthouse, 'kamares': kamares, 'kourion-theatre': kourion_theatre,
              'larnaca-castle': larnaca_castle, 'limassol-castle': limassol_castle, 'angeloktisti': angeloktisti, 'agia-kyriaki': agia_kyriaki,
-             'faneromeni': faneromeni, 'agia-napa-cathedral': agia_napa, 'archbishops-palace': archbishops_palace}
+             'faneromeni': faneromeni, 'agia-napa-cathedral': agia_napa, 'archbishops-palace': archbishops_palace,
+             'haydarpasa-mosque': haydarpasa, 'iplik-pazari-mosque': iplik_pazari, 'kumarcilar-han': kumarcilar_han, 'one-limassol': one_limassol}
 
 
 # ---------- what the page needs to know ----------
@@ -613,10 +603,20 @@ INFO = {  # name, Greek, Turkish, what it is, height in metres, what is known ab
     'agia-kyriaki': ("Saint Paul's Pillar and Agia Kyriaki", 'Στήλη Αποστόλου Παύλου και Αγία Κυριακή Χρυσοπολίτισσα', 'Aziz Pavlus Sütunu ve Agia Kyriaki Kilisesi',
                      "Church of Agia Kyriaki Chrysopolitissa in the ruins of a much larger early basilica, and the marble stump known as Saint Paul's Pillar", 16, 'Church 30 by 15 m; the pillar stands 58 m north-west of its middle (OpenStreetMap)',
                      'all heights, roofs and windows, the dome and the bell tower; the pillar is drawn 1.85 m high. The columns of the old basilica are not drawn', WIKI + 'Panagia_Chrysopolitissa'),
+    # task L0: built by kinds.py. Each is a kind of building dressed for this one: what was counted on photos stands under `guessed`
+    'haydarpasa-mosque': ('Haydar Pasha Mosque (Saint Catherine)', 'Ναός Αγίας Αικατερίνης (Τέμενος Χαϊδάρ Πασά)', 'Haydarpaşa Camii', 'Gothic church of Saint Catherine from the 14th century, a mosque from 1570, an art gallery today', 28, '21 by 13 m (OpenStreetMap)',
+                          'all heights (walls 13.6 m, minaret 27.5 m); three windows a side between buttresses, the doors in the west and the south, an apse of five sides, the room beside it, and the minaret at the south-west corner, as seen on photos', WIKI + 'Haydar_Pasha_Mosque'),
+    'iplik-pazari-mosque': ('İplik Pazarı Mosque', 'Τέμενος Ιπλίκ Παζαρί', 'İplik Pazarı Camii', 'Mosque of the 19th century, rebuilt in the British time. Its older minaret is one of very few in Cyprus with a cap of stone', 20, '16 by 10 m (OpenStreetMap)',
+                            'all heights (hall 6.2 m, minaret 19.5 m), the tiled roof and the windows; the porch of three arches in the north-west and the minaret beside it, as seen on photos', WIKI + '%C4%B0plik_Pazar%C4%B1_Mosque'),
+    'kumarcilar-han': ("Gamblers' Inn", 'Χάνι των Κουμαρτζήδων', 'Kumarcılar Hanı', 'Inn of two floors round a yard, thought to date from the end of the 17th century and much smaller than the Great Inn nearby', 9, '34 by 26 m, yard 23 by 16 m (OpenStreetMap)',
+                       'all heights; how many rooms there are, their vaults and chimneys; the arches of the yard and the wooden gallery above them, as seen on photos. The gate is where OpenStreetMap marks an entrance, in the south', WIKI + 'Kumarcilar_Han'),
+    'one-limassol': ('ONE Limassol', 'ONE Λεμεσός', 'ONE Limasol', 'Residential tower in Limassol, built from 2017 to 2021', 170, 'Height 170 m. 37 floors above ground (Council on Tall Buildings and Urban Habitat); Wikipedia and OpenStreetMap count 38. Outline 25 by 21 m (OpenStreetMap)',
+                     'the oval plan and how the tower swells and narrows, as seen on photos (OpenStreetMap draws a box); the height of a floor, the balconies, the slanted top, and four floors for the lower building. Which windows are lit at night is made up', WIKI + 'One_Limassol'),
 }
 VIEWS = {  # where Blender's two pictures are taken from, if south-west and north-east do not show the front: east, north, and how near (1 is the usual distance)
     'famagusta-gate': ((-.95, .45, 1.3), (.9, -.35, 1.1)), 'kamares': ((.45, -.6, .32), (-.6, .25, .5)), 'agia-kyriaki': ((-.75, -.8, .3), (.8, .7, .3)), 'archbishops-palace': ((.9, -.5), (-.6, .8)), 'agia-napa-cathedral': ((-.9, -.3), (.6, .8)), 'faneromeni': ((-.8, -.6), (.9, .2)),
     'larnaca-castle': ((.6, -.9), (-.5, .9)),
+    'haydarpasa-mosque': ((-.55, -.9), (.9, .45)), 'iplik-pazari-mosque': ((-.75, .75), (.8, -.6)), 'kumarcilar-han': ((.25, -.95), (-.7, .75)), 'one-limassol': ((-.7, -.75), (.8, .55, .45)),
 }
 HIDE = {'gsp-stadium': [[(-150, -64), (-150, 24), (-60, 24), (-52, -64)]]}               # more buildings that a model stands for, besides its own outline
 WALLS = {  # the ring, how high it is drawn, how thick, the places where a street passes (metres from the anchor, half its width), and the texts
@@ -682,8 +682,8 @@ def main():
     out = ROOT / '3d/models'; out.mkdir(parents=True, exist_ok=True)
     for name in wanted:
         fresh(); shape = LANDMARKS[name](); o = mesh(shape, name)
-        picture = bake(o, int(os.environ.get('BAKE', 1024)))
-        size, count = glb(out / f'{name}.glb', triangles(o), picture, looks={'window': (PLAIN['window'], .25, 0, 0)})
+        picture = bake(o, int(os.environ.get('BAKE', getattr(shape, 'skin', 1024))))                       # a building from kinds.py asks for a skin of 512 pixels
+        size, count = glb(out / f'{name}.glb', triangles(o), picture, looks={k: (v, .25, 0, 0) for k, v in PLAIN.items()})
         print(f'{name:16} {count:6,} triangles {size / 1024:6.0f} KB', flush=True)
         if pictures:
             pictures.mkdir(parents=True, exist_ok=True); from PIL import Image

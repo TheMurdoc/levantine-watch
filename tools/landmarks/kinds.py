@@ -1,0 +1,525 @@
+"""Buildings of the kinds that Cyprus has many of, for build.py: a function takes the outline of a building and a few measures, and gives a `Shape`.
+
+    church      one aisle or three; vault, gable or domes on drums; apse; porch with arches on any side; belfry on the front or at a corner
+    gothic      Gothic church: buttresses, tall pointed windows, an apse with several sides; whole, or a ruin with broken walls and no roof; a minaret if it became a mosque
+    mosque      hall with one dome, several, or a tiled roof; porch with arches; a minaret with one or two balconies at any corner, or none
+    yard        wings round a yard with arcades on one or two floors, for inns and monasteries; gate and chimneys
+    house       town house: two floors, stone below and plaster above, shutters, a closed wooden balcony on brackets over the street, tiles with wide eaves, a yard wall
+    office      office of the British time: dressed stone, arcade, cornice, flags of no country
+    tower       tower block: floors as slabs, balconies in a pattern, glass between them, a lower building at its foot, plant room or garden on top; any outline, also curved
+    watchtower  sloping foot, corbels, parapet or battlements, a door high up
+
+How an outline is laid out (`Lay`): its frame comes from its longest side. `u` runs along that side and `v` to the left of it; length and width are the box round the outline in
+that frame, and the middle of the box is the origin. Sides and corners are named by the compass ('n', 'se', ...): the nearest side or corner of the box is taken.
+
+Each building is under 1,500 triangles and, with its skin of 512 pixels, under 100 KB. The colours are the stone, plaster and tiles of Cyprus: warm, not grey.
+Two buildings of one kind do not look like copies: `Look` draws colour, stains and proportions from the name of the building, so they are always the same for the same building.
+A window is `window` (the page lights it at night) or `pane` (it stays dark), so that a tower has an uneven pattern of lit windows.
+What these functions draw is a kind of building, not this building: say in `INFO` what was measured and what was estimated."""
+import colorsys, math, random, zlib
+
+from shapes import Frame, Shape, STONE, anticlockwise, arc, area, inset, opening
+
+FOOT = -4.0                                          # every wall starts this far below the ground: the ground of the map is not level
+HERE = Frame()
+COMPASS = {'e': 0, 'ne': 45, 'n': 90, 'nw': 135, 'w': 180, 'sw': 225, 's': 270, 'se': 315}
+WEATHERED = ('stone', 'old', 'ochre', 'cream', 'pale', 'plaster', 'lime', 'rubble', 'white', 'slabs', 'terrace', 'tiles', 'concrete')       # surfaces that the rain stains
+row = lambda a, b, n: [a + (b - a) * (i + .5) / n for i in range(n)]                    # n places evenly along a wall
+grow = lambda ring, by: inset(ring, -by)
+
+
+# ---------- what makes one building differ from the next of its kind ----------
+class Look:
+    """Numbers drawn from the name of a building: always the same for the same name, different for another."""
+    def __init__(self, name):
+        self.name, self.r = name, random.Random(zlib.crc32(name.encode('utf-8')))
+
+    def near(self, x, by=.07):
+        return x * (1 + self.r.uniform(-by, by))
+
+    def pick(self, *choices):
+        return choices[int(self.r.random() * len(choices))]
+
+    def lit(self, share):
+        """The name of a window: `share` of them are lit at night."""
+        return 'window' if self.r.random() < share else 'pane'
+
+
+def tint(code, hue, light, sat):
+    h, l, s = colorsys.rgb_to_hls(*(int(code[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+    return '#' + ''.join(f'{round(255 * c):02x}' for c in colorsys.hls_to_rgb((h + hue) % 1, min(.97, max(.03, l * (1 + light))), min(1, max(0, s * (1 + sat)))))
+
+
+def start(name, skin=512, **own):
+    """A new shape and its `Look`. Every surface gets this building's own shade and stains. own: plaster='#e8cfa0' paints a surface in a colour of your choice."""
+    s, look = Shape(), Look(name); s.look, s.skin = {}, skin
+    for key, (a, b, stones) in STONE.items():
+        if key in own: a, b = own[key], tint(own[key], 0, -.07, 0)
+        shift = (look.r.uniform(-.012, .012), look.r.uniform(-.045, .045), look.r.uniform(-.12, .12))
+        s.look[key] = (tint(a, *shift), tint(b, *shift), stones, .12, {'seed': look.r.uniform(1, 90), 'stain': look.r.uniform(.3, .65) if key in WEATHERED else 0.0})
+    return s, look
+
+
+# ---------- the outline ----------
+class Lay:
+    """An outline laid along its longest side. at: its frame; long, wide: the box round it; ring: the outline in that frame; turn: the direction of u in degrees.
+    u='e' turns the frame so that u points to the compass side nearest east (four choices, a quarter turn apart); with along=True only the two along the longest side.
+    front='s' turns it so that the side v = -wide / 2 looks south: the front of a house or an office, with u running along the street."""
+    def __init__(self, ring, u=None, front=None, along=False):
+        ring = anticlockwise(ring); i = max(range(len(ring)), key=lambda i: math.dist(ring[i - 1], ring[i])); (x0, y0), (x1, y1) = ring[i - 1], ring[i]
+        base = math.degrees(math.atan2(y1 - y0, x1 - x0)); want = COMPASS[u] if u else COMPASS[front] + 90 if front else None
+        if want is None: turn = (base + 90) % 180 - 90                                       # no wish: u looks into the eastern half
+        else: turn = max((base + k * 90 for k in ((0, 2) if along else range(4))), key=lambda d: math.cos(math.radians(d - want)))
+        c, n = math.cos(math.radians(turn)), math.sin(math.radians(turn)); us, vs = [x * c + y * n for x, y in ring], [y * c - x * n for x, y in ring]
+        um, vm = (min(us) + max(us)) / 2, (min(vs) + max(vs)) / 2
+        self.turn, self.long, self.wide = turn, max(us) - min(us), max(vs) - min(vs); self.at = Frame(um * c - vm * n, um * n + vm * c, turn)
+        self.ring = [(a - um, b - vm) for a, b in zip(us, vs)]; self.map = ring
+
+    def side(self, name):
+        """Which side of the box looks that way: 'e' (u = +long / 2), 'n' (v = +wide / 2), 'w' or 's', in the frame's own terms."""
+        return 'enws'[round((COMPASS[name] - self.turn) / 90) % 4]
+
+    def corner(self, name):
+        """The corner of the box nearest that compass corner, as two signs for u and v."""
+        a = math.radians(COMPASS[name] - self.turn)
+        return (1 if math.cos(a) > 0 else -1), (1 if math.sin(a) > 0 else -1)
+
+
+def edge(side, u0, u1, v0, v1):
+    """The wall on that side of a box, from its left end to its right end as seen from outside."""
+    return {'s': ((u0, v0), (u1, v0)), 'e': ((u1, v0), (u1, v1)), 'n': ((u1, v1), (u0, v1)), 'w': ((u0, v1), (u0, v0))}[side]
+
+
+def simpler(ring, most):
+    """The outline with at most `most` corners: the corner that matters least goes first."""
+    ring = list(ring)
+    while len(ring) > most:
+        i = min(range(len(ring)), key=lambda i: abs(area([ring[i - 1], ring[i], ring[(i + 1) % len(ring)]])))
+        ring.pop(i)
+    return ring
+
+
+# ---------- parts ----------
+def face(s, p, q, outline, holes=(), at=HERE, side='stone', deep=0.0, back=None):
+    """One side of a wall from p to q (its outside is on the right of that way), of any outline given as (along, height), with holes.
+    deep: how far the sides of the holes go in. back: what closes them there, as a name, or nothing: then something else must stand behind."""
+    (x0, y0), (x1, y1) = p, q; n = math.dist(p, q); ux, uy = (x1 - x0) / n, (y1 - y0) / n
+    layer = lambda d: (lambda a, z: at(x0 + ux * a - uy * d, y0 + uy * a + ux * d, z)); front, far = layer(0), layer(deep); holes = [anticlockwise(h) for h in holes]
+    s.filled(anticlockwise(outline), holes, front, side)
+    for h in holes if deep else ():
+        for i in range(len(h)): a, b = h[i], h[(i + 1) % len(h)]; s.face([front(*a), front(*b), far(*b), far(*a)], side)
+        if back: s.filled(h, [], far, back)
+
+
+def panes(s, p, q, holes, at=HERE, name='window', out=.04):
+    """Windows or doors laid flat on the wall from p to q, a few centimetres in front of it. They cost a tenth of a real opening. name: one, or one for each."""
+    (x0, y0), (x1, y1) = p, q; n = math.dist(p, q); ux, uy = (x1 - x0) / n, (y1 - y0) / n
+    for k, h in enumerate(holes): s.filled(anticlockwise(h), [], lambda a, z: at(x0 + ux * a + uy * out, y0 + uy * a - ux * out, z), name if isinstance(name, str) else name[k])
+
+
+def shuttered(s, p, q, places, z, wide, high, at, look, shut=.3, lit=.6):
+    """Windows with wooden shutters: open ones stand beside the glass, closed ones cover it."""
+    for m in places:
+        if look.r.random() < shut: panes(s, p, q, [opening(m, z, wide, high, 'flat')], at, 'shutter')
+        else: panes(s, p, q, [opening(m, z, wide * .56, high, 'flat'), opening(m - wide * .53, z, wide * .46, high, 'flat'), opening(m + wide * .53, z, wide * .46, high, 'flat')], at, [look.lit(lit), 'shutter', 'shutter'])
+
+
+def base(s, ring, at=HERE, name='old', holes=()):
+    """The foot under the whole outline, down into the ground."""
+    s.prism(ring, FOOT, .02, name, holes=holes, at=at)
+
+
+def minaret(s, x, y, z, high, r, at, balcony=.62, balconies=1, cap='lead', corners=14, side='stone'):
+    """A minaret on (x, y) from z up to `high`, r thick: a foot, a shaft, one or two balconies and a pointed cap of lead, or of stone (cap='stone') as on a few in Cyprus."""
+    b = z + (high - z) * balcony; tip = high - (high - z) * .16; foot = min(3.4, (high - z) * .12)
+    line = [(r * 1.45, z), (r * 1.45, z + foot * .65), (r, z + foot), (r * .96, b - 1.2), (r * 1.75, b), (r * 1.75, b + 1.05), (r * .92, b + 1.05)]
+    if balconies > 1: c = b + (tip - b) * .52; line += [(r * .9, c - 1.0), (r * 1.55, c), (r * 1.55, c + .95), (r * .88, c + .95)]
+    line += [(r * .86, tip), (r * 1.12, tip), (.06, high - 1.0), (.05, high)]
+    s.turned(line, x, y, 'white', corners, at, names=[side] * (len(line) - 3) + [cap if cap != 'stone' else side] * 2)
+    a = math.radians(200); w = r * .42                                             # the door to the balcony
+    s.face([at(x + r * .97 * math.cos(a) + w * i * math.sin(a), y + r * .97 * math.sin(a) - w * i * math.cos(a), h) for i, h in ((-1, b + 1.05), (1, b + 1.05), (1, b + 2.6), (-1, b + 2.6))], 'shade')
+
+
+def bell_tower(s, x, y, half, foot, stages, side, at, cap='lead', lantern=True):
+    """A bell tower on (x, y): a closed foot up to `foot`, then open storeys of the given heights, each a little narrower, an eight-sided lantern and a small dome. Returns its height."""
+    s.box(x - half, x + half, y - half, y + half, FOOT, foot, side, at=at); z = foot
+    for k, h in enumerate(stages):
+        r = half - .18 * (k + 1); s.box(x - r - .2, x + r + .2, y - r - .2, y + r + .2, z - .3, z - .04, side, at=at, floor=True); s.belfry(x, y, r, z, z + h, side, at, wide=r * .95, thick=.45, sill=.7); z += h
+    r = half - .18 * len(stages) - .3
+    if lantern:
+        s.turned([(r, z), (r, z + 2.2), (r + .15, z + 2.2), (r + .15, z + 2.4)], x, y, side, 8, at, start=22.5)
+        for k in range(8): p = Frame(*at(x, y)[:2], math.degrees(math.atan2(at(1, 0)[1] - at(0, 0)[1], at(1, 0)[0] - at(0, 0)[0])) + 45 * k); s.filled(opening(0, z + .4, r * .42, 1.5, 'round', 2), [], lambda a, b, p=p, r=r: p(r * math.cos(math.radians(22.5)) + .03, a, b), 'shade')
+        z += 2.4
+    s.dome(x, y, r + .1, z, r * 1.0, cap, 10, 3, at); s.cross(x, y, z + r, .9, 'white', at)
+    return z + r + .9
+
+
+def oval(x, z, wide, high, n=10):
+    return [(x + wide / 2 * math.cos(math.tau * k / n), z + high / 2 * math.sin(math.tau * k / n)) for k in range(n)]
+
+
+def arcade(s, p, q, z0, z1, n, at, side, kind='round', thick=.6, rim=None):
+    """A wall that stands free from p to q with n arches right through it: the front of a porch. The arches are as high as the wall allows."""
+    length = math.dist(p, q); bay = length / n; wide = bay * .74
+    s.slab(p, q, [(0, z0), (length, z0), (length, z1), (0, z1)], side, thick, [opening(m, z0, wide, z1 - z0 - .75, kind, 2) for m in row(0, length, n)], at=at, rim=rim)
+
+
+def porch(s, side, n, depth, high, box, at, wall, roof, kind='round', ends=True):
+    """A porch along one side of a box (u0, u1, v0, v1), `depth` in front of it: n arches at the front, one at each end, and a roof that leans against the wall (tiles) or lies flat."""
+    p, q = edge(side, *box); ux, uy = (q[0] - p[0]) / math.dist(p, q), (q[1] - p[1]) / math.dist(p, q); out = (uy * depth, -ux * depth)
+    a, b = (p[0] + out[0], p[1] + out[1]), (q[0] + out[0], q[1] + out[1])
+    arcade(s, a, b, 0, high, n, at, wall, kind)
+    if ends: arcade(s, p, (a[0] + ux * .6, a[1] + uy * .6), 0, high, 1, at, wall, kind, thick=.5); arcade(s, (b[0] - ux * .6, b[1] - uy * .6), q, 0, high, 1, at, wall, kind, thick=.5)
+    lift = .9 if roof == 'tiles' else 0; o = .35 if roof == 'tiles' else 0
+    s.face([at(a[0] + out[0] / depth * o, a[1] + out[1] / depth * o, high + .05 - o * lift / depth), at(b[0] + out[0] / depth * o, b[1] + out[1] / depth * o, high + .05 - o * lift / depth), at(*q, high + .05 + lift), at(*p, high + .05 + lift)], roof)
+    for c, d, turned in ((p, a, False), (b, q, True)) if lift else ():                           # the two ends under a leaning roof
+        tri = [at(*c, high), at(*d, high), at(*(c if not turned else d), high + .05 + lift)]; s.face(tri if turned else tri[::-1], wall)
+    s.prism([p, q, b, a], FOOT, .12, 'old', at=at)                                          # its floor
+
+
+# ---------- the kinds ----------
+def church(ring, name, aisles=1, roof='vault', domes=1, apse='e', porch_at=None, arches=5, belfry='front', high=None, bays=None, wall=None, cap='tiles'):
+    """An Orthodox church. roof: 'vault', 'gable', or 'domes' (how many: `domes`) on drums. apse: the compass side it looks to. porch_at: 'n', 's' or 'w' side by the compass, with
+    `arches`. belfry: 'front' (an open gable with bells over the door), a compass corner such as 'nw' (a tower), or None.
+
+        church(OSM['agios-x']['o'][0], 'agios-x', aisles=3, roof='domes', domes=2, porch_at='s', belfry='sw')"""
+    lay = Lay(ring, u=apse, along=True); at0, L, W = lay.at, lay.long, lay.wide; s, look = start(name); wall = wall or look.pick('stone', 'stone', 'rubble', 'lime')
+    base(s, lay.ring, at0); w, v0, v1 = -L / 2, -W / 2, W / 2; depth = look.near(3.1); where = porch_at and lay.side(porch_at)
+    if where == 's': v0 += depth
+    if where == 'n': v1 -= depth
+    if where == 'w': w += depth
+    c, b = (v0 + v1) / 2, (v1 - v0) / 2; at = lambda u, v, z=0.0: at0(u, v + c, z)                 # the body of the church, with v = 0 along its middle
+    h = high or look.near(b * (1.15 if aisles == 1 else .95) + 2.4); ra = b * (.62 if aisles == 1 else .4); e = L / 2 - ra; n = b if aisles == 1 else b * .46
+    bays = bays or max(2, round((e - w) / look.near(4.4))); ww = look.near(.85); rise = n * look.near(.5)
+    lights = lambda z, tall: [opening(m, z, ww, tall, 'round', 2) for m in row(0, e - w, bays)]
+    if aisles == 3:
+        low = h * .66
+        for sign in (-1, 1):
+            a0, a1 = sorted((sign * (n - .06), sign * b)); s.box(w, e, a0, a1, 0, low, wall, at=at)
+            s.face([at(w - .2, sign * (b + .3), low - .12), at(e + .2, sign * (b + .3), low - .12), at(e + .2, sign * n, low + (b - n) * .34), at(w - .2, sign * n, low + (b - n) * .34)][::sign], 'tiles')
+            for u, turn in ((w, sign > 0), (e, sign < 0)): tri = [at(u, sign * b, low), at(u, sign * n, low), at(u, sign * n, low + (b - n) * .34)]; s.face(tri if turn else tri[::-1], wall)
+            panes(s, *edge('s' if sign < 0 else 'n', w, e, -b, b), lights(low * .34, low * .4), at)
+        s.box(w, e, -n, n, low - .4, h, wall, 'terrace', at)
+        for side in 'sn': panes(s, *edge(side, w, e, -n, n), lights(low + (b - n) * .34 + .5, max(.8, h - low - (b - n) * .34 - 1.1)), at)
+    else:
+        s.box(w, e, -b, b, 0, h, wall, 'terrace', at)
+        for side in 'sn': panes(s, *edge(side, w, e, -b, b), lights(h * .42, h * .3), at)
+    top = h
+    if roof == 'vault': s.vault(w, e, -n, n, h, rise, 'terrace' if wall != 'rubble' else 'tiles', wall, at); top = h + rise
+    elif roof == 'gable': s.gable(w, e, -n, n, h, rise * .9, 'tiles', wall, at); top = h + rise * .9
+    else:                                                                                    # domes on drums, in a row along the church
+        r = min(n * .78, (e - w) / domes * .4); drum = look.near(r * .75)
+        for u in row(w, e, domes):
+            s.turned([(r, h - .05), (r, h + drum), (r + .2, h + drum), (r + .2, h + drum + .2)], u, 0, wall, 10, at); s.dome(u, 0, r + .05, h + drum + .2, r * .85, cap, 10, 3, at)
+            for k in range(0, 10, 2): p = Frame(*at(u, 0)[:2], lay.turn + 36 * k + 18); s.filled(opening(0, h + drum * .2, r * .3, drum * .62, 'round', 2), [], lambda x, y, p=p, r=r: p(r * math.cos(math.radians(18)) + .04, x, y), 'window')
+            s.cross(u, 0, h + drum + .2 + r * .85, .9, 'white', at)
+    # the apse, with a half dome
+    ha = (h if aisles == 1 else h * .66) * .8
+    s.turned([(ra, FOOT), (ra, ha)], e, 0, wall, 5, at, start=-90, sweep=180); s.turned([(ra + .15, ha), (ra * .66, ha + ra * .4), (0, ha + ra * .52)], e, 0, cap if roof == 'domes' else 'terrace', 5, at, start=-90, sweep=180)
+    p = Frame(*at(e, 0)[:2], lay.turn); s.filled(opening(0, ha * .36, .7, ha * .3, 'round', 2), [], lambda x, y: p(ra * math.cos(math.radians(18)) + .04, x, y), 'window')
+    # the west front: the door, a round window over it, and the bells
+    panes(s, *edge('w', w, e, -n, n), [opening(n, 0, 1.5, 2.9, 'round', 2), oval(n, max(4.4, h * .7), 1.0, 1.0, 8)], at, ['door', 'window'])
+    if belfry == 'front':
+        z = top - .15 if roof != 'domes' else h; half = look.near(1.7)
+        s.slab((w, half), (w, -half), [(0, z - .4), (2 * half, z - .4), (2 * half, z + 2.3), (half, z + 3.0), (0, z + 2.3)], wall, .55, [opening(m, z + .3, half * .62, 1.7, 'round', 2) for m in row(0, 2 * half, 2)], at=at); s.cross(w + .28, 0, z + 3.0, .8, 'white', at)
+    elif belfry:
+        su, sv = lay.corner(belfry); half = look.near(1.6); x, y = (w + half - .07 if su < 0 else e - half), sv * (b - half + .07); z = h + 1.0
+        s.box(x - half, x + half, y - half, y + half, FOOT, z, wall, at=at); s.belfry(x, y, half - .15, z, z + 2.9, wall, at, wide=half * .9, thick=.4, sill=.6, roof='terrace')
+        s.turned([(half * 1.1, z + 2.9), (0, z + 2.9 + half * 1.2)], x, y, 'tiles', 4, at, start=45); s.cross(x, y, z + 2.9 + half * 1.2, .8, 'white', at)
+    elif roof != 'domes': s.cross(w + .3, 0, top, .9, 'white', at)
+    if where: porch(s, where, arches, depth, min(h * .62, look.near(4.3)), (w, e, -b, b) if where != 'w' else (w, e, -n, n), at, wall, 'tiles')
+    return s
+
+
+def gothic(ring, name, bays=3, high=None, apse='e', sides=5, ruin=False, minaret_at=None, tall=None, doors='w', roof='terrace', cap='lead', turret=None, thick=None):
+    """A Gothic church of the Lusignan time: buttresses, a tall pointed window in each bay, an apse with `sides` sides. ruin=True: broken walls, no roof, the sky in the windows.
+    minaret_at: a compass corner, for a church that became a mosque (`tall`: how high, `thick`: its radius). doors: compass sides with a door, such as 'ws'.
+    turret: a compass corner where a square room stands beside the apse and rises above the roof, such as a sacristy with a chamber over it.
+
+        gothic(OSM['saint-george-of-the-latins']['o'][0], 'saint-george-of-the-latins', bays=4, ruin=True)"""
+    lay = Lay(ring, u=apse, along=True); at, L, W = lay.at, lay.long, lay.wide; s, look = start(name); b = W / 2; depth = b * look.near(.8); w, e = -L / 2, L / 2 - depth
+    h = high or look.near(W * 1.02); step = (e - w) / bays; out = look.near(1.35); ww, sill, lift = look.near(1.45), h * look.near(.3), h * look.near(.5)
+    base(s, lay.ring, at); tip = [(e - .06 + (x - e) * depth / b, y) for x, y in arc(e, 0, b, -90, 90, sides)]; doors = [lay.side(d) for d in doors]
+    broken = lambda: h * look.r.uniform(.28, 1.0) if ruin else h
+    corner = {k: broken() for k in ('sw', 'se', 'ne', 'nw')}
+    if not ruin:
+        s.hall(w, e, -b, b, 0, h, 'stone', roof, at, parapet=.6); s.prism(tip, 0, h - .9, 'stone', roof, at=at)
+    for side in 'snw':                                                                     # the walls and their windows
+        p, q = edge(side, w, e, -b, b); n = math.dist(p, q); k = bays if side != 'w' else 1
+        holes = [opening(m, sill, ww, lift) for m in row(0, n, k)] if side != 'w' else [opening(n / 2, h * .5, ww * 1.5, h * .3)]
+        door = [opening(n / 2 if side == 'w' else step * .5, 0, 2.0, min(4.2, sill + .6))] if side in doors else []
+        if ruin:
+            ends = {'s': ('sw', 'se'), 'n': ('ne', 'nw'), 'w': ('nw', 'sw')}[side]; m = max(2, round(n / 2.6)); tops = [corner[ends[0]]] + [broken() for _ in range(m - 1)] + [corner[ends[1]]]
+            line = [(n * i / m, tops[i]) for i in range(m + 1)]; under = lambda x: min(z for a, z in line if abs(a - x) < n / m + ww)
+            s.slab(p, q, [(0, FOOT), (n, FOOT)] + line[::-1], 'stone', .85, [o for o in holes + door if max(z for _, z in o) < under(sum(a for a, _ in o) / len(o)) - .5], at=at)
+        else:
+            if door and side != 'w': holes = holes[1:] + [opening(step * .5, sill + lift * .45, ww, lift * .55)]
+            panes(s, p, q, holes + door, at, ['window'] * len(holes) + ['door'] * len(door))
+    for i in range(sides):                                                                  # the apse: a window in each side
+        p, q = tip[i], tip[i + 1]; n = math.dist(p, q); o = [opening(n / 2, sill, min(ww, n * .4), lift)]
+        if ruin: a, c = broken() * .8, broken() * .8; s.slab(p, q, [(0, FOOT), (n, FOOT), (n, c), (0, a)], 'stone', .8, [x for x in o if max(z for _, z in x) < min(a, c) - .5], at=at)
+        else: panes(s, p, q, o, at)
+    if ruin: s.filled([(w, -b), (e, -b)] + tip[1:-1] + [(e, b), (w, b)], [], lambda x, y: at(x, y, .06), 'earth')
+    # buttresses: one at each end of every bay, at the corners of the front and of the apse
+    def buttress(m, high):
+        s.box(-.25, out, -.55, .55, FOOT, high * .52, 'stone', at=m); s.box(-.25, out * .55, -.5, .5, high * .52, high * .9, 'stone', at=m)
+    for k in range(bays + 1):
+        for sign in (-1, 1): buttress(Frame(*at(w + k * step - (.55 if k == bays else 0) + (.55 if k == 0 else 0), sign * b)[:2], lay.turn + 90 * sign), broken())
+    for sign in (-1, 1): buttress(Frame(*at(w, sign * (b - .55))[:2], lay.turn + 180), corner['nw' if sign > 0 else 'sw'])
+    for i in range(1, sides):
+        x, y = tip[i]; buttress(Frame(*at(x, y)[:2], lay.turn + math.degrees(math.atan2(y, (x - e) * b / depth))), broken() * (.8 if ruin else .95))
+    if minaret_at:
+        su, sv = lay.corner(minaret_at); r = thick or look.near(1.45); x, y = su * (L / 2 - (depth if su > 0 else 0) - r * .7), sv * (b + r * .55)
+        s.box(x - r * 1.2, x + r * 1.2, y - r * 1.2, y + r * 1.2, FOOT, h * .16, 'stone', at=at); minaret(s, x, y, h * .16 - .2, tall or h * 2.05, r, at, .7, 1, cap, 10)
+    if turret:
+        su, sv = lay.corner(turret); a = look.near(4.2); x0, x1 = sorted((su * (L / 2 - (depth if su > 0 else 0)) + su * .07, su * (L / 2 - (depth if su > 0 else 0)) - su * a)); y0, y1 = sorted((sv * (b - .3), sv * (b + a * .75)))
+        top = (broken() if ruin else h) + (0 if ruin else 1.3); s.box(x0, x1, y0, y1, FOOT, top, 'stone', roof if not ruin else 'stone', at); panes(s, *edge('n' if sv > 0 else 's', x0, x1, y0, y1), [opening((x1 - x0) / 2, top * .55, .8, top * .2)], at) if not ruin else None
+    return s
+
+
+def mosque(ring, name, roof='dome', domes=(2, 1), porch_at=None, arches=3, minaret_at='nw', balconies=1, cap='lead', high=None, tall=None, wall=None, front=None, porch_wall=None, thick=None):
+    """A mosque of the Ottoman time. roof: 'dome' (one, on a drum), 'domes' (a grid, `domes` = how many along and across) or 'tiles'. porch_at: the compass side of its porch,
+    with `arches` (porch_wall: its stone, if it differs from the hall's). minaret_at: a compass corner of the hall, or None; `balconies` 1 or 2; cap 'lead' or 'stone'; `tall`: its height; `thick`: its radius.
+
+        mosque(OSM['arabahmet-mosque']['o'][0], 'arabahmet-mosque', roof='dome', porch_at='n', arches=3, minaret_at='nw')"""
+    lay = Lay(ring, front=front) if front else Lay(ring); at, L, W = lay.at, lay.long, lay.wide; s, look = start(name); wall = wall or look.pick('stone', 'stone', 'rubble', 'lime')
+    base(s, lay.ring, at); u0, u1, v0, v1 = -L / 2, L / 2, -W / 2, W / 2; where = porch_at and lay.side(porch_at); depth = min(look.near(3.4), (L if where in ('e', 'w') else W) * .3)
+    if where == 's': v0 += depth
+    if where == 'n': v1 -= depth
+    if where == 'w': u0 += depth
+    if where == 'e': u1 -= depth
+    du, dv = u1 - u0, v1 - v0; h = high or look.near(min(du, dv) * .55 + 2.6)
+    s.box(u0, u1, v0, v1, 0, h, wall, 'terrace', at)
+    for side in 'senw':
+        p, q = edge(side, u0, u1, v0, v1); n = math.dist(p, q); k = max(2, round(n / look.near(3.6)))
+        if side == where: panes(s, p, q, [opening(n / 2, 0, 1.5, 2.8, 'round', 2)] + [opening(m, 1.3, .95, 1.8, 'flat') for m in row(0, n, k) if abs(m - n / 2) > 1.6], at, ['door'] + ['window'] * k)
+        else: panes(s, p, q, [opening(m, 1.3, .95, 1.8, 'flat') for m in row(0, n, k)] + [opening(m, h - 2.5, .8, 1.45, 'round', 2) for m in row(0, n, k)], at)
+    um, vm = (u0 + u1) / 2, (v0 + v1) / 2
+    if roof == 'dome':
+        r = min(du, dv) * .5 * look.near(.86, .04); drum = r * look.near(.34)
+        s.turned([(r, h - .05), (r, h + drum), (r + .2, h + drum), (r + .2, h + drum + .25)], um, vm, wall, 8, at, start=22.5); s.dome(um, vm, r * .96, h + drum + .25, r * .82, cap, 12, 4, at)
+        s.turned([(.12, h + drum + r * .82), (.1, h + drum + r * .82 + 1.2), (0, h + drum + r * .82 + 1.4)], um, vm, 'bronze', 4, at)
+        for k in range(8): p = Frame(*at(um, vm)[:2], lay.turn + 45 * k); s.filled(opening(0, h + drum * .25, .6, drum * .6, 'round', 2), [], lambda x, y, p=p, r=r: p(r * math.cos(math.radians(22.5)) + .04, x, y), 'window')
+    elif roof == 'domes':
+        r = min(du / domes[0], dv / domes[1]) * .43
+        for u in row(u0, u1, domes[0]):
+            for v in row(v0, v1, domes[1]): s.turned([(r, h - .05), (r, h + .5)], u, v, wall, 8, at, start=22.5); s.dome(u, v, r, h + .5, r * .75, cap, 8, 3, at)
+    else: s.hip(u0, u1, v0, v1, h, min(du, dv) * look.near(.24), 'tiles', at, over=look.near(.45))
+    if where:
+        ph = min(h * .7, look.near(4.4)); porch(s, where, arches, depth, ph, (u0, u1, v0, v1), at, porch_wall or wall, 'tiles' if roof == 'tiles' else 'terrace')
+        if roof != 'tiles':                                                                # a small dome over each arch
+            p, q = edge(where, u0, u1, v0, v1); n = math.dist(p, q); ux, uy = (q[0] - p[0]) / n, (q[1] - p[1]) / n; r = min(n / arches, depth) * .4
+            for m in row(0, n, arches): s.dome(p[0] + ux * m + uy * depth / 2, p[1] + uy * m - ux * depth / 2, r, ph + .05, r * .7, cap, 8, 3, at)
+    if minaret_at:
+        su, sv = lay.corner(minaret_at); r = thick or look.near(.95); minaret(s, (u1 if su > 0 else u0) - su * r * .4, (v1 if sv > 0 else v0) + sv * r * .9, 0, tall or h * look.near(2.5), r, at, .64, balconies, cap, 8)       # it stands against the hall, beside the porch
+    return s
+
+
+def yard(ring, hole, name, floors=2, upper='arches', top='flat', gate='s', chimneys=True, high=None, room=4.4, walk=2.3, kind='pointed', wall='stone'):
+    """Wings round a yard: an inn, a monastery. ring and hole: the outline and its yard, in metres on the map. The yard has arches on the ground floor; on the upper floor
+    upper='arches' again, or 'posts': a wooden gallery under a leaning roof of tiles. top: 'flat' (a terrace), 'tiles', or 'vaults': each room shows its vault as a round
+    gable on the outside, with a chimney between two rooms. gate: the compass side of the gate ('s': the middle of the longest wall that looks south), or the place of
+    the gate itself in metres east and north of the anchor, if OpenStreetMap marks the entrance.
+
+        yard(OSM['misirlizade-han']['o'][0], OSM['misirlizade-han']['i'][0], 'misirlizade-han', upper='posts', top='tiles', gate='s')"""
+    ring, hole = anticlockwise(ring), anticlockwise(hole); s, look = start(name); f = look.near(3.7); h = high or (floors * f + (.5 if top != 'vaults' else .2)); room = look.near(room)
+    back = grow(hole, walk); base(s, ring, holes=[hole]); s.filled(hole, [], lambda x, y: (x, y, .03), 'terrace')
+    way = lambda p, q: math.degrees(math.atan2(-(q[0] - p[0]), q[1] - p[1]))                 # the direction that a wall looks to
+    sides = [(ring[i], ring[(i + 1) % len(ring)]) for i in range(len(ring))]; along = lambda p, q, c: ((c[0] - p[0]) * (q[0] - p[0]) + (c[1] - p[1]) * (q[1] - p[1])) / math.dist(p, q)
+    if isinstance(gate, str):                                                               # the longest wall that looks that way, and the middle of it
+        front = max(range(len(sides)), key=lambda i: math.dist(*sides[i]) * (math.cos(math.radians(way(*sides[i]) - COMPASS[gate])) > .7)); door = math.dist(*sides[front]) / 2
+    else:                                                                                   # the wall nearest to that place, and the room nearest to it
+        off = lambda i: (lambda p, q: math.dist(gate, [p[k] + (q[k] - p[k]) * min(1, max(0, along(p, q, gate) / math.dist(p, q))) for k in (0, 1)]))(*sides[i])
+        front = min(range(len(sides)), key=off); door = along(*sides[front], gate)
+    for i in range(len(ring)):                                                              # the outside: plain below, small windows above, the gate
+        p, q = ring[i], ring[(i + 1) % len(ring)]; n = math.dist(p, q); k = max(1, round(n / room)); bay = n / k; g = min(k - 1, max(0, int(door / bay))) if i == front else None
+        gate_hole = [opening((g + .5) * bay, 0, min(2.9, bay * .66), f * .98, kind, 2)] if g is not None else []
+        lights = [opening(m, f + 1.2, .8, 1.0, 'flat') for j, m in enumerate(row(0, n, k)) if j != g]
+        if top == 'vaults':
+            ux, uy = (q[0] - p[0]) / n, (q[1] - p[1]) / n; deep = max(2.5, min(abs((c[0] - p[0]) * uy - (c[1] - p[1]) * ux) for c in back) - .05)
+            end = n - .04; line = [(0, FOOT), (end, FOOT)]; lobes = []
+            for j in reversed(range(k)):
+                lift = 1.0 if j == g else 0; r = bay / 2 - (.02 if j < k - 1 else .04)
+                lobes.append([((j + .5) * bay + r * math.cos(a), h + lift * (0 if t in (0, 4) else 1) + (bay * .36 + lift * .3) * math.sin(a)) for t, a in ((t, math.pi * t / 4) for t in range(5))]); line += lobes[-1]
+            layer = lambda d: (lambda a, z: (p[0] + ux * a - uy * d, p[1] + uy * a + ux * d, z)); near, far = layer(0), layer(deep)
+            face(s, p, q, line, gate_hole, HERE, wall, 1.6, 'shade')
+            for lobe in lobes:                                                              # the vault of each room, and its round end towards the yard
+                for a, b in zip(lobe, lobe[1:]): s.face([near(*b), near(*a), far(*a), far(*b)], 'terrace')
+                s.filled(lobe, [], far, wall, back=True)
+            panes(s, p, q, lights, HERE, [look.lit(.7) for _ in lights], out=.05)
+            for j in range(1, k) if chimneys else ():                                       # a chimney where two rooms meet
+                if k > 5 and j % 2: continue
+                x, y = p[0] + ux * j * bay - uy * 1.0, p[1] + uy * j * bay + ux * 1.0; m = Frame(x, y, math.degrees(math.atan2(uy, ux)))
+                s.box(-.3, .3, -.3, .3, h - .3, h + bay * .36 + 1.3, wall, 'white', at=m)
+        else:
+            face(s, p, q, [(0, 0), (n, 0), (n, h), (0, h)], gate_hole, HERE, wall, 1.6, 'shade'); panes(s, p, q, lights, HERE, [look.lit(.7) for _ in lights])
+    tiled = upper == 'posts' and floors > 1; cover = back if tiled else hole                 # a wooden gallery has a roof of its own
+    if top == 'vaults': s.filled(ring, [cover], lambda x, y: (x, y, h - .06), 'terrace')
+    else:
+        lip, ridge = inset(ring, .4), inset(ring, min(2.6, walk + 1))
+        if top == 'tiles':
+            eave = grow(ring, .45)
+            for i in range(len(ring)): j = (i + 1) % len(ring); s.face([(*eave[i], h - .15), (*eave[j], h - .15), (*ridge[j], h + 1.2), (*ridge[i], h + 1.2)], 'tiles'); s.face([(*ring[j], h), (*ring[i], h), (*eave[i], h - .15), (*eave[j], h - .15)], wall)
+            inner = grow(cover, min(2.6, walk + 1) if not tiled else .05); s.filled(ridge, [inner], lambda x, y: (x, y, h + 1.2), 'tiles')
+            for i in range(len(cover)): j = (i + 1) % len(cover); s.face([(*cover[j], h - .15 if not tiled else h + .3), (*cover[i], h - .15 if not tiled else h + .3), (*inner[i], h + 1.2), (*inner[j], h + 1.2)], 'tiles')
+        else:
+            s.filled(ring, [cover], lambda x, y: (x, y, h), 'terrace')
+            for i in range(len(ring)): j = (i + 1) % len(ring); z = h + .5; s.face([(*ring[i], h), (*ring[j], h), (*ring[j], z), (*ring[i], z)], wall); s.face([(*ring[i], z), (*ring[j], z), (*lip[j], z), (*lip[i], z)], wall); s.face([(*lip[j], h), (*lip[i], h), (*lip[i], z), (*lip[j], z)], wall)
+            if chimneys:
+                line = inset(ring, 1.5)
+                for i in range(len(line)):
+                    p, q = line[i], line[(i + 1) % len(line)]; n = math.dist(p, q)
+                    for m in row(0, n, max(1, round(n / (room * 1.6)))): x, y = p[0] + (q[0] - p[0]) * m / n, p[1] + (q[1] - p[1]) * m / n; s.box(x - .3, x + .3, y - .3, y + .3, h, h + 1.9, wall, 'white')
+    # the yard: arches below, arches or a wooden gallery above
+    edge_z = f + 2.55; under, over = inset(hole, .45), back
+    for i in range(len(hole)):
+        j = (i + 1) % len(hole); p, q = hole[j], hole[i]; n = math.dist(p, q); k = max(2, round(n / look.near(3.9))); bay = n / k
+        holes = [opening(m, 0, bay * .76, f - .45, kind, 2) for m in row(0, n, k)]
+        if floors > 1 and not tiled: holes += [opening(m, f + .25, bay * .7, min(2.9, h - f - .9), 'round', 2) for m in row(0, n, k)]
+        face(s, p, q, [(0, 0), (n, 0), (n, f if tiled else h), (0, f if tiled else h)], holes, HERE, wall, .6)
+        s.face([(*back[j], 0), (*back[i], 0), (*back[i], f), (*back[j], f)], 'shade')         # the wall behind the arches
+        if floors > 1:
+            doors = [opening(m, f + .05, 1.0, 2.0, 'flat') for m in row(0, math.dist(back[i], back[j]), k)]
+            s.face([(*back[j], f), (*back[i], f), (*back[i], h), (*back[j], h)], wall if tiled else 'shade')
+            if tiled:
+                panes(s, back[j], back[i], doors, HERE, 'door'); ux, uy = (q[0] - p[0]) / n, (q[1] - p[1]) / n
+                for t in range(k + 1):                                                      # a post at the end of each bay, and the rail between them
+                    if t == k: continue
+                    m = Frame(p[0] + ux * (t * bay + (.2 if t == 0 else 0)), p[1] + uy * (t * bay + (.2 if t == 0 else 0)), math.degrees(math.atan2(uy, ux))); s.prism([(-.17, -.34), (.17, -.34), (.17, 0), (-.17, 0)], f, edge_z, wall, at=m)
+                s.face([(*p, f), (*q, f), (*q, f + .95), (*p, f + .95)], 'wood'); s.face([(*q, f), (*p, f), (*p, f + .95), (*q, f + .95)], 'wood')
+                s.face([(*under[j], edge_z - .1), (*under[i], edge_z - .1), (*over[i], min(h - .25, edge_z + .95)), (*over[j], min(h - .25, edge_z + .95))], 'tiles')
+    if floors > 1: s.filled(back, [hole], lambda x, y: (x, y, f), 'terrace')                # the floor of the gallery
+    return s
+
+
+def house(ring, name, street='s', floors=2, balcony=True, yard=.35, bays=None, plaster=None, shutters=None):
+    """A town house of old Nicosia: stone below, plaster above, shutters, a closed wooden balcony on brackets over the street, a tiled roof with wide eaves, and a wall
+    round the yard behind. street: the compass side of the street. yard: the share of the plot behind the house (0 for none).
+
+        house(OSM['eaved-house']['o'][0], 'eaved-house', street='n', yard=.4)"""
+    lay = Lay(ring, front=street); at, A, D = lay.at, lay.long, lay.wide
+    s, look = start(name, plaster=plaster or look_colour(name, ('#ead8b4', '#e9c98e', '#f0e6d2', '#e2b98a', '#d9d2c0')), shutter=shutters or look_colour(name + '.', ('#56705f', '#4f6f8c', '#7a4f33', '#3f5a4a', '#8a3b2e')))
+    base(s, lay.ring, at); u0, u1, v0 = -A / 2, A / 2, -D / 2; v1 = v0 + D * (1 - yard) if yard else D / 2; g = look.near(3.3); h = g + (floors - 1) * look.near(3.1)
+    s.box(u0, u1, v0, v1, 0, g, 'stone', at=at); s.box(u0 + .03, u1 - .03, v0 + .03, v1 - .03, g, h, 'plaster', at=at)
+    bays = bays or max(2, round(A / look.near(3.2))); places = row(0, A, bays); door = look.pick(*range(bays)) if bays > 2 else 0; south = edge('s', u0, u1, v0, v1)
+    panes(s, *south, [opening(places[door], 0, 1.3, 2.5, 'round', 2)], at, 'door'); shuttered(s, *south, [m for i, m in enumerate(places) if i != door], 1.0, 1.05, 1.5, at, look, .45)
+    if floors > 1:
+        c = u0 + places[door]; wide = min(look.near(3.0), A / bays * .95)
+        shuttered(s, *south, [m for i, m in enumerate(places) if i != door or not balcony], g + .75, 1.1, 1.75, at, look, .2)
+        if balcony:                                                                          # the closed balcony: a wooden box with windows, on brackets
+            z0, z1, far = g + .12, h - .35, v0 - look.near(1.05)
+            s.box(c - wide / 2, c + wide / 2, far, v0 + .1, z0, z1, 'wood', at=at, floor=True)
+            panes(s, (c - wide / 2, far), (c + wide / 2, far), [opening(m, z0 + .85, wide / 3 * .7, z1 - z0 - 1.25, 'flat') for m in row(0, wide, 3)], at, [look.lit(.6) for _ in range(3)])
+            for p, q in (((c - wide / 2, v0), (c - wide / 2, far)), ((c + wide / 2, far), (c + wide / 2, v0))): panes(s, p, q, [opening((v0 - far) / 2, z0 + .85, (v0 - far) * .55, z1 - z0 - 1.25, 'flat')], at, look.lit(.6))
+            s.face([at(c - wide / 2 - .2, far - .25, z1 - .05), at(c + wide / 2 + .2, far - .25, z1 - .05), at(c + wide / 2 + .2, v0, z1 + .45), at(c - wide / 2 - .2, v0, z1 + .45)], 'tiles')
+            for u in (c - wide / 2 + .1, c, c + wide / 2 - .26): s.prism([(far + .1, z0), (v0, z0 - .95), (v0, z0)], u, u + .16, 'wood', at=lambda y, z, x: at(x, y, z), floor=True)
+        for side in 'ewn':
+            p, q = edge(side, u0, u1, v0, v1); n = math.dist(p, q); shuttered(s, p, q, row(0, n, max(1, round(n / 4.2))), g + .75, 1.0, 1.6, at, look, .4)
+    s.hip(u0, u1, v0, v1, h, min(A, v1 - v0) * look.near(.2), 'tiles', at, over=look.near(.85, .12)); x = look.near(u0 + A * .25); s.box(x - .3, x + .3, v1 - 1.4, v1 - .8, h, h + min(A, v1 - v0) * .2 + .9, 'plaster', at=at)
+    if yard:                                                                                 # the wall round the yard, with its door
+        t, z = .3, look.near(2.5); far = D / 2
+        for a, b, c, d in ((u0, u0 + t, v1 - .02, far), (u1 - t, u1, v1 - .02, far), (u0 + t, u1 - t, far - t, far)): s.box(a, b, c, d, 0, z, 'stone', at=at)
+        panes(s, (u1, v1 + 1.0), (u1, v1 + 2.4), [opening(.7, 0, 1.1, 2.1, 'flat')], at, 'door')
+    return s
+
+
+def look_colour(name, choices):
+    return Look(name + ':colour').pick(*choices)
+
+
+def office(ring, name, front='s', floors=2, arcade=True, flags=2, bays=None, roof='hip', wall='ochre', porch_bays=3):
+    """An office of the British time (1878 to 1960): dressed yellow stone, an arcade along the front, a cornice, a low tiled roof behind a parapet, and flagpoles over the
+    door. The flags are plain: they are the flags of no country. front: the compass side of the front.
+
+        office(OSM['post-office-sarayonu']['o'][0], 'post-office-sarayonu', front='e', flags=2)"""
+    lay = Lay(ring, front=front); at, A, D = lay.at, lay.long, lay.wide; s, look = start(name); base(s, lay.ring, at); u0, u1, v0, v1 = -A / 2, A / 2, -D / 2, D / 2
+    fh = look.near(4.3); h = floors * fh; bays = bays or max(3, round(A / look.near(3.5))); bay = A / bays; ww = look.near(1.15)
+    p, q = edge('s', u0, u1, v0, v1); arches = [opening(m, 0, bay * .72, fh - .7, 'round', 2) for m in row(0, A, bays)] if arcade else []
+    face(s, p, q, [(0, 0), (A, 0), (A, fh), (0, fh)], arches, at, wall, 1.9, 'shade')
+    if not arcade: panes(s, p, q, [opening(A / 2, 0, 1.6, 3.0, 'round', 2)] + [opening(m, 1.2, ww, 2.0, 'flat') for m in row(0, A, bays) if abs(m - A / 2) > 1.5], at, ['door'] + [look.lit(.5) for _ in range(bays)])
+    if floors > 1: s.face([at(u0, v0, fh), at(u1, v0, fh), at(u1, v0, h), at(u0, v0, h)], wall); panes(s, p, q, [opening(m, fh * z + 1.0, ww, fh - 2.0, 'round', 2) for z in range(1, floors) for m in row(0, A, bays)], at, [look.lit(.5) for _ in range(bays * (floors - 1))])
+    for side in 'enw':
+        p, q = edge(side, u0, u1, v0, v1); n = math.dist(p, q); k = max(2, round(n / bay)); s.face([at(*p, 0), at(*q, 0), at(*q, h), at(*p, h)], wall)
+        panes(s, p, q, [opening(m, fh * z + 1.1, ww, fh - 2.2, 'flat') for z in range(floors) for m in row(0, n, k)], at, [look.lit(.5) for _ in range(k * floors)])
+    for z, o, t in ((fh - .12, .14, .26), (h, .4, .36)): s.box(u0 - o, u1 + o, v0 - o, v1 + o, z, z + t, 'white', at=at, floor=True)       # the band between the floors, and the cornice
+    top = h + .36; ins = .25
+    s.hall(u0 + ins, u1 - ins, v0 + ins, v1 - ins, top - .02, top + .95, wall, 'terrace', at, parapet=.95)
+    if roof == 'hip': s.hip(u0 + 1.3, u1 - 1.3, v0 + 1.3, v1 - 1.3, top + .1, min(A, D) * .16, 'tiles', at, over=.3)
+    if arcade and porch_bays:                                                                # the middle of the front stands a little higher
+        half = bay * porch_bays / 2; s.box(-half, half, v0 - .12, v0 + .5, h, top + 1.7, wall, 'white', at); s.box(-half - .15, half + .15, v0 - .3, v0 + .6, top + 1.7, top + 1.95, 'white', at=at, floor=True)
+    s.box(-bay * .8, bay * .8, v0 - 1.5, v0, FOOT, .18, 'white', at=at)                      # the steps
+    for k in range(flags):                                                                   # flagpoles with plain flags
+        x = (k - (flags - 1) / 2) * bay * 1.2; y = v0 + .2; z = top + (1.95 if arcade and porch_bays else .95); high = look.near(5.2)
+        s.turned([(.07, z), (.05, z + high), (0, z + high + .1)], x, y, 'steel', 4, at); a, b, c, d = at(x + .06, y, z + high - 1.0), at(x + 1.6, y, z + high - 1.0), at(x + 1.6, y, z + high), at(x + .06, y, z + high)
+        s.face([a, b, c, d], 'flag'); s.face([d, c, b, a], 'flag')
+    return s
+
+
+def tower(ring, name, floors, high, foot=(2, 3.0), top='plant', pattern='bands', depth=1.1, lit=.45, belly=None, curved=0, slant=0.0, corners=12, most=1380):
+    """A tower block: every floor is a slab with a white edge, glass between the slabs, balconies in a pattern, a lower building at its foot and something on the roof.
+    floors, high: with the lower building. foot: (its floors, how far it stands out), or None. top: 'plant' (a plant room), 'garden', or None.
+    pattern: 'bands' (a balcony all round every floor), 'alternate' (every second floor), 'stagger' (every second side, the other ones on the next floor), 'none'.
+    The outline may have any shape. curved=2 rounds the box round it into an oval, curved=4 into a box with round corners, for a tower that OpenStreetMap drew as a box.
+    belly: a function of the height (0 at the foot, 1 at the top) that gives the size of a floor, for a tower that swells or tapers. slant: metres by which the roof rises along u.
+    At night an uneven share (`lit`) of the glass is lit. With many corners and floors the glass is one piece for two or more floors, to stay under `most` triangles.
+
+        tower(OSM['trilogy-west']['o'][0], 'trilogy-west', 39, 170, pattern='stagger', top='garden')"""
+    lay = Lay(ring); at, L, W = lay.at, lay.long, lay.wide; s, look = start(name, slabs=look_colour(name, ('#f0ebe0', '#ece4d2', '#e9e6de', '#efe0c6')))
+    if curved: line = [(L / 2 * abs(math.cos(a)) ** (2 / curved) * (1 if math.cos(a) >= 0 else -1), W / 2 * abs(math.sin(a)) ** (2 / curved) * (1 if math.sin(a) >= 0 else -1)) for a in (math.tau * (k + .5) / corners for k in range(corners))]
+    else: line = simpler(lay.ring, corners)
+    low, out = foot or (0, 0); F = floors - low; ph = low * 4.4; crown = 3.6 if top else 1.2; fh = (high - ph - crown - abs(slant)) / F
+    n = len(line); chunk = 1                                                                 # how many floors one piece of glass stands for
+    while 2 * n * F + 2 * n * math.ceil(F / chunk) + 6 * n + 60 > most and (chunk < 4 or n > 6):
+        if chunk < 4: chunk += 1
+        else: n -= 2; line = simpler(line, n); chunk = 1
+    size = belly or (lambda t: 1.0); floor = lambda k: [(x * size(k / F), y * size(k / F)) for x, y in line]; z = lambda k: ph + k * fh
+    base(s, grow(line, out) if low else floor(0), at)
+    if low:                                                                                  # the lower building: glass between a white foot and a white edge
+        wide = grow(floor(0), out)
+        for i in range(n): j = (i + 1) % n; panes(s, wide[i], wide[j], [[(0, .7), (math.dist(wide[i], wide[j]), .7), (math.dist(wide[i], wide[j]), ph - .9), (0, ph - .9)]], at, look.lit(.8), out=0)
+        for a, b in ((0, .7), (ph - .9, ph)): s.prism(grow(wide, .12), a, b, 'slabs', 'terrace', at=at)
+    balcony = {'bands': lambda k, i: True, 'alternate': lambda k, i: k % 2 == 0, 'stagger': lambda k, i: (k + i) % 2 == 0, 'none': lambda k, i: False}[pattern]
+    def edge_of(k):                                                                          # the edge of a floor: farther out where it has a balcony
+        r = floor(k); far, near = grow(r, depth), grow(r, .14); deep = [balcony(k, i) for i in range(n)]
+        return [far[i] if deep[i] or deep[i - 1] else near[i] for i in range(n)]
+    for k in range(F + 1):
+        e = edge_of(min(k, F - 1)); a, b = z(k) - .25, z(k) + (.85 if k < F else .5)
+        for i in range(n): j = (i + 1) % n; s.face([at(*e[i], a), at(*e[j], a), at(*e[j], b), at(*e[i], b)], 'slabs')
+    for k in range(0, F, chunk):                                                             # the glass leans from the edge of its floor to the foot of the next slab, so that no gap shows from above
+        m = min(F, k + chunk); e, r = edge_of(k), grow(floor(m), -.05 if m < F else .0)
+        for i in range(n): j = (i + 1) % n; s.face([at(*e[i], z(k) + .85), at(*e[j], z(k) + .85), at(*r[j], z(m) - .25), at(*r[i], z(m) - .25)], look.lit(lit))
+    roof = z(F) + .5; last = edge_of(F - 1); lid = lambda x, y: at(x, y, roof + slant * (x / L + .5) if slant else roof)
+    if slant:
+        for i in range(n): j = (i + 1) % n; s.face([at(*last[i], roof), at(*last[j], roof), lid(*last[j]), lid(*last[i])], 'slabs')
+    s.filled(last, [], lid, 'terrace' if top != 'garden' else 'grass')
+    if top == 'plant': s.prism([(x * .5, y * .5) for x, y in floor(F)], roof + (slant / 2 if slant else 0) - .1 - abs(slant) / 4, roof + crown + (slant / 2 if slant else 0), 'concrete', at=at)
+    if top == 'garden':
+        inner = inset(last, .5)
+        for i in range(n): j = (i + 1) % n; s.face([at(*last[i], roof), at(*last[j], roof), at(*last[j], roof + 1.1), at(*last[i], roof + 1.1)], 'slabs'); s.face([at(*inner[j], roof + .02), at(*inner[i], roof + .02), at(*last[i], roof + 1.1), at(*last[j], roof + 1.1)], 'slabs')
+        s.box(-L * .18, L * .18, -W * .16, W * .16, roof, roof + 2.9, 'wood', 'slabs', at)
+    return s
+
+
+def watchtower(ring, name, high, top='parapet', door='s', door_high=None, floors=3, wall='stone'):
+    """A watchtower of the Venetian or the Lusignan time: a sloping foot, a plain shaft, corbels that carry a parapet or battlements, and a door high up, out of reach.
+    door: the compass side it is on; door_high: the height of its sill.
+
+        watchtower(OSM['rigaina-tower']['o'][0], 'rigaina-tower', 8, top='parapet', door='s')"""
+    lay = Lay(ring, front=door); at, A, D = lay.at, lay.long, lay.wide; s, look = start(name); r = anticlockwise(lay.ring); slope = high * look.near(.28); lean = look.near(.75)
+    s.prism(grow(r, lean), FOOT, 0, 'old', at=at); s.prism(grow(r, lean), 0, slope, wall, at=at, shrink=lean); s.prism(r, slope - .02, high, wall, at=at)
+    walk = grow(r, .42); z = high - .25; inner = inset(r, .25)
+    s.prism(walk, z, z + (1.15 if top == 'parapet' else .6), wall, holes=[inner], at=at, floor=True); s.filled(inner, [], lambda x, y: at(x, y, z + .32), 'terrace')
+    if top == 'battlements': s.merlons(walk, z + .6, wall, .8, .85, .4, .7, at)
+    for i in range(len(r)):                                                                 # corbels under the walk
+        p, q = r[i], r[(i + 1) % len(r)]; n = math.dist(p, q); m = Frame(*at(*p)[:2], lay.turn + math.degrees(math.atan2(q[1] - p[1], q[0] - p[0])))
+        for a in row(0, n, max(2, round(n / 1.3))): s.prism([(-.42, z), (0, z - .85), (0, z)], a - .17, a + .17, wall, at=lambda y, zz, x, m=m: m(x, y, zz), floor=True)
+    p, q = edge('s', -A / 2, A / 2, -D / 2, D / 2); sill = door_high or max(slope + .8, high * .45)
+    panes(s, p, q, [opening(A / 2, sill, 1.0, 2.0, 'round', 2)], at, 'door'); s.box(-.75, .75, -D / 2 - .6, -D / 2, sill - .3, sill, wall, at=at, floor=True)
+    s.box(-.55, .55, -D / 2 - .1, -D / 2, sill + 2.6, sill + 3.3, 'white', at=at)             # the place of a coat of arms over the door
+    for side in 'enw':                                                                       # a narrow window for each floor above the foot
+        p, q = edge(side, -A / 2, A / 2, -D / 2, D / 2); n = math.dist(p, q)
+        panes(s, p, q, [opening(n / 2, slope + (high - slope) * (k + .45) / floors, .4, 1.1, 'flat') for k in range(1, floors)], at)
+    return s
+
+
+KINDS = {'church': church, 'gothic': gothic, 'mosque': mosque, 'yard': yard, 'house': house, 'office': office, 'tower': tower, 'watchtower': watchtower}

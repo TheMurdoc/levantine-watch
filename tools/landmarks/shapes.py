@@ -261,8 +261,10 @@ def rgb(code):
     return tuple((c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4) for c in (int(code[i:i + 2], 16) / 255 for i in (1, 3, 5))) + (1,)
 
 
-def material(name, colour, second=None, stones=None, mottled=.12):
-    """A surface as nodes: two colours mixed by noise and, with `stones` = (length, height), the joints between blocks of that size."""
+def material(name, colour, second=None, stones=None, mottled=.12, seed=0.0, stain=0.0):
+    """A surface as nodes: two colours mixed by noise and, with `stones` = (length, height), the joints between blocks of that size.
+    `seed` moves the noise, so that two buildings of one colour are not mottled alike. `stain` (0 to 1) adds what weather does: dark streaks that run down the wall,
+    and damp near the ground. kinds.py gives every building its own."""
     import bpy
     m = bpy.data.materials.new(name); m.use_nodes = True
     t = m.node_tree; n, link = t.nodes, t.links.new; n.clear()
@@ -285,6 +287,19 @@ def material(name, colour, second=None, stones=None, mottled=.12):
         link(both.outputs[0], brick.inputs['Vector'])
         times = n.new('ShaderNodeMix'); times.data_type = 'RGBA'; times.blend_type = 'MULTIPLY'; times.inputs['Factor'].default_value = 1
         link(colour_out, times.inputs['A']); link(brick.outputs[0], times.inputs['B']); colour_out = times.outputs['Result']
+    if seed:
+        move = n.new('ShaderNodeVectorMath'); move.operation = 'ADD'; move.inputs[1].default_value = (seed * 37.1, seed * 17.3, seed * 5.9)
+        link(geo.outputs['Position'], move.inputs[0]); link(move.outputs[0], noise.inputs['Vector'])
+    if stain:
+        place = n.new('ShaderNodeMapping'); place.inputs['Location'].default_value = (seed * 11.7, seed * 23.9, 0); place.inputs['Scale'].default_value = (.55, .55, .07)       # stretched: streaks that run down
+        streaks, cut, wet, damp, both, dark = (n.new(x) for x in ('ShaderNodeTexNoise', 'ShaderNodeMapRange', 'ShaderNodeSeparateXYZ', 'ShaderNodeMapRange', 'ShaderNodeMath', 'ShaderNodeMix'))
+        streaks.inputs['Scale'].default_value = 1; streaks.inputs['Detail'].default_value = 3; link(geo.outputs['Position'], place.inputs['Vector']); link(place.outputs[0], streaks.inputs['Vector'])
+        cut.inputs['From Min'].default_value, cut.inputs['From Max'].default_value, cut.inputs['To Min'].default_value, cut.inputs['To Max'].default_value = .42, .68, 1, 1 - .5 * stain; link(streaks.outputs[0], cut.inputs['Value'])
+        damp.inputs['From Min'].default_value, damp.inputs['From Max'].default_value, damp.inputs['To Min'].default_value, damp.inputs['To Max'].default_value = -.2, 1.5, 1 - .45 * stain, 1
+        link(geo.outputs['Position'], wet.inputs[0]); link(wet.outputs[2], damp.inputs['Value']); both.operation = 'MULTIPLY'; link(cut.outputs[0], both.inputs[0]); link(damp.outputs[0], both.inputs[1])
+        dark.data_type = 'RGBA'; dark.blend_type = 'MULTIPLY'; dark.inputs['Factor'].default_value = 1; grey = n.new('ShaderNodeCombineColor')
+        for i in range(3): link(both.outputs[0], grey.inputs[i])
+        link(colour_out, dark.inputs['A']); link(grey.outputs[0], dark.inputs['B']); colour_out = dark.outputs['Result']
     link(colour_out, sh.inputs['Base Color'])
     return m
 
@@ -293,15 +308,19 @@ STONE = {'stone': ('#dcc08d', '#c5a370', (1.1, .5)), 'old': ('#cdb284', '#a98e63
          'white': ('#f1ece0', '#e3dccb', None), 'shade': ('#8d7752', '#75623f', None), 'door': ('#6d4a2f', '#573822', None), 'grass': ('#6fa04a', '#629140', None), 'line': ('#eef2ea', '#eef2ea', None),
          'seats': ('#d9d9d6', '#c4c6c6', (1.6, .9)), 'orange': ('#e88a2c', '#df7f22', (1.6, .9)), 'steel': ('#c7ccd1', '#b6bcc2', None), 'concrete': ('#bdbab2', '#aaa79f', None), 'green': ('#5d7a68', '#4e6a59', None),
          'ochre': ('#dcb67c', '#cba266', (.9, .45)), 'cream': ('#efe6d3', '#e1d5bc', (1.0, .5)), 'pale': ('#ddd0b2', '#cbbd9c', (1.3, .45)), 'granite': ('#8d9194', '#75797c', None), 'marble': ('#eeebe4', '#dedad0', None),
-         'bronze': ('#7a6238', '#63502c', None), 'earth': ('#b9ad82', '#a99d74', None)}
-PLAIN = {'window': '#33414c'}                                     # stays a material of its own, so that the page can light it at night
+         'bronze': ('#7a6238', '#63502c', None), 'earth': ('#b9ad82', '#a99d74', None),
+         # task L0, for kinds.py: plaster and limewash, wood, shutters, the slabs of a tower block, a plain flag
+         'plaster': ('#ead8b4', '#dcc69c', None), 'lime': ('#f3ecdc', '#e6dcc6', None), 'wood': ('#7d5636', '#614027', None), 'shutter': ('#56705f', '#4a6252', None), 'slabs': ('#f0ebe0', '#e2dccd', None),
+         'flag': ('#efe9da', '#e6dfcd', None), 'rubble': ('#d2b98c', '#b99c6c', (.6, .32))}
+PLAIN = {'window': '#33414c', 'pane': '#2a343d'}                  # each stays a material of its own: the page lights `window` at night, and `pane` is a window that stays dark
 
 
 def mesh(shape, name='model'):
     import bpy, bmesh
-    me = bpy.data.meshes.new(name); me.from_pydata(shape.points, [], shape.faces); names = sorted(set(shape.names))
+    me = bpy.data.meshes.new(name); me.from_pydata(shape.points, [], shape.faces); names = sorted(set(shape.names)); own = getattr(shape, 'look', {})       # kinds.py: this building's own colours and stains
     for x in names:
-        if x in STONE: me.materials.append(material(x, *STONE[x]))
+        if x in own: me.materials.append(material(x, *own[x][:4], **own[x][4]))
+        elif x in STONE: me.materials.append(material(x, *STONE[x]))
         else:
             m = bpy.data.materials.new(x); m.use_nodes = True; m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = rgb(PLAIN[x]); m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .25; me.materials.append(m)
     for f, x in zip(me.polygons, shape.names): f.material_index = names.index(x)
