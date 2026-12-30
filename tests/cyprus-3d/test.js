@@ -1441,7 +1441,7 @@ for (const [name, options, c, counts] of [['a laptop', {}, HUNDRED, [90, 75, 60,
     await page.evaluate(found => { map.querySourceFeatures = id => id === 'streets' ? found : []; map.isSourceLoaded = () => true; },       // a plain building of Mapbox under the nearest model
       [{id: 71, properties: {height: 20, extrude: 'true'}, geometry: {type: 'Polygon', coordinates: [[...c.models[0].hide[0], c.models[0].hide[0][0]]]}}]);
     await jump(page, {center: OLD_TOWN, zoom: 16.5, pitch: 0, bearing: 0}); await stand(page, counts[0]);
-    for (const n of counts.slice(1)) { await down(page); await stand(page, n); assert.equal(await page.evaluate(() => LAYERS.models.most()), n); assert.deepEqual(await standing(page), ids(nearest(c, n)), `step ${counts.indexOf(n)}: the ${n} nearest`);
+    for (const n of counts.slice(1)) { await down(page); await stand(page, n); await until(page, n => JSON.stringify(HOUSES.filter || '').includes('71') === n > 0, n); assert.equal(await page.evaluate(() => LAYERS.models.most()), n); assert.deepEqual(await standing(page), ids(nearest(c, n)), `step ${counts.indexOf(n)}: the ${n} nearest`);
       assert.equal(await page.evaluate(() => JSON.stringify(HOUSES.filter || '').includes('71')), n > 0, n ? 'the plain building under a model that stands is out' : 'without the models the plain buildings are back'); }
     assert.equal(await page.evaluate(() => SPEED.level), 5); assert.equal(await page.evaluate(() => LAYERS.models.note), 'left out, to keep the map smooth');
     await page.evaluate(() => { document.querySelector('#fold').ariaExpanded === 'false' && document.querySelector('#fold').click(); }); await page.locator('#quality button', {hasText: 'High'}).click(); await stand(page, counts[0]);
@@ -1452,12 +1452,13 @@ T('many landmarks: Mapbox\'s plain building stays until the model stands; a file
   let go; const gate = new Promise(done => { go = done; }); await page.route('**/3d/models/copy-0.glb', async r => { await gate; await r.fallback(); });       // the nearest one comes late
   const out = () => page.evaluate(() => [((HOUSES.filter || [])[2]?.[1]?.[2]?.[1] || []).join(), map.getFilter('models-clip')[2][1].join()]);       // the plain buildings that are left out; the models under which the basemap is cut
   await jump(page, {center: OLD_TOWN, zoom: 16.5, pitch: 0, bearing: 0}); await page.waitForFunction(() => LAYERS.models.standing().length >= 2, null, {timeout: 30000});
-  const early = await standing(page); assert(!early.includes('copy-0') && !early.includes('copy-1'), 'what stands: ' + early);
+  await page.waitForTimeout(1500); const early = await standing(page); assert(!early.includes('copy-0') && !early.includes('copy-1'), 'what stands: ' + early);       // the nearest is held back, so nothing else comes
+  await until(page, n => (HOUSES.filter || [])[2]?.[1]?.[2]?.[1]?.length === n, early.length);       // while more are on their way the houses change every four seconds at most
   assert.deepEqual(await out(), [early.map(id => 100 + +id.slice(5)).sort((a, b) => a - b).join(), early.map(id => +id.slice(5)).sort((a, b) => a - b).join()], 'only under the models that stand');
-  go(); await stand(page, 6); assert.deepEqual(await standing(page), ['copy-0', 'copy-2', 'copy-3', 'copy-4', 'copy-5', 'copy-6']);
+  go(); await stand(page, 6); assert.deepEqual(await standing(page), ['copy-0', 'copy-2', 'copy-3', 'copy-4', 'copy-5', 'copy-6']); await until(page, () => JSON.stringify(HOUSES.filter || '').includes('100,102,103,104,105,106'));
   assert.deepEqual(await out(), ['100,102,103,104,105,106', '0,2,3,4,5,6'], 'the plain building of the missing model stays');
   assert.equal(await page.evaluate(() => LAYERS.models.items[1].failed), true); const asked = () => log.asked.filter(u => u.endsWith('copy-1.glb')).length; assert.equal(asked(), 1);
-  await page.click(MODELS); await stand(page, 0); assert.deepEqual(await out(), ['', '']); await page.click(MODELS); await stand(page, 6); await until(page, () => LAYERS.models.items[1].failed); assert.equal(asked(), 2, 'the switch asks for the missing file once more');
+  await page.click(MODELS); await stand(page, 0); assert.deepEqual(await out(), ['', ''], 'switched off, the plain buildings are back at once'); await page.click(MODELS); await stand(page, 6); await until(page, () => LAYERS.models.items[1].failed); assert.equal(asked(), 2, 'the switch asks for the missing file once more');
   const other = log.errors.filter(e => !/copy-1|404/.test(e)); log.errors.length = 0; log.errors.push(...other);       // that the file is missing is what this test is about
 });
 const PINS = crowd(60, {reach: 200, pins: true});       // 60 within 400 m: closer together than in old Nicosia

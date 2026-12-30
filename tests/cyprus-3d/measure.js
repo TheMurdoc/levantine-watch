@@ -145,7 +145,7 @@ const RUN = {
   },
   /* 60 landmarks in old Nicosia (task L0), where some 55 will stand within a square kilometre. They are copies of the models that exist, spread over the walled city by crowd.js for this
      run only: nothing of it is in the repository's data. The map waits over old Nicosia with the layer switched off until its tiles are there; then the layer is switched on, and from that moment on this counts
-     every list of models the page gives to the map, the time until all stand, how long the page could not answer (a "long task" of the browser: more than 50 ms in one piece), the pictures
+     every list of models the page gives to the map, the time until all stand, how long the page could not answer until five seconds after that (the first picture of a model is the expensive one) (a "long task" of the browser: more than 50 ms in one piece), the pictures
      meanwhile and in a full turn afterwards, the bytes of the files and the memory. `before`: with 3d/models.js as it was in the commit before task L0. */
   async models() {
     const {crowd} = require('./crowd.js'), c = crowd(60, {real: true}), files = {...c.files}, old = more.includes('before');
@@ -158,8 +158,9 @@ const RUN = {
     await page.evaluate(() => { window.lists = []; window.frames = []; window.t0 = performance.now(); const s = map.getSource('models'), f = s.setModels.bind(s); s.setModels = m => { lists.push([performance.now() - t0, Object.keys(m)]); f(m); };
       let last = 0; const tick = t => { if (last) frames.push([t, t - last]); last = t; requestAnimationFrame(tick); }; requestAnimationFrame(tick); map.repaint = true; });      // drawn again and again, as while cars move
     await flip(); const count = () => page.evaluate(() => map.getSource('models').getModels().length); let n = 0, since = Date.now(), took = 0; const start = Date.now();
-    while (Date.now() - start < 240000) { const now = await count(); if (now !== n) { n = now; since = Date.now(); took = Date.now() - start; } else if (n && Date.now() - since > 6000) break; await page.waitForTimeout(250); }
-    const coming = await page.evaluate(took => { const until = t0 + took + 500, f = frames.filter(([t]) => t <= until).map(x => x[1]), h = held.filter(([t]) => t >= t0 && t <= until).map(x => x[1]); let seen = new Set(), most = 0;
+    while (Date.now() - start < 300000 && n < (phone && !old ? 30 : 60)) { const now = await count(); if (now !== n) { n = now; since = Date.now(); took = Date.now() - start; } else if (n && Date.now() - since > (real ? 30000 : 8000)) break; await page.waitForTimeout(250); }
+    await page.waitForTimeout(6000);                 // the first picture with the last of them
+    const coming = await page.evaluate(took => { const until = t0 + took + 5000, f = frames.filter(([t]) => t <= until).map(x => x[1]), h = held.filter(([t]) => t >= t0 && t <= until).map(x => x[1]); let seen = new Set(), most = 0;
       for (const [, l] of lists) { const fresh = l.filter(id => !seen.has(id)).length; most = Math.max(most, fresh); for (const id of l) seen.add(id); }
       return {steps: lists.length, most, f, h, first: lists[0]?.[1].slice(0, 4)}; }, took);
     await page.evaluate(() => { frames.length = 0; held.length = 0; map.rotateTo(map.getBearing() + 359, {duration: 20000, easing: t => t}); }); await page.waitForTimeout(21000);
