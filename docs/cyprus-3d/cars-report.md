@@ -143,6 +143,16 @@ From these: a main road without a jam has a car every 77 m in each direction at 
 - A real jam. On 30 December between three and four in the morning every line on the island that I saw was "low". Jams exist only in the tests.
 - The buses together with the cars on the real map: no bus drove at that hour. The test "a car does not drive through a bus" uses a made-up bus.
 
+## The whole check, as it really ran
+`bash tests/cyprus-3d/run.sh` on the committed files, 30 December 2026, 04:24 to 05:01, while other programs kept the computer busy (load 18 to 20 on 16 cores):
+**124 of 126 passed, the script ended with 1.** The two that failed are older tests, and both passed when run alone straight after:
+- "tour: the button opens a list…": `'First tour · 2 of 3 · paused | Gamma Abbey | Continue' == 'First tour · 2 of 3 | Gamma Abbey | Pause'`. Alone: `1 of 1 passed`.
+- "speed: real slow pictures step down by themselves…": `page.waitForFunction: Timeout 20000ms exceeded`. Alone: `1 of 1 passed`.
+
+`docs/cyprus-3d/speed-report.md` names both as tests that fail now and then on a busy computer, before this task. I did not find out whether the cars make that more
+likely: there was no time for a second whole run (one takes 37 minutes here). The nine tests of the cars passed in that run. Because the script stops at the first
+part that fails, its last part was run by hand: `collector/tests/test_cyprus3d.py` printed `test_cyprus3d: ok`.
+
 ## Decisions for the owner
 1. **Cars are on from the start.** That is what makes the town alive, and it means the map draws all the time from zoom 15. Other ways: off from the start
    (`on: false`, one word), or a limit of pictures a second while only cars move (not built; it would need the counter in `3d/speed.js` to learn about it).
