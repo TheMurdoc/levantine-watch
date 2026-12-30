@@ -4,7 +4,8 @@
    the search box finds a landmark by them, the page does not show them). tools/landmarks/places.py checks every place.
    The texts are our own words. Each fact in them is on the page named in `source`. No pictures.
    The order of the list is the order of importance: up to zoom 17 a landmark gives way to those before it in the list, so that there are only as many pins as there is room
-   for. In old Nicosia some 55 stand within a square kilometre. From zoom 17 on every pin shows. The names never cover each other: where two would, the more important one stays.
+   for. In old Nicosia some 55 stand within a square kilometre. From zoom 17 on every pin shows. (The map library decides at whole zooms, so between two of them the pins are a
+   little farther apart.) The names never cover each other or a pin: where a name has no room, it gives way, the less important one first.
    A landmark whose pin does not show is still in the search, and a click on its model opens its card.
    3d/tours.js takes its stops from here: LAYERS.landmarks.load() resolves when the list is in, .find(id) gives one, .story(l) its text for a panel.
    Some landmarks also stand on the map as a model of our own (3d/models.js, the layer "Landmarks in 3D"). Such a landmark has the same id here and
@@ -12,7 +13,7 @@
 {
   const CREDIT = 'Landmarks: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL, and <a href="https://en.wikipedia.org/" target="_blank" rel="noopener">Wikipedia</a>';
   const APART = 56, ALL = 17;                     // pixels between two pins before the less important one shows; the zoom from which every pin shows
-  const L = LAYERS.landmarks = {name: 'Landmarks', on: true, ids: ['landmarks'], colour: '#ffffff', items: [], start() { load(); }};
+  const L = LAYERS.landmarks = {name: 'Landmarks', on: true, ids: ['landmarks', 'landmarks-names'], colour: '#ffffff', items: [], start() { load(); }};
   let loading = null;
   const number = x => typeof x === 'number' && Number.isFinite(x);
   // a landmark, or a tour stop with the same fields. Whatever is not one is left out, so that one bad entry does not take the others with it
@@ -57,11 +58,15 @@
   EXTRAS.push((add, css) => {
     map.hasImage('landmark') || map.addImage('landmark', pin(L.colour), {pixelRatio: 2});
     map.getSource('landmarks') || map.addSource('landmarks', {type: 'geojson', data: collection([]), attribution: CREDIT});      // the credit shows while the layer does
-    // every pin from its own zoom on; a name only where it covers no other name, the most important first (`symbol-sort-key` is the place in the list)
-    add({id: 'landmarks', type: 'symbol', source: 'landmarks', filter: ['>=', ['zoom'], ['get', 'from']],
-      layout: {'icon-image': 'landmark', 'icon-anchor': 'bottom', 'icon-size': ['interpolate', ['linear'], ['zoom'], 8, .6, 12, .8, 16, 1], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-sort-key': ['get', 'i'],
-        'text-field': ['step', ['zoom'], '', 11, ['get', 'name']], 'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'], 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, .2], 'text-max-width': 9, 'text-optional': true},
-      paint: {'symbol-z-offset': ['get', 'up'], 'icon-emissive-strength': 1, 'text-color': css('--ink'), 'text-halo-color': css('--bg'), 'text-halo-width': 1.4, 'text-emissive-strength': 1}});
+    // Every pin from its own zoom on. A name only where it covers no pin and no other name, the most important first (`symbol-sort-key` is the place in the list).
+    // The names are a layer of their own under the pins: the map library finds room for the upper layer first, so every pin is in place before any name looks for room.
+    const from = ['>=', ['zoom'], ['get', 'from']], up = {'symbol-z-offset': ['get', 'up']};
+    add({id: 'landmarks-names', type: 'symbol', source: 'landmarks', minzoom: 11, filter: from,
+      layout: {'text-field': ['get', 'name'], 'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'], 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, .35], 'text-max-width': 9, 'symbol-sort-key': ['get', 'i']},
+      paint: {...up, 'text-color': css('--ink'), 'text-halo-color': css('--bg'), 'text-halo-width': 1.4, 'text-emissive-strength': 1}});
+    add({id: 'landmarks', type: 'symbol', source: 'landmarks', filter: from,
+      layout: {'icon-image': 'landmark', 'icon-anchor': 'bottom', 'icon-size': ['interpolate', ['linear'], ['zoom'], 8, .6, 12, .8, 16, 1], 'icon-allow-overlap': true, 'icon-padding': 0, 'symbol-sort-key': ['get', 'i']},
+      paint: {...up, 'icon-emissive-strength': 1}});
     draw(); agreed = null; agree();               // after a change of look the map has forgotten everything
     if (!wired) { wired = true; for (const t of ['idle', 'moveend']) map.on(t, agree); }      // moving cars (3d/cars.js) keep the map from coming to rest
   });

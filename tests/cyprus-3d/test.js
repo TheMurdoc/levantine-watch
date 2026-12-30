@@ -1477,8 +1477,11 @@ T('many landmarks: pins in a crowd. Up to zoom 17 a pin shows only 56 pixels awa
   await page.waitForFunction(n => new Set(map.queryRenderedFeatures({layers: ['landmarks']}).map(f => f.properties.i)).size >= n, inView.length, {timeout: 10000}).catch(() => {});
   assert.deepEqual((await seen()).filter(i => inView.includes(i)), inView, 'from zoom 17 on every pin shows'); assert.equal(await page.evaluate(() => LAYERS.landmarks.items.every(l => l.from <= 17)), true);
   // the names are text, and the test browser has no letters to draw: so ask for the rule that the map library follows
-  assert.deepEqual(await page.evaluate(() => ['symbol-sort-key', 'text-optional', 'text-allow-overlap', 'text-ignore-placement', 'icon-allow-overlap'].map(k => map.getLayoutProperty('landmarks', k) ?? null)), [['get', 'i'], true, null, null, true],
-    'a name gives way to the name of a more important landmark; the pin itself stays');
+  const rule = id => page.evaluate(id => ['symbol-sort-key', 'text-allow-overlap', 'text-ignore-placement', 'text-optional', 'icon-allow-overlap', 'icon-ignore-placement'].map(k => map.getLayoutProperty(id, k) ?? null), id);
+  assert.deepEqual(await rule('landmarks'), [['get', 'i'], null, null, null, true, null], 'every pin shows, and takes its room');
+  assert.deepEqual(await rule('landmarks-names'), [['get', 'i'], null, null, null, null, null], 'a name gives way to a pin and to the name of a more important landmark');
+  assert.deepEqual(await page.evaluate(() => { const ids = map.getStyle().layers.map(l => l.id); return [ids.indexOf('landmarks-names') < ids.indexOf('landmarks'), map.getFilter('landmarks-names'), map.getLayer('landmarks-names').source]; }),
+    [true, ['>=', ['zoom'], ['get', 'from']], 'landmarks'], 'the names lie under the pins, so the pins find their room first; a name shows only with its pin');
   await until(page, () => map.getFilter('models-names')); assert.deepEqual(await page.evaluate(() => map.getFilter('models-names')), ['!', ['in', ['get', 'i'], ['literal', Array.from({length: 60}, (_, i) => i)]]], 'a model with a landmark has no name of its own, which would cover the others');
   await jump(page, {center: PINS.landmarks[59].c, zoom: 15.5, pitch: 0, bearing: 0}); assert(!(await seen()).includes(59), 'the least important pin should not show here');
   assert.deepEqual(await ask(page, 'copy 59'), ['Copy 59 | Landmark']); assert.deepEqual(await ask(page, 'αντίγραφο 59'), ['Copy 59 | Landmark']); await page.fill('#q', '');
