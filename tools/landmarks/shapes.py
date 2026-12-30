@@ -169,6 +169,70 @@ class Shape:
             quad = [at(u - thick / 2, v0, z0), at(u + thick / 2, v0, z0), at(u + thick / 2, v1, z1), at(u - thick / 2, v1, z1)]
             self.face(quad if outer > inner else quad[::-1], name)
 
+    # ---------- shapes for more than one landmark (task M6) ----------
+    def slab(self, p, q, ring, side, thick=.8, openings=(), through=True, deep=.45, inside='window', at=HERE, rim=None):
+        """A wall that stands free on the line from p to q (its outside is on the right of that way) and is `thick` behind it. `ring` is its outline as (along, height):
+        a gable, a pediment, a row of piers. Its openings go right through (an arcade, an aqueduct, a belfry), or with through=False only `deep` into it,
+        where `inside` is what is seen there: one name, or one for each opening."""
+        (x0, y0), (x1, y1) = p, q
+        length = math.hypot(x1 - x0, y1 - y0); ux, uy = (x1 - x0) / length, (y1 - y0) / length
+        layer = lambda d: (lambda a, z: at(x0 + ux * a - uy * d, y0 + uy * a + ux * d, z))
+        front, back = layer(0), layer(thick); ring = anticlockwise(ring); holes = [anticlockwise(o) for o in openings]
+        self.filled(ring, holes, front, side); self.filled(ring, holes if through else [], back, side, back=True)
+        for i in range(len(ring)):                                  # the edge all the way round
+            a, b = ring[i], ring[(i + 1) % len(ring)]; self.face([front(*b), front(*a), back(*a), back(*b)], rim or side)
+        far = back if through else layer(deep); panes = inside if isinstance(inside, (list, tuple)) else [inside] * len(holes)
+        for h, pane in zip(holes, panes):                           # the sides of each opening look into it
+            for i in range(len(h)):
+                a, b = h[i], h[(i + 1) % len(h)]; self.face([front(*a), front(*b), far(*b), far(*a)], side)
+            if not through: self.filled(h, [], far, pane)
+
+    def columns(self, p, q, n, r, z0, z1, name, at=HERE, corners=8, ends=True):
+        """A colonnade: n columns in a row from p to q, each with a foot and a head. ends=False keeps half a gap free at both ends."""
+        for i in range(n):
+            t = (i / (n - 1) if n > 1 else .5) if ends else (i + .5) / n; h = z1 - z0
+            self.turned([(r * 1.35, z0), (r * 1.35, z0 + h * .05), (r, z0 + h * .08), (r * .88, z1 - h * .08), (r * 1.4, z1 - h * .03), (r * 1.4, z1)], p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, name, corners, at)
+
+    def hip(self, u0, u1, v0, v1, z, high, tiles, at=HERE, over=.4):
+        """A tiled roof that slopes to all four sides, its ridge along the longer side."""
+        if v1 - v0 > u1 - u0:
+            return self.hip(v0, v1, -u1, -u0, z, high, tiles, lambda a, b, c=0.0: at(-b, a, c), over)
+        half = (v1 - v0) / 2; m = (v0 + v1) / 2; low = z - high * over / half; top = z + high
+        a, b, c, d = (u0 - over, v0 - over, low), (u1 + over, v0 - over, low), (u1 + over, v1 + over, low), (u0 - over, v1 + over, low); e, f = (u0 + half, m, top), (u1 - half, m, top)
+        for face in ((a, b, f, e), (b, c, f), (c, d, e, f), (d, a, e)): self.face([at(*p) for p in face], tiles)
+        self.face([at(*p) for p in (d, c, b, a)], tiles)                 # closed from below, where the eaves stand out
+
+    def vault(self, u0, u1, v0, v1, z, high, name, wall, at=HERE, n=6):
+        """A round roof over a barrel vault, its crown along u, with both round ends walled up. Byzantine churches wear one over each arm."""
+        m, w = (v0 + v1) / 2, (v1 - v0) / 2
+        line = [(m - w * math.cos(math.pi * k / n), z + high * math.sin(math.pi * k / n)) for k in range(n + 1)]
+        for (va, za), (vb, zb) in zip(line, line[1:]): self.face([at(u0, va, za), at(u1, va, za), at(u1, vb, zb), at(u0, vb, zb)], name)
+        self.face([at(u0, v, zz) for v, zz in line], wall); self.face([at(u1, v, zz) for v, zz in reversed(line)], wall)
+
+    def belfry(self, x, y, half, z0, z1, side, at=HERE, wide=None, thick=.5, sill=.9, kind='round', roof='terrace'):
+        """One storey of a bell tower, open on all four sides: a wall with an arch on each side, a floor to stand on and a lid."""
+        w = wide or half * .9; a = half - thick; arch = lambda mid: [opening(mid, z0 + sill, w, z1 - z0 - sill - .5, kind)]; box = lambda n: [(0, z0), (n, z0), (n, z1), (0, z1)]
+        self.slab((x - half, y - half), (x + half, y - half), box(2 * half), side, thick, arch(half), at=at); self.slab((x + half, y + half), (x - half, y + half), box(2 * half), side, thick, arch(half), at=at)
+        self.slab((x + half, y - a), (x + half, y + a), box(2 * a), side, thick, arch(a), at=at); self.slab((x - half, y + a), (x - half, y - a), box(2 * a), side, thick, arch(a), at=at)
+        inner = [(x - a, y - a), (x + a, y - a), (x + a, y + a), (x - a, y + a)]
+        self.face([at(*p, z0 + sill) for p in inner], roof); self.face([at(*p, z1 - .02) for p in reversed(inner)], side); self.face([at(*p, z1) for p in inner], roof)      # the walls bring their own upper edge
+
+    def tiers(self, x, y, r0, run, rise, rows, name, at=HERE, z=0.0, start=-90.0, sweep=180.0, steps=30, stairs=(), stair=None):
+        """The seats of a theatre: `rows` steps in rings around (x, y), from the radius r0 outwards and upwards. `stairs` are the pieces of the ring (0 to steps - 1)
+        that are a stairway, drawn in the colour `stair`. Returns the radius and the height where the seats end."""
+        angles = [math.radians(start + sweep * i / steps) for i in range(steps + 1)]
+        P = lambda a, r, h: at(x + r * math.cos(a), y + r * math.sin(a), h)
+        for k in range(rows):
+            ra, rb, low, high = r0 + k * run, r0 + (k + 1) * run, z + k * rise, z + (k + 1) * rise
+            for i in range(steps):
+                a, b = angles[i], angles[i + 1]; what = stair if stair and i in stairs else name
+                self.face([P(a, ra, low), P(a, ra, high), P(b, ra, high), P(b, ra, low)], what); self.face([P(a, ra, high), P(a, rb, high), P(b, rb, high), P(b, ra, high)], what)
+        return r0 + rows * run, z + rows * rise
+
+    def cross(self, x, y, z, high, name, at=HERE, thick=.09):
+        """The cross on a dome or a gable, its arms along u."""
+        self.box(x - thick, x + thick, y - thick, y + thick, z, z + high, name, at=at); self.box(x - high * .3, x + high * .3, y - thick, y + thick, z + high * .6, z + high * .6 + 2 * thick, name, at=at, floor=True)
+
 
 def area(ring):
     return sum(ring[i - 1][0] * ring[i][1] - ring[i][0] * ring[i - 1][1] for i in range(len(ring))) / 2
@@ -227,7 +291,9 @@ def material(name, colour, second=None, stones=None, mottled=.12):
 
 STONE = {'stone': ('#dcc08d', '#c5a370', (1.1, .5)), 'old': ('#cdb284', '#a98e63', (1.3, .55)), 'terrace': ('#cbbd9f', '#b5a686', None), 'tiles': ('#b9603c', '#a14f30', (.5, .35)), 'lead': ('#8f9aa3', '#7b868f', None),
          'white': ('#f1ece0', '#e3dccb', None), 'shade': ('#8d7752', '#75623f', None), 'door': ('#6d4a2f', '#573822', None), 'grass': ('#6fa04a', '#629140', None), 'line': ('#eef2ea', '#eef2ea', None),
-         'seats': ('#d9d9d6', '#c4c6c6', (1.6, .9)), 'orange': ('#e88a2c', '#df7f22', (1.6, .9)), 'steel': ('#c7ccd1', '#b6bcc2', None), 'concrete': ('#bdbab2', '#aaa79f', None), 'green': ('#5d7a68', '#4e6a59', None)}
+         'seats': ('#d9d9d6', '#c4c6c6', (1.6, .9)), 'orange': ('#e88a2c', '#df7f22', (1.6, .9)), 'steel': ('#c7ccd1', '#b6bcc2', None), 'concrete': ('#bdbab2', '#aaa79f', None), 'green': ('#5d7a68', '#4e6a59', None),
+         'ochre': ('#dcb67c', '#cba266', (.9, .45)), 'cream': ('#efe6d3', '#e1d5bc', (1.0, .5)), 'pale': ('#ddd0b2', '#cbbd9c', (1.3, .45)), 'granite': ('#8d9194', '#75797c', None), 'marble': ('#eeebe4', '#dedad0', None),
+         'bronze': ('#7a6238', '#63502c', None), 'earth': ('#b9ad82', '#a99d74', None)}
 PLAIN = {'window': '#33414c'}                                     # stays a material of its own, so that the page can light it at night
 
 

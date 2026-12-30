@@ -18,7 +18,7 @@ the streets. Everything on top is ours.
 | Bus arrival times | Buses of all seven operators by GPS, by timetable where no bus explains a trip. How late a bus is, and when it should be at a stop, where the page can tell which trip it drives; else the departures by timetable | works |
 | An audio tour with 15 stops | 39 landmarks with a pin and a short text, and three tours of the island with 11 stops each, read aloud on request | works |
 | – | Woods and orchards, wind turbines, lighthouses | M9 |
-| – | Ten landmarks and two rings of city walls as models of our own, built in Blender | works, more in M6 |
+| – | 22 landmarks and two rings of city walls as models of our own, built in Blender: ten from the first round, twelve in Nicosia and along the south coast from M6 (`models-report.md`) | works |
 | – | A ride along with a bus or a ship, in three views | works |
 | – | Buses, ships and aircraft as 3D models close up | works |
 | Greek, English and Russian | English, Greek, Turkish and Russian | M5 |
@@ -71,8 +71,10 @@ the streets. Everything on top is ours.
   reduced motion it jumps and does not turn. "Read aloud" is the browser's `speechSynthesis`: off until pressed, hidden where the browser lists no voice. The old tour of the
   towns is "Round the island" in the same list. `docs/cyprus-3d/tours-report.md` has every landmark, its source and how its place was checked.
 - Landmarks in 3D: `3d/models.js` places the GLB files of `3d/models/` that `3d/models.json` lists, near the middle of the map only, and takes Mapbox's buildings under them out of
-  `blocks` and `houses` (`HOUSES.filter`). Blender builds the files: `tools/landmarks/build.py`, one function for each landmark, on the shapes in `shapes.py`. The outlines are in
-  `outlines.txt` (OpenStreetMap, ODbL). The city walls are plain extrusions, because one stiff model cannot follow the ground over 1.6 km. The skill `add-a-3d-model` says how to add one.
+  `blocks` and `houses` (`HOUSES.filter`). What the basemap itself still draws there (a low block for each building, a model for a well-known one, a tree) is cut out inside the
+  model's outline by the layer `models-clip`. Blender builds the files: `tools/landmarks/build.py`, one function for each landmark, on the shapes in `shapes.py`. The outlines are in
+  `outlines.txt` (OpenStreetMap, ODbL): a ring, a line (`l`, the aqueduct) or a single point (a column). The ground a model stands on (`hide` in `models.json`) is that ring, 2 m to both sides of the line, or 2.5 m around
+  the point. The city walls are plain extrusions, because one stiff model cannot follow the ground over 1.6 km. The skill `add-a-3d-model` says how to add one; `docs/cyprus-3d/models-report.md` has every model of M6, its sizes and what is estimated.
 - Vehicles and the ride: `3d/ride.js`. It asks `LAYERS.buses.where(bus, time)` and `.next(bus, time)` where a bus is, by GPS (`gps` on the bus) or by timetable. The camera is Mapbox's free camera. The models come from `tools/vehicles/build.py`.
 - The map library swaps the object behind a source of the type `model` a moment after it was added, and it cannot say what lies under the mouse in such a layer. So call `map.getSource()` every
   time, and keep such layers out of `ids`.

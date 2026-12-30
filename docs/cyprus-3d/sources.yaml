@@ -131,6 +131,7 @@ sources:
       credits it in the map's credits while the layer "Landmarks" is on, and under every landmark's text.
       The outlines of the landmarks in 3D (tools/landmarks/outlines.txt, 3d/models.json and the GLB files built from them) came through https://overpass-api.de on
       28 December 2026. 3d/CREDITS.md names the licence, and every card of a landmark names the source.
+      Task M6 read twelve more on 30 December 2026: three requests to find the objects and their rings (docs/cyprus-3d/models-report.md).
     note: the address forwards to europe/cyprus/cyprus-latest.osm.pbf. The extract covers the whole island. No key, 38 MB
     read: 2026-12-26
     seen: 2026-12-26  # extract of 25 December 2026: 1,920 places, 560 of them north of 35.23 N
@@ -153,6 +154,10 @@ sources:
     credit: "Facts: Wikipedia, with a link to the page of each landmark, under its text; and in the map's credits while the layer is on"
     where: 3d/landmarks.json (`source`), shown by 3d/landmarks.js and 3d/tours.js. docs/cyprus-3d/tours-report.md lists every page
     limits: its API (https://en.wikipedia.org/w/api.php) was asked about 12 times while writing, with a pause of a second. The page itself never asks it
+    also: >-
+      Task M6 (30 December 2026): the sizes on the cards of the twelve new 3D models that say "Wikipedia" (3d/models.json, `known`) are numbers from the page in `more`, or for the
+      Venetian Column from https://en.wikipedia.org/wiki/Iplik_Bazar%E2%80%93Korkut_Effendi. About 30 requests to the API. Photos on Wikimedia Commons (about 75 thumbnails, each under its
+      own licence) were looked at to count windows and arches and then thrown away: none is in the repository or on the page
     note: >-
       Some of these pages use words for places and events that one community does not accept. The texts on the map do not repeat them:
       see "Words" in the report. One rule for the whole island: the English page, whoever looks after the place.
