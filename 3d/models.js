@@ -30,6 +30,8 @@
   const inside = (x, y, ring) => { let is = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [a, b] = ring[i], [c, d] = ring[j]; if (b > y !== d > y && x < (c - a) * (y - b) / (d - b) + a) is = !is; } return is; };
   const leave = () => {                           // without the layer, the plain buildings come back
     const filter = L.on && SPEED.level < 5 && gone.size ? ['all', BUILT, ['!', ['in', ['id'], ['literal', [...gone]]]]] : BUILT;
+    const cut = L.on && SPEED.level < 5 ? 'visible' : 'none';
+    if (map.getLayer('models-clip') && map.getLayoutProperty('models-clip', 'visibility') !== cut) map.setLayoutProperty('models-clip', 'visibility', cut);
     if (JSON.stringify(filter) === JSON.stringify(HOUSES.filter || BUILT)) return;
     HOUSES.filter = filter; HOUSES.made = '';
     map.getLayer('blocks') && map.setFilter('blocks', filter); housesSoon();
@@ -62,6 +64,9 @@
       'fill-extrusion-ambient-occlusion-intensity': .4, 'fill-extrusion-cast-shadows': true, 'fill-extrusion-vertical-gradient': true}});
     add({id: 'models', slot: 'middle', type: 'model', source: 'models', minzoom: FROM, paint: {'model-cast-shadows': true, 'model-receive-shadows': true, 'model-opacity': 1}});
     add({id: 'models-hit', slot: 'middle', type: 'fill-extrusion', source: 'models-hit', minzoom: FROM, paint: {'fill-extrusion-height': ['get', 'high'], 'fill-extrusion-opacity': 0}});           // unseen: what a click finds
+    // The basemap draws something of its own where a building stands, even with its buildings switched off: a low block, and a model for some well-known ones. It showed in the
+    // yard of Larnaca Castle and around the church of Kiti, dark at night. This takes it out inside the outline of each model, and Mapbox's trees with it. Our own layers stay.
+    add({id: 'models-clip', type: 'clip', source: 'models-hit', minzoom: FROM, layout: {'clip-layer-types': ['model'], 'clip-layer-scope': ['basemap']}});
     add({id: 'models-names', type: 'symbol', source: 'models-names', minzoom: 11.6, layout: {'text-field': ['get', 'name'], 'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 11, 17, 14], 'text-max-width': 9, 'text-anchor': 'bottom'},
       paint: {'symbol-z-offset': ['get', 'up'], 'text-color': L.colour, 'text-halo-color': css('--bg'), 'text-halo-width': 1.4, 'text-emissive-strength': 1, 'text-occlusion-opacity': .3}});
     placed = ''; HOUSES.filter = null; fill();

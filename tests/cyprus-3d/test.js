@@ -662,7 +662,7 @@ T('tour on a phone, a tablet and a laptop: it fits, the keys are large enough, a
 
 T('a landmark with a model: one pin, one name, one card and one line in the search; with one layer off the other is as it was', {files: {'3d/places.json': MADE_UP}}, async page => {
   const real = JSON.parse(fs.readFileSync(__dirname + '/../../3d/landmarks.json', 'utf8')), models = JSON.parse(fs.readFileSync(__dirname + '/../../3d/models.json', 'utf8')), both = models.models.filter(m => real.some(l => l.id === m.id));
-  assert.deepEqual(both.map(m => m.id).sort(), ['buyuk-han', 'kolossi', 'kyrenia-castle', 'lala-mustafa', 'lazarus', 'othello', 'paphos-castle', 'selimiye', 'tekke'], 'the same place has the same id in both files');
+  assert.deepEqual(both.map(m => m.id).sort(), ['buyuk-han', 'famagusta-gate', 'kolossi', 'kyrenia-castle', 'lala-mustafa', 'larnaca-castle', 'lazarus', 'limassol-castle', 'othello', 'paphos-castle', 'selimiye', 'tekke'], 'the same place has the same id in both files');
   const k = 111319.49; for (const m of both) { const l = real.find(l => l.id === m.id); assert(Math.hypot((l.c[0] - m.at[0]) * Math.cos(35 * Math.PI / 180) * k, (l.c[1] - m.at[1]) * k) < 5, m.id + ': the pin is not at the model'); assert.equal(l.source, m.more, m.id); }
   for (const m of [...models.models, ...models.walls]) if (!both.includes(m)) for (const l of real) assert(Math.hypot((l.c[0] - m.at[0]) * Math.cos(35 * Math.PI / 180) * k, (l.c[1] - m.at[1]) * k) > 60, `${m.id} and ${l.id} are the same place under two ids`);
   await jump(page, {center: PLACE.kolossi, zoom: 17.5, pitch: 50, bearing: 0}); await until(page, () => map.queryRenderedFeatures({layers: ['models-hit']}).length && map.getFilter('models-names'));
@@ -705,11 +705,11 @@ T('landmarks: a model is loaded only when the map comes near, stands in its plac
   await spy(page); const glbs = () => log.asked.filter(u => /3d\/models\/[a-z-]+\.glb$/.test(u)).map(u => u.split('/').pop()).filter(n => !/^(ship|airliner|light)/.test(n)).sort();
   assert.deepEqual(glbs(), []);
   await jump(page, {center: PLACE.kolossi, zoom: 16.5}); await until(page, () => window.sent.models?.kolossi);
-  assert.deepEqual(await page.evaluate(() => Object.keys(sent.models)), ['kolossi']); assert.deepEqual(await page.evaluate(() => [sent.models.kolossi.position, sent.models.kolossi.orientation, sent.models.kolossi.materialOverrides.window['model-emissive-strength']]), [PLACE.kolossi, [0, 0, 0], 0]);
-  await page.waitForTimeout(500); assert.deepEqual(glbs(), ['kolossi.glb']); assert.equal(await page.evaluate(() => map.getSource('models').getModels().length), 1);
+  assert.deepEqual(await page.evaluate(() => Object.keys(sent.models)), ['kolossi', 'kourion-theatre'], 'the castle, and the theatre of Kourion 4 km to the west: both are within reach of the middle'); assert.deepEqual(await page.evaluate(() => [sent.models.kolossi.position, sent.models.kolossi.orientation, sent.models.kolossi.materialOverrides.window['model-emissive-strength']]), [PLACE.kolossi, [0, 0, 0], 0]);
+  await page.waitForTimeout(500); assert.deepEqual(glbs(), ['kolossi.glb', 'kourion-theatre.glb']); assert.equal(await page.evaluate(() => map.getSource('models').getModels().length), 2);
   await page.evaluate(() => light('night')); assert.equal(await page.evaluate(() => sent.models.kolossi.materialOverrides.window['model-emissive-strength']), 1, 'lit windows at night');
   await page.click(MODELS); await until(page, () => !Object.keys(window.sent.models).length); assert.deepEqual(await page.evaluate(() => [Object.keys(sent.models).length, map.getLayoutProperty('models-wall', 'visibility')]), [0, 'none']);
-  await page.click(MODELS); await until(page, () => window.sent.models.kolossi); assert.equal(await page.evaluate(() => Object.keys(sent.models).join()), 'kolossi');
+  await page.click(MODELS); await until(page, () => window.sent.models.kolossi); assert.equal(await page.evaluate(() => Object.keys(sent.models).join()), 'kolossi,kourion-theatre');
   await jump(page, {center: [33.36, 35.1], zoom: 9}); await until(page, () => !Object.keys(window.sent.models).length); assert.equal(await page.evaluate(() => Object.keys(sent.models).length), 0, 'from afar there is none');
 });
 T('landmarks: Mapbox\'s building under a model stays out, its neighbours stay in, and it comes back with the switch', {}, async page => {
@@ -717,20 +717,30 @@ T('landmarks: Mapbox\'s building under a model stays out, its neighbours stay in
     const all = [box(71, x, y), box(72, x + .0008, y + .0008), box(73, x - .002, y)]; map.querySourceFeatures = (s, o) => all.filter(f => !JSON.stringify(o.filter).includes('"literal",[' + f.id)); }, PLACE.selimiye);
   await jump(page, {center: PLACE.selimiye, zoom: 16.5}); await until(page, () => HOUSES.filter);
   assert.deepEqual(await page.evaluate(() => [map.getFilter('blocks'), HOUSES.filter].map(f => f[2])), [['!', ['in', ['id'], ['literal', [71]]]], ['!', ['in', ['id'], ['literal', [71]]]]]);
-  await page.click(MODELS); await until(page, () => map.getFilter('blocks')[0] === '=='); assert.deepEqual(await page.evaluate(() => map.getFilter('blocks')), ['==', ['get', 'extrude'], 'true']);
-  await page.click(MODELS); await until(page, () => map.getFilter('blocks')[0] === 'all'); assert.equal(await page.evaluate(() => map.getFilter('blocks')[0]), 'all');
+  // what the basemap itself draws under a model is cut out, in the model's outline only, and comes back with the plain building
+  const cut = () => page.evaluate(() => { const l = map.getLayer('models-clip'); return [l.type, l.source, map.getLayoutProperty('models-clip', 'visibility') || 'visible', map.getLayoutProperty('models-clip', 'clip-layer-scope')]; });
+  assert.deepEqual(await cut(), ['clip', 'models-hit', 'visible', ['basemap']]);
+  await page.click(MODELS); await until(page, () => map.getFilter('blocks')[0] === '=='); assert.deepEqual(await page.evaluate(() => map.getFilter('blocks')), ['==', ['get', 'extrude'], 'true']); assert.equal((await cut())[2], 'none');
+  await page.click(MODELS); await until(page, () => map.getFilter('blocks')[0] === 'all'); assert.equal(await page.evaluate(() => map.getFilter('blocks')[0]), 'all'); assert.equal((await cut())[2], 'visible');
 });
 T('landmarks: a click opens the card, the search knows all three names, and both survive a change of look', {files: {'3d/places.json': MADE_UP}}, async page => {
   await jump(page, {center: PLACE.kolossi, zoom: 17.5, pitch: 50, bearing: 0}); await until(page, () => map.queryRenderedFeatures({layers: ['models-hit']}).length);
   const [x, y] = await at(page, ...PLACE.kolossi); await page.mouse.click(x, y); const t = await cardText(page); assert.match(t, /Kolossi Castle[\s\S]*Known[\s\S]*Height 21 m[\s\S]*Estimated[\s\S]*Our own model, simplified/);
   await loaded(page); for (const [q, name] of [['gsp stad', 'GSP Stadium'], ['λευκωσιας', 'City walls of Nicosia'], ['city walls of fam', 'City walls of Famagusta']]) assert.deepEqual(await ask(page, q), [name + ' | Landmark in 3D']);
   for (const [q, name] of [['girne kal', 'Kyrenia Castle'], ['μεγαλο χανι', 'Büyük Han (Great Inn)']]) assert.deepEqual(await ask(page, q), [name + ' | Landmark'], 'a model that is a landmark too is listed once, as the landmark');
-  await page.evaluate(() => look('satellite')); await page.waitForFunction(() => ready && map.getLayer('models-wall') && map.getLayer('ride-3d'), null, {timeout: 15000}); await until(page, () => map.getSource('models').getModels?.().length === 1);
-  assert.equal(await page.evaluate(() => map.getSource('models').getModels().length), 1, 'the model is back after the change');
+  await page.evaluate(() => look('satellite')); await page.waitForFunction(() => ready && map.getLayer('models-wall') && map.getLayer('ride-3d'), null, {timeout: 15000}); await until(page, () => map.getSource('models').getModels?.().length === 2);
+  assert.equal(await page.evaluate(() => map.getSource('models').getModels().length), 2, 'the models are back after the change: Kolossi, and Kourion 4 km away');
 });
 T('landmarks: the walls are open where streets pass, and every model file is there and small', {}, async page => {
   const d = JSON.parse(fs.readFileSync(__dirname + '/../../3d/models.json', 'utf8')); assert(d.models.length >= 10 && d.walls.length === 2);
-  for (const m of d.models) { const f = __dirname + `/../../3d/models/${m.id}.glb`, b = fs.readFileSync(f); assert.equal(b.toString('latin1', 0, 4), 'glTF'); assert(b.length < (m.photos ? 1.5e6 : 4e5), m.id + ' is large'); assert(m.name && m.el && m.tr && m.guessed && /^https:\/\//.test(m.more), m.id); assert.equal(Math.round(b.length / 1024), m.kb, m.id + ': build the index again'); }
+  for (const m of d.models) { const f = __dirname + `/../../3d/models/${m.id}.glb`, b = fs.readFileSync(f); assert.equal(b.toString('latin1', 0, 4), 'glTF'); assert(b.length < (m.photos ? 1.5e6 : 4e5), m.id + ' is large'); assert(m.name && m.el && m.tr && m.guessed && /^https:\/\//.test(m.more), m.id); assert.equal(Math.round(b.length / 1024), m.kb, m.id + ': build the index again');
+    const head = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))), corners = head.meshes.flatMap(x => x.primitives).reduce((n, x) => n + head.accessors[x.indices].count, 0);
+    if (!m.photos) assert(corners / 3 < 6000, `${m.id} has ${corners / 3} triangles`);
+    assert(m.hide?.[0]?.length >= 3 && m.hide[0].every(([x, y]) => Math.hypot((x - m.at[0]) * Math.cos(35 * Math.PI / 180), y - m.at[1]) * 111319.49 < 260), m.id + ': the ground it stands on is not around it'); }
+  // task M6: twelve more, in Nicosia and along the south coast. Three of them are landmarks with a pin too
+  const twelve = ['famagusta-gate', 'archbishops-palace', 'faneromeni', 'venetian-column', 'larnaca-castle', 'kamares', 'angeloktisti', 'limassol-castle', 'agia-napa-cathedral', 'kourion-theatre', 'paphos-lighthouse', 'agia-kyriaki'];
+  assert.deepEqual(twelve.filter(id => !d.models.some(m => m.id === id)), [], 'a model of M6 is missing'); assert(d.models.length >= 22);
+  for (const m of d.models.filter(m => twelve.includes(m.id))) assert(m.known && / m\b/.test(m.known) && /OpenStreetMap|Wikipedia/.test(m.known), m.id + ': a size and where it is from');
   const inside = (x, y, [r]) => { let is = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i], [c, e] = r[j]; if (b > y !== e > y && x < (c - a) * (y - b) / (e - b) + a) is = !is; } return is; };
   const [lon, lat] = d.walls[0].at, k = 111319.49, spot = (x, y) => [lon + x / k / Math.cos(lat * Math.PI / 180), lat + y / k], hit = (x, y) => d.walls[0].parts.some(p => inside(...spot(x, y), p.rings));
   assert.equal(hit(-459, -514), false, 'the street at Eleftheria Square is walled up'); assert.equal(hit(700, -12), false); assert.equal(hit(560, 389), true, 'the wall is missing where it should be');
