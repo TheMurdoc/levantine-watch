@@ -364,7 +364,7 @@ def kamares():
 def kourion_theatre():
     s, at = Shape(), Frame(-3.5, -8.0, 53.9); ring = OSM['kourion-theatre']['o'][0]            # u runs from the stage up the slope to the north-east
     back = [p for p in anticlockwise(ring)]; i = max(range(len(back)), key=lambda k: math.dist(back[k], back[(k + 1) % len(back)])); back = back[i + 1:] + back[:i + 1]     # the round wall, from one end of the straight side to the other
-    orchestra, run, rise, rows, steps = 8.6, .95, .42, 17, 30; deep = 2 * FOOT                # the ground falls 5 m from the middle to the stage and beyond: the walls reach deeper than elsewhere
+    orchestra, run, rise, rows, steps = 8.6, .95, .42, 17, 30; deep = 2 * FOOT                # the walls reach deeper on the downhill side
     s.filled([(0, -orchestra)] + arc(0, 0, orchestra, -90, 90, 16)[1:-1] + [(0, orchestra)], [], lambda x, y: at(x, y, .05), 'terrace')
     s.turned([(orchestra, .05), (orchestra, .5), (orchestra + .8, .5)], 0, 0, 'pale', steps, at, start=-90, sweep=180)                                                   # the low wall around the orchestra
     r, high = s.tiers(0, 0, orchestra + .8, run, rise, rows, 'pale', at, .5, steps=steps, stairs={6, 12, 17, 23}, stair='old')                # four stairways, none in the middle: five wedges of seats
@@ -421,8 +421,8 @@ def angeloktisti():
     s.vault(-6.3, 6.6, -cu - 2.6, -cu + 2.6, 7.6, 1.5, 'old', 'old', lambda a, b, c=0.0: at(-b, a, c))
     s.turned([(2.9, 8.2), (2.9, 11.0), (3.1, 11.0), (3.1, 11.2)], cu, cv, 'old', 12, at); s.turned([(3.1, 11.2), (2.2, 12.1), (1.0, 12.7), (0, 12.9)], cu, cv, 'tiles', 12, at); s.cross(cu, cv, 12.9, .9, 'white', at)
     for k in range(4): p = Frame(*at(cu, cv)[:2], 11.4 + 45 + 90 * k); s.filled(opening(0, 9.0, .6, 1.4, 'round', 2), [], lambda x, y, p=p: p(2.9 * math.cos(math.radians(15)) + .03, x, y), 'window')
-    s.turned([(2.9, FOOT), (2.9, 4.6)], 8.0, cv, 'old', 10, at, start=-90, sweep=180); s.turned([(3.1, 4.6), (1.6, 5.9), (0, 6.3)], 8.0, cv, 'tiles', 10, at, start=-90, sweep=180)          # the apse, with the mosaic inside
-    p = Frame(*at(8.0, cv)[:2], 11.4); s.filled(opening(0, 2.0, .7, 1.5, 'round', 2), [], lambda x, y: p(2.9 * math.cos(math.radians(18)) + .03, x, y), 'window')
+    s.turned([(2.9, FOOT), (2.9, 4.6)], 8.0, cv, 'old', 9, at, start=-90, sweep=180); s.turned([(3.1, 4.6), (1.6, 5.9), (0, 6.3)], 8.0, cv, 'tiles', 9, at, start=-90, sweep=180)          # the apse, with the mosaic inside
+    p = Frame(*at(8.0, cv)[:2], 11.4); s.filled(opening(0, 2.0, .7, 1.5, 'round', 2), [], lambda x, y: p(2.9 * math.cos(math.radians(10)) + .03, x, y), 'window')
     # the porch in the west, with its vault across
     s.hall(-12.0, -7.4, -6.3, 6.6, 0, 4.6, 'old', 'terrace', at, deep=.5, south=[(2.3, 0, 1.3, 2.4, 'round')], west=[(6.45, 0, 1.5, 2.6, 'round')])
     s.vault(-6.3, 6.6, 7.4, 12.0, 4.6, 1.3, 'old', 'old', lambda a, b, c=0.0: at(-b, a, c))
@@ -504,10 +504,12 @@ def faneromeni():
 def agia_napa():
     s, at = Shape(), Frame(0, 0, 30.7); a, b, n = 16.8, 8.5, 4.4                  # u runs to the apse; the towers stand at the west front
     e = a - 3.6; aisle, nave = 9.0, 13.2; t0, t1 = .5, 10.3                         # the transept, along u
-    win = lambda wide, k, z, w, h: [(m, z, w, h, 'round') for m in row(0, wide, k)]
     s.box(-a + 3.0, e, -b, b, FOOT, 0, 'old', at=at)
-    s.hall(-a + 3.0, e, -b, b, 0, aisle, 'cream', 'terrace', at, deep=.5, south=win(t0 + a - 3, 3, 2.0, 1.2, 3.4) + win(e - t1, 1, 2.0, 1.2, 3.4), north=[(e + a - 3 - m, *r) for m, *r in win(t0 + a - 3, 3, 2.0, 1.2, 3.4)] + win(e - t1, 1, 2.0, 1.2, 3.4))
-    s.hall(-a + 3.0, e, -n, n, aisle, nave, 'cream', 'terrace', at, deep=.4, south=win(t0 + a - 3, 3, 10.9, .9, 1.6), north=[(e + a - 3 - m, *r) for m, *r in win(t0 + a - 3, 3, 10.9, .9, 1.6)])
+    # Five bays between tower and transept, one beyond. Measure the north wall from the opposite end.
+    bays = row(-a + 4.4, t0, 5) + [(t1 + e) / 2]
+    openings = [(m + a - 3, z, wide, h, 'round') for m in bays for z, wide, h in ((.3, 1.7, 3.8), (5.1, 1.35, 3.0))]
+    s.hall(-a + 3.0, e, -b, b, 0, aisle, 'cream', 'terrace', at, deep=.5, south=openings, north=[(e + a - 3 - m, *r) for m, *r in openings])
+    s.hall(-a + 3.0, e, -n, n, aisle, nave, 'cream', 'terrace', at, deep=.4, south=[(bays[2] + a - 3, 10.9, .9, 1.6, 'round')], north=[(e - bays[2], 10.9, .9, 1.6, 'round')])
     s.gable(-a + 3.0, e, -n, n, nave, 1.9, 'tiles', 'cream', at)
     for v0, v1, sign in ((-b, -n, 1), (n, b, -1)):
         z0, z1 = (aisle, aisle + 1.5) if sign > 0 else (aisle + 1.5, aisle); s.face([at(-a + 3.0, v0, z0 + .05), at(e, v0, z0 + .05), at(e, v1, z1 + .05), at(-a + 3.0, v1, z1 + .05)], 'tiles')
@@ -526,15 +528,13 @@ def agia_napa():
     s.turned([(.5, nave + 11.2), (.5, nave + 12.0), (0, nave + 12.3)], c, 0, 'lead', 6, at); s.cross(c, 0, nave + 12.3, 1.1, 'white', at)
     for k in range(12): p = Frame(*at(c, 0)[:2], 30.7 + 30 * k + 15); s.filled(opening(0, nave + 3.9, .8, 2.6, 'round', 2), [], lambda x, y, p=p: p(4.0 * math.cos(math.radians(15)) + .03, x, y), 'window')
     # the apse
-    s.turned([(3.6, FOOT), (3.6, 7.4), (3.8, 7.4), (3.8, 7.6)], e, 0, 'cream', 8, at, start=-90, sweep=180); s.turned([(3.8, 7.6), (2.6, 9.2), (0, 9.9)], e, 0, 'white', 8, at, start=-90, sweep=180)
-    for k in (1, 3, 5): p = Frame(*at(e, 0)[:2], 30.7 - 90 + 180 * (k + .5) / 8 + 180 / 16); s.filled(opening(0, 2.4, .8, 2.6, 'round', 2), [], lambda x, y, p=p: p(3.6 * math.cos(math.radians(11.25)) + .03, x, y), 'window')
-    # the west front between the two towers: three arches below, a great window and a gable above
-    g = [(0, FOOT), (2 * n, FOOT), (2 * n, nave), (n, nave + 2.2), (0, nave)]
-    s.slab((-a + 2.9, n), (-a + 2.9, -n), g, 'cream', .6, [opening(n, 7.0, 2.4, 4.6, 'round'), opening(n, 0, 1.9, 3.6, 'round')], through=False, deep=.4, inside=['window', 'door'], at=at)
-    s.slab((-a, n), (-a, -n), [(0, 0), (2 * n, 0), (2 * n, 5.4), (0, 5.4)], 'cream', .6, [opening(m, 0, 1.9, 4.2, 'round') for m in row(0, 2 * n, 3)], at=at)
-    s.face([at(-a + .6, -n, 5.4), at(-a + 2.9, -n, 5.4), at(-a + 2.9, n, 5.4), at(-a + .6, n, 5.4)], 'terrace'); s.box(-a - .1, -a + .2, -n, n, 5.4, 6.3, 'white', at=at)                  # the porch and its rail
-    for sign in (-1, 1): bell_tower(s, -a + 2.2, sign * (b - 2.2), 2.2, 11.0, (4.0, 3.6), 'cream', at)
-    s.box(-a, -a + 3.0, -n, n, FOOT, 0, 'old', at=at)
+    s.turned([(3.6, FOOT), (3.6, 7.4), (3.8, 7.4), (3.8, 7.6)], e, 0, 'cream', 9, at, start=-90, sweep=180); s.turned([(3.8, 7.6), (2.6, 9.2), (0, 9.9)], e, 0, 'white', 9, at, start=-90, sweep=180)
+    for k in (2, 4, 6): p = Frame(*at(e, 0)[:2], 30.7 - 90 + 180 * (k + .5) / 9); s.filled(opening(0, 2.4, .8, 2.6, 'round', 2), [], lambda x, y, p=p: p(3.6 * math.cos(math.radians(10)) + .03, x, y), 'window')
+    # West front: five arched bays on both floors between solid towers with octagonal lanterns.
+    gap = b - 4.4
+    holes = [opening(m, z, 1.32, h, 'round', 3) for z, h in ((0, 4.5), (5.7, 4.3)) for m in row(0, 2 * gap, 5)]
+    s.slab((-a, gap), (-a, -gap), [(0, FOOT), (2 * gap, FOOT), (2 * gap, 11), (0, 11)], 'cream', 3.0, holes, through=False, deep=.45, inside=['door'] * 5 + ['window'] * 5, at=at)
+    for sign in (-1, 1): bell_tower(s, -a + 2.2, sign * (b - 2.2), 2.2, 17.8, (), 'cream', at)
     return s
 
 
@@ -544,10 +544,14 @@ def archbishops_palace():
     turn = lambda p, d=7.1: (p[0] * math.cos(math.radians(d)) + p[1] * math.sin(math.radians(d)), -p[0] * math.sin(math.radians(d)) + p[1] * math.cos(math.radians(d)))
     yard = anticlockwise([turn(p, -7.1) for p in OSM['archbishops-palace']['i'][0]])           # the outline, turned so that the main front runs north to south (a step of 2.4 m in the north side is left out)
     arch = lambda m, z, w, h, k=2: opening(m, z, w, h, 'round', k)
+    entrance = 29.9  # metres along the east wall from its south end
     for i in range(len(ring)):
         p, q = ring[i], ring[(i + 1) % len(ring)]; n = math.dist(p, q)
         if abs(p[0] - 41.85) < .2 and abs(q[0] - 41.85) < .2:                      # the main front: a loggia of five arches over the door, arched windows to both sides
-            o = [arch(n / 2 + 3.3 * k, z, 2.5, 3.9, 3) for k in range(-2, 3) for z in (floor, 6.0)] + [arch(n / 2 + side * (12.4 + 3.3 * k), z, 1.5, 2.9) for side in (-1, 1) for k in range(5) for z in (floor + .9, 6.4)]
+            # Counted from the east: seven arches and a pair of windows south of the entrance; six windows north.
+            o = [arch(m, z, 2.05, 3.9, 3) for m in row(.25, 17.75, 7) for z in (floor, 6.0)]
+            o += [arch(entrance + 2.65 * k, z, 2.2, 3.9, 3) for k in range(-2, 3) for z in (floor, 6.0)]
+            o += [arch(m, z, 1.45, 2.9) for m in (19.6, 21.5, 37.9, 39.8, 43.0, 46.1, 48.0, 51.1) for z in (floor + .9, 6.4)]
             s.wall(p, q, 0, high, 'ochre', o, 1.6, 'shade', at)
         else:
             k = max(1, round(n / 4.6)); s.wall(p, q, 0, high, 'ochre', [arch(m, z, 1.4, 2.6) for m in row(0, n, k) for z in (floor + .9, 6.4)], .4, 'window', at)
@@ -559,8 +563,10 @@ def archbishops_palace():
     for i in range(len(ring)): j = (i + 1) % len(ring); s.face([at(*eave[i], high - .15), at(*eave[j], high - .15), at(*ridge[j], high + 1.25), at(*ridge[i], high + 1.25)], 'tiles'); s.face([at(*ring[i], high), at(*ring[j], high), at(*eave[j], high - .15), at(*eave[i], high - .15)][::-1], 'ochre')
     for i in range(len(yard)): j = (i + 1) % len(yard); s.face([at(*out[j], high - .15), at(*out[i], high - .15), at(*back[i], high + 1.25), at(*back[j], high + 1.25)], 'tiles')
     s.filled(ridge, [back], lambda x, y: at(x, y, high + 1.25), 'tiles')
-    s.box(41.95, 42.12, 3.25 - 8.4, 3.25 + 8.4, 6.0, 6.85, 'white', at=at, floor=True)                                                 # the rail of the upper loggia
-    s.box(42.0, 45.6, -6.0, 12.5, FOOT, floor, 'white', at=at); s.box(45.6, 47.4, -5.0, 11.5, FOOT, floor / 2, 'white', at=at)        # the steps to the door
+    mid = entrance - 23.1
+    for left, right in ((-22.85, -5.35), (mid - 6.65, mid + 6.65)):
+        s.box(41.95, 42.12, left, right, 6.0, 6.85, 'white', at=at, floor=True)
+    s.box(42.0, 45.6, mid - 7.5, mid + 7.5, FOOT, floor, 'white', at=at); s.box(45.6, 47.4, mid - 6.5, mid + 6.5, FOOT, floor / 2, 'white', at=at)
     return s
 
 
@@ -590,17 +596,17 @@ INFO = {  # name, Greek, Turkish, what it is, height in metres, what is known ab
                            'all heights, the number of arches and windows, the roof. A step of 2.4 m in the north side is left out', WIKI + 'Archbishop%27s_Palace,_Nicosia'),
     'faneromeni': ('Faneromeni Church', 'Εκκλησία Φανερωμένης', 'Faneromeni Kilisesi', 'Church of 1872, the largest inside the walls of Nicosia', 25, '39 by 20 m (OpenStreetMap)', 'all heights, windows and the dome; the place and the size of the bell tower', WIKI + 'Faneromeni_Square'),
     'venetian-column': ('Venetian Column', 'Ενετική Στήλη', 'Venedik Sütunu', 'Granite column from the ruins of Salamis, set up by the Venetians in 1550', 10, 'Shaft about 6 m high and 70 cm thick (Wikipedia)',
-                        'the six-sided base and its steps, the capital and the globe, from photos: about 10 m in all', WIKI + 'Saray%C3%B6n%C3%BC_Square'),
+                        'the six-sided base and its steps, the capital and the globe, from photos: about 10 m in all', WIKI + 'Iplik_Bazar%E2%80%93Korkut_Effendi'),
     'larnaca-castle': ('Larnaca Castle', 'Κάστρο Λάρνακας', 'Larnaka Kalesi', 'Fort on the shore of Larnaca, with a museum in the house over its gate', 10, 'Outline 47 by 56 m (OpenStreetMap)',
                        'all heights, battlements and windows, and where the battery ends inside the walls', WIKI + 'Larnaca_Castle'),
-    'kamares': ('Kamares Aqueduct', 'Υδραγωγείο Καμάρες', 'Bekir Paşa Su Kemeri', 'Aqueduct of 1747 to 1750 that brought water to Larnaca', 10, '31 arches, possibly 33 (Wikipedia). 342 m long (OpenStreetMap)',
+    'kamares': ('Kamares Aqueduct', 'Υδραγωγείο Καμάρες', 'Bekir Paşa Su Kemeri', 'Aqueduct of 1747 to 1750 that brought water to Larnaca', 10, 'Third span: 31 arches, possibly 33 (Wikipedia). 344 m along the mapped line (OpenStreetMap)',
                 'the height of 9.5 m, drawn level all along; the thickness, and arches of one width', WIKI + 'Kamares_Aqueduct'),
     'angeloktisti': ('Panagia Angeloktisti', 'Παναγία Αγγελόκτιστη', 'Panagia Angeloktisti Kilisesi', 'Domed church in Kiti, built in the 11th century over the remains of an older basilica', 14, 'Outline 23 by 24 m (OpenStreetMap)',
                      'all heights, vaults and windows, the dome, and the roofs of the chapels in the south and the north', WIKI + 'Panagia_tis_Angeloktistis'),
     'limassol-castle': ('Limassol Castle', 'Κάστρο Λεμεσού', 'Limasol Kalesi', 'Castle in the old town of Limassol, above the old harbour', 15, '47 by 25 m (OpenStreetMap)', 'all heights, windows, the block on the roof and the porch', WIKI + 'Limassol_Castle'),
     'agia-napa-cathedral': ('Agia Napa Cathedral', 'Καθεδρικός Ναός Αγίας Νάπας', 'Agia Napa Katedrali', 'Orthodox cathedral in the old town of Limassol, with a dome and two bell towers', 27, '34 by 17 m, 21 m across the transept (OpenStreetMap)',
                             'all heights, windows, the dome and the towers', 'https://www.wikidata.org/wiki/Q109944949'),
-    'kourion-theatre': ('Kourion Theatre', 'Θέατρο Κουρίου', 'Kourion Tiyatrosu', 'Theatre of ancient Kourion above the sea, enlarged under Trajan and restored in modern times', 9, 'About 3,500 seats (Wikipedia). 68 m across (OpenStreetMap)',
+    'kourion-theatre': ('Kourion Theatre', 'Θέατρο Κουρίου', 'Kourion Tiyatrosu', 'Theatre of ancient Kourion above the sea, enlarged under Trajan and restored in modern times', 9, 'Up to 3,500 spectators in Roman times (Wikipedia). 68 m across (OpenStreetMap)',
                         '17 rows of seats rising 7.6 m, four stairways, the walk on top and the foot of the stage building. The hill behind it is lower on this map than it is', WIKI + 'Kourion'),
     'paphos-lighthouse': ('Paphos Lighthouse', 'Φάρος Πάφου', 'Baf Deniz Feneri', 'Lighthouse on the point of Paphos, among the ruins of the ancient town', 20, 'Tower 20 m high; its light is 36 m above the sea and seen for 17 nautical miles (Wikipedia)',
                           "the taper, the gallery, the lantern and the windows. The keeper's house beside it is not drawn", WIKI + 'Paphos_Lighthouse'),
@@ -658,7 +664,10 @@ def index():
     models = []
     for name, (en, el, tr, kind, high, size, guessed, more) in INFO.items():
         f = ROOT / f'3d/models/{name}.glb'
-        if f.exists(): models.append({**told(name, (en, el, tr, kind, size, guessed, more), high), 'kb': round(f.stat().st_size / 1024), 'hide': [world(name, r) for r in [footprint(name), *HIDE.get(name, [])]]})
+        if not f.exists(): continue
+        models.append({**told(name, (en, el, tr, kind, size, guessed, more), high), 'kb': round(f.stat().st_size / 1024), 'hide': [world(name, r) for r in [footprint(name), *HIDE.get(name, [])]]})
+        if name == 'agia-kyriaki':  # a separate click target, not a 58 m strip across the ruins
+            models[-1]['pillar'] = world('pauls-pillar', footprint('pauls-pillar'))
     photos = ROOT / 'tools/photos/models.json'                            # made from photos of your own: tools/photos/build.py
     if photos.exists(): models += [m for m in json.loads(photos.read_text(encoding='utf-8')) if (ROOT / f"3d/models/{m['id']}.glb").exists()]
     d = {'credit': 'Outlines \u00a9 OpenStreetMap contributors, ODbL 1.0', 'made': 'tools/landmarks/build.py', 'models': models, 'walls': [walls(n) for n in WALLS]}

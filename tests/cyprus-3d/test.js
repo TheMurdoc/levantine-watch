@@ -731,6 +731,18 @@ T('landmarks: a click opens the card, the search knows all three names, and both
   await page.evaluate(() => look('satellite')); await page.waitForFunction(() => ready && map.getLayer('models-wall') && map.getLayer('ride-3d'), null, {timeout: 15000}); await until(page, () => map.getSource('models').getModels?.().length === 2);
   assert.equal(await page.evaluate(() => map.getSource('models').getModels().length), 2, 'the models are back after the change: Kolossi, and Kourion 4 km away');
 });
+T('M6: the pillar and church open the same card, not the space between', {size: {width: 320, height: 680}, calm: true}, async page => {
+  const pillar = [32.413723, 34.758114], church = [32.414274, 34.757853];
+  for (const center of [pillar, church]) {
+    await jump(page, {center, zoom: 19, pitch: 0, bearing: 0});
+    await page.mouse.click(...await at(page, ...center));
+    assert.match(await cardText(page) || '', /Saint Paul's Pillar and Agia Kyriaki/);
+    await page.click('#card .close');
+  }
+  const middle = pillar.map((v, i) => (v + church[i]) / 2);
+  await jump(page, {center: middle, zoom: 19});
+  assert.equal(await page.evaluate(p => map.queryRenderedFeatures(map.project(p), {layers: ['models-hit']}).length, middle), 0);
+});
 T('landmarks: the walls are open where streets pass, and every model file is there and small', {}, async page => {
   const d = JSON.parse(fs.readFileSync(__dirname + '/../../3d/models.json', 'utf8')); assert(d.models.length >= 10 && d.walls.length === 2);
   for (const m of d.models) { const f = __dirname + `/../../3d/models/${m.id}.glb`, b = fs.readFileSync(f); assert.equal(b.toString('latin1', 0, 4), 'glTF'); assert(b.length < (m.photos ? 1.5e6 : 4e5), m.id + ' is large'); assert(m.name && m.el && m.tr && m.guessed && /^https:\/\//.test(m.more), m.id); assert.equal(Math.round(b.length / 1024), m.kb, m.id + ': build the index again');

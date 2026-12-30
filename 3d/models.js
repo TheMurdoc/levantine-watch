@@ -53,7 +53,12 @@
   const fill = () => {
     if (!L.items || !map.getSource('models-wall')) return;
     map.getSource('models-wall').setData(collection(L.items.flatMap((w, i) => (w.parts || []).map(p => shape(p.rings, i, {what: p.what, high: p.high})))));
-    map.getSource('models-hit').setData(collection(L.items.flatMap((m, i) => m.hide ? [shape([m.hide[0]], i, {high: m.high * .7})] : [])));
+    map.getSource('models-hit').setData(collection(L.items.flatMap((m, i) => {
+      if (!m.hide) return [];
+      const hits = [shape([m.hide[0]], i, {high: m.high * .7})];
+      if (m.pillar) hits.push(shape([m.pillar], i, {high: 1.85}));
+      return hits;
+    })));
     map.getSource('models-names').setData(collection(L.items.map((m, i) => feature('Point', m.at, {i, name: m.name, up: m.parts ? 30 : m.high + 6}))));
   };
   EXTRAS.push((add, css) => {

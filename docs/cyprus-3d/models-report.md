@@ -2,9 +2,9 @@
 
 Written on 30 December 2026. The map now has 22 landmarks as models of our own (`3d/models.json`), and the two rings of city walls as before.
 
-**The one to look at first: the Archbishop's Palace.** It is the largest model (304 KB, 4,918 triangles), and which side is its front is my own conclusion, not a fact
-from a plan: OpenStreetMap gives only the outline, and I chose the east side because the lawn, the gate and the street lie there and because the cathedral stands
-north of it on the photos. If the front is another side, the loggia is on the wrong wall. Open `#18.2/35.172904/33.367469/-83/60`.
+**The one to look at first: the Archbishop's Palace.** Open `#18.2/35.172904/33.367469/-83/60`. The camera location of the
+[front view on Commons](https://commons.wikimedia.org/wiki/File:Nicosia_01-2017_img10_Archbishops_Palace.jpg) supports the east-facing entrance.
+Check the depth of the south wing and the position of the steps: the photograph shows an uneven frontage, but the mapped edge is straight.
 
 ## How they were made
 - **Outline:** OpenStreetMap, through the Overpass API on 30 December 2026, three requests (one to find the objects, one for their tags, one for the rings). They are in
@@ -19,7 +19,7 @@ north of it on the photos. If the front is another side, the loggia is on the wr
   aqueduct), `columns` (a colonnade), `hip` (a tiled roof sloping four ways), `vault` (a round roof over a barrel vault), `belfry` (one open storey of a bell tower),
   `tiers` (the seats of a theatre), `cross`. In `build.py`: `bell_tower` (foot, open storeys, lantern, dome) and `oval`. New surfaces: `ochre`, `cream`, `pale`,
   `granite`, `marble`, `bronze`, `earth`. `columns` and `hip` are tested by hand only: no model of this round ended up using them.
-- **The ground a model stands on** (`hide`): its outline; 2 m to both sides of a line; 2.5 m around a single point.
+- **The ground a model stands on** (`hide`): its outline; 2 m to both sides of a line; 2.5 m around a single point. Saint Paul’s Pillar has its own small target (`pillar`) for the same card as the church.
 - **One change in `3d/models.js`,** which the task did not expect: see "What the pictures of the real map showed".
 
 ## The twelve
@@ -28,20 +28,19 @@ All are under 6,000 triangles and 400 KB. "Front" means the side the first map p
 | Model | Size and where it is from | Estimated | Triangles | KB |
 |---|---|---|---|---|
 | Famagusta Gate, Nicosia | Dome over the passage 11 m across ([Wikipedia](https://en.wikipedia.org/wiki/Famagusta_Gate)). Outline 45 by 24 m (OpenStreetMap way 255063675) | all heights (front 5.9 m at the ends, 10.2 m at the top of its round gable; roof 5.6 m); the doors and oval windows, counted on photos; how the dome shows on the roof; the outer doorway | 458 | 133 |
-| Archbishop's Palace, Nicosia | Main front 53 m long (OpenStreetMap relation 17793305, with its courtyard) | height 10.6 m to the eaves; five arches on two floors in the middle of the front, five windows to each side; one window every 4.6 m on the other walls; the roof. A step of 2.4 m in the north side is left out | 4,918 | 304 |
-| Faneromeni Church, Nicosia | 39 by 20 m (OpenStreetMap way 180578607) | all heights (aisles 8.2 m, nave 12.2 m, dome about 22 m, tower about 25 m); six windows a side; twelve windows in the drum; the place and the size of the bell tower | 2,787 | 268 |
-| Venetian Column, Nicosia | Shaft about 6 m high and 70 cm thick ([Wikipedia](https://en.wikipedia.org/wiki/Iplik_Bazar%E2%80%93Korkut_Effendi)). Place: OpenStreetMap node 5943274855 | the six-sided base and its three steps (3 m), the capital and the globe: 10.4 m in all | 482 | 124 |
+| Archbishop's Palace, Nicosia | Main front 53 m long (OpenStreetMap relation 17793305, with its courtyard) | height 10.6 m to the eaves; on each floor seven arches and two windows south of the five entrance arches, six windows north; one window every 4.6 m on the other walls; the roof. A step of 2.4 m in the north side is left out | 5,328 | 317 |
+| Faneromeni Church, Nicosia | 39 by 20 m (OpenStreetMap way 180578607) | all heights (aisles 8.2 m, nave 12.2 m, dome about 22 m, tower about 25 m); five lower aisle windows to the south, six to the north; six upper windows a side; twelve windows in the drum; the place and the size of the bell tower | 2,787 | 268 |
+| Venetian Column, Nicosia | Shaft about 6 m high and 70 cm thick ([Wikipedia](https://en.wikipedia.org/wiki/Iplik_Bazar%E2%80%93Korkut_Effendi)). Place: OpenStreetMap node 5943274855 | the six-sided base and its three steps (3 m), the capital and the globe: 10.7 m in all | 482 | 124 |
 | Larnaca Castle | Outline 47 by 56 m (OpenStreetMap way 116724647) | all heights (battery 9 m, yard walls 5.4 m, house 8 m to the eaves); battlements; seven windows on the upper floor of the house; where the battery ends inside the walls | 951 | 213 |
-| Kamares Aqueduct, Larnaca | 31 arches, possibly 33 ([Wikipedia](https://en.wikipedia.org/wiki/Kamares_Aqueduct)). 342 m long (OpenStreetMap way 8053618) | height 9.5 m above the lowest ground, drawn level all along; 1.7 m thick; all arches 6.8 m wide | 1,388 | 229 |
-| Panagia Angeloktisti, Kiti | Outline 23 by 24 m (OpenStreetMap way 149466626) | all heights (dome 12.9 m); vaults, windows; the roofs of the chapels in the south and the north | 1,096 | 181 |
+| Kamares Aqueduct, Larnaca | Third span: 31 arches, possibly 33 ([Wikipedia](https://en.wikipedia.org/wiki/Kamares_Aqueduct)). 344 m along the mapped line (OpenStreetMap way 8053618) | height 9.5 m above the lowest ground, drawn level all along; 1.7 m thick; all arches 6.9 m wide | 1,388 | 229 |
+| Panagia Angeloktisti, Kiti | Outline 23 by 24 m (OpenStreetMap way 149466626) | all heights (dome 12.9 m); vaults, windows; the roofs of the chapels in the south and the north | 1,091 | 185 |
 | Limassol Castle | 47 by 25 m (OpenStreetMap way 175830695) | height 12 m, the block on the roof (14.8 m), the windows, the porch in the north | 805 | 145 |
-| Agia Napa Cathedral, Limassol | 34 by 17 m, 21 m across the transept (OpenStreetMap way 255069598) | all heights (nave 13.2 m, dome 26 m, towers 23 m); windows; twelve windows in the drum | 3,142 | 289 |
-| Kourion Theatre | About 3,500 seats ([Wikipedia](https://en.wikipedia.org/wiki/Kourion)). 68 m across (OpenStreetMap way 37180336) | 17 rows of seats rising 7.6 m, four stairways, the walk on top, the foot of the stage building | 2,480 | 202 |
+| Agia Napa Cathedral, Limassol | 34 by 17 m, 21 m across the transept (OpenStreetMap way 255069598) | all heights (nave 13.2 m, dome 26 m, towers 23 m); five bays on the west and five along each aisle before the transept; twelve windows in the drum | 2,750 | 280 |
+| Kourion Theatre | Up to 3,500 spectators in Roman times ([Wikipedia](https://en.wikipedia.org/wiki/Kourion)). 68 m across (OpenStreetMap way 37180336) | 17 rows of seats rising 7.6 m, four stairways, the walk on top, the foot of the stage building | 2,480 | 202 |
 | Paphos Lighthouse | Tower 20 m high, light 36 m above the sea ([Wikipedia](https://en.wikipedia.org/wiki/Paphos_Lighthouse)). 6.2 m across at the foot (OpenStreetMap way 217500442) | the taper, the gallery, the lantern, the windows | 715 | 128 |
 | Saint Paul's Pillar and Agia Kyriaki, Paphos | Church 30 by 15 m (OpenStreetMap way 26975773). The pillar stands 58 m north-west of its middle (node 246075582) | all heights (dome 15 m, bell tower 13.6 m), roofs, windows; the pillar is drawn 1.85 m high | 1,040 | 181 |
 
-One check that came for free: the map's ground under the lighthouse is 19 m above the sea, and the middle of the model's lantern is 17.5 m above that: 36.5 m, where
-Wikipedia gives 36 m for the light.
+Review: the cathedral's south aisle had two overlapping window openings. The wall behind the front also covered its window and door. Both are corrected, and the apse windows now sit on flat faces rather than disappearing into corners at the cathedral and Angeloktisti. Run `$WORK/blender/bin/python tests/cyprus-3d/model-review.py` to check the geometry, source labels and file counts.
 
 ## Three differences each, model against photos of the real one
 The first of each list is the one that was repaired between the two rounds.
@@ -52,7 +51,7 @@ arms and an arch of large stones; the model's is plain. 3. The real roof is a se
 dome on the roof is a guess. (Before building, the first plan had the front on a long side. The ring of the wall shows that the passage runs along the long axis,
 with the outer doorway in the corner of the bastion.)
 
-**Archbishop's Palace.** 1. The upper loggia had no rail; it has one now. 2. The real loggias stand on slender columns; the model's arches are cut into the wall.
+**Archbishop's Palace.** 1. The upper loggia had no rail; it has one now. Review also corrected the formerly symmetrical window groups and moved the steps with the five entrance arches. 2. The real loggias stand on slender columns; the model's arches are cut into the wall.
 3. On the photos the south end of the front stands forward as a pavilion with arcades of its own; the outline is straight there, and so is the model. Its roof is one
 tiled slope all round with a flat top, where the real one has several ridges.
 
@@ -77,15 +76,15 @@ probably too tall.
 the roof is read from one photo taken from below; its place and size may be wrong by some metres. 3. The real entrance is a stair with a rail at a corner; the model
 has a plain porch in the north, where the outline juts out.
 
-**Agia Napa Cathedral.** 1. The towers had one open storey; the real ones have two under the lantern, and so does the model now. 2. The real fronts are rich in
+**Agia Napa Cathedral.** 1. The first revision mistakenly added two open storeys under each lantern. The [west front](https://commons.wikimedia.org/wiki/File:Limassol_-_Agia_Napa_1_Fassade.jpg) and [side view](https://commons.wikimedia.org/wiki/File:Limassol_Kathedrale_Agia_Napa.JPG) show solid square towers below octagonal bell chambers. The review corrected both towers and the five-bay frontage. 2. The real fronts are rich in
 pilasters, cornices and pediments; the model's are flat walls with windows. 3. The real dome is ribbed; the model's is smooth, and its twelve windows are my reading of
 one photo.
 
 **Kourion Theatre.** 1. The model had five stairways with one in the middle; it now has four and none in the middle, so five wedges of seats,
 as a description of the excavation has it ([ancientcyprus.com](https://www.ancientcyprus.com/reconstructions/kourion-theatre): "five wedges, with no stair on the axis"). The
 real one has a stair along each end wall too; the model has none there. 2. The real theatre is
-cut into the hill, whose edge is about 8 m above the orchestra. The map's ground rises only 4 to 6 m behind it (measured in the page), so some 3 m of the back wall
-stand free. A model cannot dig into the ground of the map. 3. The stage is a plain low block; really only foundations are left, and seats are counted as 17 steps
+cut into the hill. On the map some of the back wall stands free; the model cannot dig into the terrain.
+3. The stage is a plain low block; really only foundations are left, and seats are counted as 17 steps
 on the site but 19 rows in the reports of the 1960s restoration.
 
 **Paphos Lighthouse.** 1. The lantern was too small for the tower; widened. 2. The real gallery has an open iron rail; the model's is a closed ring. 3. The keeper's
@@ -104,11 +103,9 @@ from photos.
   shape or on falling ground does not. `3d/models.js` now has one more layer, `models-clip`, of Mapbox's type `clip`: inside the outline of each model the basemap
   draws no building, no model and no tree of its own. It goes away with the switch "Landmarks in 3D" and when the map is too slow, as the models do. The three were
   photographed again afterwards, by day and at night: clean. Asking the basemap to hide the one building (`setFeatureState` with `hide`) did not work.
-- All twelve stand on the ground, in their place and the right way round, by day and at night. Mapbox's building under each is taken out (asked in the page: its number
-  is the OpenStreetMap number of the same object). The column and the aqueduct have no building under them.
+- The original map checks reported no duplicate building under the twelve. The column and the aqueduct have no building under them.
 - Famagusta Gate stands inside the ring of the wall; its outer doorway comes out 0.3 m through the wall at the corner of the bastion. The wall itself was not changed.
-- The aqueduct crosses its valley: the map's ground is 3.5 m above the sea in the middle and 6 to 10 m at the ends, so the level top is 9.5 m high in the middle
-  and 1 to 6 m at the ends, as an aqueduct should be.
+- The aqueduct crosses its valley with a level top. Less of each arch is visible where the ground rises at the ends.
 - At night the windows are lit and the stone stands in floodlight, as for the first ten. That is decoration. The lantern of the lighthouse is lit the same way: it
   does not flash, and it is not the real light.
 
