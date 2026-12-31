@@ -2080,6 +2080,85 @@ HIDE.update({'apostolos-andreas-monastery': [part('apostolos-andreas-monastery-2
              'saint-barnabas-monastery': [part('saint-barnabas-monastery-2', 'saint-barnabas-monastery')]})
 
 
+# ---------- task L6: Larnaca and Famagusta ----------
+# Pyla Tower. Counted on three photos (the long west face, the short south face, the north-east corner) and from above: a plain oblong tower without a sloping foot, only a
+# low batter; three levels (a closed basement, the floor of the door, an upper floor) under a flat roof with a low wall round it and no battlements; on a long face two
+# square barred windows on the upper floor and slits above and below them, on a short face one window; the door in the west face on the first floor; a stone box on
+# corbels (the latrine) high on the east face. OpenStreetMap does not draw it: its place and its plan, about 9.5 by 7.5 m, are read by eye from above.
+PYLA = Frame(1.0, 0.5, -40)                                                                          # u along its long side, which runs north-west to south-east
+def pyla_tower():
+    s, look = start('pyla-tower'); at = PYLA; A, D, H = 9.5, 7.5, 12.0; r = [(-A / 2, -D / 2), (A / 2, -D / 2), (A / 2, D / 2), (-A / 2, D / 2)]
+    s.prism(grow(r, .4), FOOT, 0, 'rubble', at=at); s.prism(grow(r, .4), 0, 2.6, 'rubble', at=at, shrink=.4); s.prism(r, 2.58, H, 'rubble', at=at)
+    s.prism(r, H, H + .55, 'stone', holes=[inset(r, .45)], at=at, floor=True); s.filled(inset(r, .45), [], lambda x, y: at(x, y, H + .08), 'terrace')
+    west, east = edge('s', -A / 2, A / 2, -D / 2, D / 2), edge('n', -A / 2, A / 2, -D / 2, D / 2)
+    panes(s, *west, [opening(A * .5, 4.3, 1.15, 2.0, 'flat')], at, 'door'); s.box(-.9, .9, -D / 2 - .7, -D / 2, 4.05, 4.3, 'stone', at=at, floor=True)          # the sill of the door, where the stair or bridge ended
+    for wall_ in (west, east):
+        panes(s, *wall_, [opening(A * .3, 7.9, .75, .85, 'flat'), opening(A * .7, 7.9, .75, .85, 'flat')], at, [look.lit(.5), look.lit(.5)])
+        panes(s, *wall_, [opening(A * m, z, .22, .8, 'flat') for m, z in ((.3, 10.4), (.7, 10.4), (.2, 5.0), (.8, 5.0))], at, 'pane')
+    for side in 'ew':
+        p, q = edge(side, -A / 2, A / 2, -D / 2, D / 2); panes(s, p, q, [opening(D * .5, 7.9, .75, .85, 'flat')], at, look.lit(.5)); panes(s, p, q, [opening(D * .5, z, .22, .8, 'flat') for z in (5.0, 10.4)], at, 'pane')
+    s.box(A / 2 - 2.3, A / 2 - 1.2, D / 2, D / 2 + .7, 9.6, 11.3, 'stone', 'stone', at=at, floor=True)                                                          # the latrine on its corbels
+    for x in (A / 2 - 2.2, A / 2 - 1.3): s.prism([(D / 2, 9.6), (D / 2 + .6, 9.6), (D / 2, 8.9)], x - .12, x + .12, 'stone', at=lambda y, z, xx: at(xx, y, z), floor=True)
+    return s
+
+
+# Rigaina's Tower. Counted on six photos from four sides: a square tower whose sloping foot takes nearly half its height and ends in a round moulding; a plain shaft above
+# it; nine or ten heavy corbels of three steps on each side, which carry what is left of the parapet; one opening only, a tall rectangular door in the shaft, with the
+# slab of the three coats of arms right above it. No window. Two levels inside. The door is drawn in the north-west side (see the report: sources say north, and west).
+def rigaina_tower():
+    return watchtower(OSM['rigaina-tower']['o'][0], 'rigaina-tower', 8.0, top='parapet', door='nw', door_high=4.3, floors=2, foot=.47, every=.72, cordon=True, rim=.5, door_kind='flat', door_size=(.95, 2.1), slits=False, arms=.12)
+
+
+# Agios Mamas at Agios Sozomenos. Counted on one photo from the north and from above (the shadows): three aisles, never roofed; two rows of three pointed arches on square
+# piers, of which hardly more than the rings of the arches stand; the south wall stands to its full height, with a square door in its middle; the west wall stands, higher
+# at its north end, with a pointed door; of the north wall only the foot is left; in the east a pointed arch opens to what is left of the apse.
+def agios_mamas_sozomenos():
+    lay = Lay(OSM['agios-mamas-agios-sozomenos']['o'][0], u='e', along=True); at, L, W = lay.at, lay.long, lay.wide; s, look = start('agios-mamas-agios-sozomenos')
+    w, e, b, ra = -L / 2, L / 2 - 2.7, W / 2, 2.6; n = 2.35                                    # the nave is n to each side of the middle; the apse stands in the outline's east end
+    jag = lambda length, lo, hi, m: [(length * i / m, look.r.uniform(lo, hi)) for i in range(m + 1)]
+    def ruin(p, q, lo, hi, holes=(), thick=.8, wall='stone', ends=None):
+        length = math.dist(p, q); line = jag(length, lo, hi, max(2, round(length / 2.2)))
+        if ends: line[0] = (0, ends[0]); line[-1] = (length, ends[1])
+        s.slab(p, q, [(0, FOOT), (length, FOOT)] + line[::-1], wall, thick, [o for o in holes if max(z for _, z in o) < min(z for _, z in line) - .3], at=at)
+    ruin(*edge('s', w, e, -b, b), 5.6, 6.3, [opening((e - w) * .5, 0, 1.5, 2.6, 'flat'), opening((e - w) * .2, 2.6, .5, 1.3), opening((e - w) * .8, 2.6, .5, 1.3)], ends=(6.2, 5.9))
+    ruin(*edge('w', w, e, -b + .02, b - .02), 5.8, 6.6, [opening(b, 0, 1.7, 3.3), opening(b, 4.0, .8, 1.5)], ends=(7.4, 6.2))
+    ruin(*edge('n', w, e, -b, b), .5, 1.3, ends=(1.2, 7.4))
+    for sign in (-1, 1):                                                                            # the arcades: three arches each, and little of the wall above them
+        p, q = (w + .8, sign * n + .4), (e, sign * n + .4); length = e - w - .8; step = length / 3; top = []
+        for k in range(3): top += [(x, z + look.r.uniform(-.12, .12)) for x, z in opening(k * step + step * .5, 0, step - .12, 6.45)[2:][::-1]]   # the back of each arch is the upper edge
+        s.slab(p, q, [(0, FOOT), (length, FOOT)] + top[::-1], 'stone', .8, [opening(k * step + step * .5, 0, step - 1.0, 5.6) for k in range(3)], at=at)
+    for sign in (-1, 1):                                                                            # the east end: a wall to each side of the arch of the apse
+        a0, a1 = sorted((sign * n, sign * b)); ruin((e, a0 + .02), (e, a1 - .02), 3.2, 5.6, [opening((a1 - a0) / 2, 1.6, .6, 1.4)], thick=.8)
+    s.slab((e + .02, -n), (e + .02, n), [(0, FOOT), (2 * n, FOOT), (2 * n, 5.2), (n, 6.6), (0, 5.2)], 'stone', .8, [opening(n, 0, 2 * n - 1.3, 5.4)], at=at)
+    s.turned([(ra, FOOT), (ra, 2.4), (ra - .7, 2.4), (ra - .7, 0)], e + .8, 0, 'old', 6, at, start=-90, sweep=180)
+    s.filled([(w, -b), (e + 2.6, -b), (e + 2.6, b), (w, b)], [], lambda x, y: at(x, y, .05), 'earth')
+    return s
+
+
+# The church of Agios Sozomenos. No photo of it was found: seen from above only, a small oblong church under a brown roof with two slopes, with nothing on its roof.
+# The apse is assumed at the south-east end, the door and a small belfry at the other.
+def agios_sozomenos_church():
+    return church(OSM['agios-sozomenos-church']['o'][0], 'agios-sozomenos-church', aisles=1, roof='gable', apse='e', belfry='front', wall='rubble', high=4.6, bays=3)
+
+
+LANDMARKS.update({'pyla-tower': pyla_tower, 'rigaina-tower': rigaina_tower, 'agios-mamas-agios-sozomenos': agios_mamas_sozomenos, 'agios-sozomenos-church': agios_sozomenos_church})
+INFO.update({
+    'pyla-tower': ('Pyla Tower', 'Μεσαιωνικός Πύργος Πύλας', 'Pile Kulesi', 'Medieval tower in the middle of the village of Pyla', 12.6,
+                   'Three levels: a basement without openings, a first storey entered by a square doorway on its west, and an upper storey with a flat roof (Famagusta Gazette, from the Department of Antiquities). OpenStreetMap does not draw the tower',
+                   'its plan of 9.5 by 7.5 m and its exact place, read by eye from above (the pin is where the Larnaka Tourism Board puts it); its height of 12 m; windows and slits, from three photos; the metal stair of today is left out', 'https://larnakaregion.com/directory/product/venetian-network-watchtowers'),
+    'rigaina-tower': ("Rigaina's Tower (Kiti Tower)", 'Πύργος της Ρήγαινας', 'Kiti Kulesi', 'Venetian watchtower between Pervolia and Kiti', 8.5,
+                      'Outline 7 by 6 m (OpenStreetMap). Eight metres high, two levels, one opening only (The Latins of Cyprus, House of Representatives)',
+                      'how high the sloping foot is; the number of corbels (ten on a side); which side the door is on: it is drawn in the north-west, because one source says north and another west. The fence round it is left out', 'https://larnakaregion.com/directory/product/venetian-network-watchtowers'),
+    'agios-mamas-agios-sozomenos': ('Agios Mamas at Agios Sozomenos', 'Άγιος Μάμας, Άγιος Σωζόμενος', 'Aziz Mamas Kilisesi, Arpalık', 'Ruin of a Gothic church that was never finished: arches without a roof', 7.4,
+                                    'Outline 15 by 12 m (OpenStreetMap). Three aisles; parts of the apse, walls, the pillars between the aisles and two doors remain (Cyprus-Venice cultural routes)',
+                                    'all heights (walls about 6 m, arches 6.5 m); three arches in each row, counted on one photo; which walls stand and how high, from that photo and from the shadows seen from above; the two tombs in the south wall are left out', WIKI + 'Agios_Sozomenos'),
+    'agios-sozomenos-church': ('Church of Agios Sozomenos', 'Ναός Αγίου Σωζομένου', 'Aziz Sozomenos Kilisesi, Arpalık', 'Small church of the abandoned village', 7.5,
+                               'Outline 13 by 6 m (OpenStreetMap)', 'everything else: no photo of it was found. A roof with two slopes was seen from above; the apse in the south-east, the door, the belfry, windows and all heights are assumed', WIKI + 'Agios_Sozomenos'),
+})
+VIEWS.update({'pyla-tower': ((-.6, -.8), (.75, .7)), 'rigaina-tower': ((-.75, .7), (.8, -.6)), 'agios-mamas-agios-sozomenos': ((.25, .95), (-.6, -.8))})
+GROUND.update({'pyla-tower': [tuple(round(c, 1) for c in PYLA(u, v)[:2]) for u, v in ((-5.2, -4.2), (5.2, -4.2), (5.2, 4.2), (-5.2, 4.2))]})
+
+
 def world(name, ring):
     """Metres from the anchor to longitude and latitude."""
     lon, lat = OSM[name]['at']; k = 111319.49 * math.cos(math.radians(lat))
@@ -2088,7 +2167,7 @@ def world(name, ring):
 
 def told(name, texts, high):
     en, el, tr, kind, size, guessed, more = texts
-    return {'id': name, 'name': en, 'el': el, 'tr': tr, 'kind': kind, 'at': OSM[name]['at'], 'high': high, 'known': size, 'guessed': guessed, 'more': more, 'osm': 'https://www.openstreetmap.org/' + OSM[name]['osm']}
+    return {'id': name, 'name': en, 'el': el, 'tr': tr, 'kind': kind, 'at': OSM[name]['at'], 'high': high, 'known': size, 'guessed': guessed, 'more': more, **({'osm': 'https://www.openstreetmap.org/' + OSM[name]['osm']} if OSM[name]['osm'] != 'none' else {})}   # 'none': a place that OpenStreetMap does not draw
 
 
 def walls(name):

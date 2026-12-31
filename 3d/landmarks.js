@@ -76,7 +76,7 @@
   /* The text and where its facts come from, as elements for a card or a panel. Everything goes in as text, never as markup. */
   const site = url => { try { const h = new URL(url).hostname.replace(/^www\./, ''); return /(^|\.)wikipedia\.org$/.test(h) ? 'Wikipedia' : /(^|\.)wikidata\.org$/.test(h) ? 'Wikidata' : h; } catch { return 'the source'; } };
   L.story = l => [el('p', {className: 'story', textContent: l.text}),
-    el('p', {className: 'from'}, 'Our own words. Facts: ', el('a', {href: /^https:\/\//.test(l.source) ? l.source : '#', target: '_blank', rel: 'noopener', textContent: site(l.source)}), '. Place: © OpenStreetMap contributors.')];
+    el('p', {className: 'from'}, 'Our own words. Facts: ', el('a', {href: /^https:\/\//.test(l.source) ? l.source : '#', target: '_blank', rel: 'noopener', textContent: site(l.source)}), '. Place: ' + (l.placed || '© OpenStreetMap contributors') + '.')];      // `placed`: who gave the place, where OpenStreetMap does not draw the thing
   const modelCard = CARDS.models, modelNames = FINDS.models?.names;
   let shown = null;                               // the landmark in the card, for the moment when the list of models arrives
   CARDS.landmarks = l => {

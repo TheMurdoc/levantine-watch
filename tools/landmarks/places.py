@@ -18,6 +18,7 @@ It also reads 3d/models.json: a landmark that stands there as a 3D model must ha
 No pin may lie inside the outline of a model with another id: that would be the same place under two ids. (Up to task L0 the rule was 60 m between them. In old
 Nicosia two landmarks stand closer than that.)
 A landmark without a Wikidata item is allowed when its `source` is no Wikipedia page: then nothing is asked of Wikidata for it, and the table says so.
+A landmark that OpenStreetMap does not draw has no `osm`; then `placed` says who gave its place, the page shows that in place of the credit, and nothing can be compared.
 """
 import json
 import math
@@ -146,6 +147,9 @@ def main():
     print("|---|---|---|---|---|---|---|")
     for x in everything:
         o, w = osm.get(x.get("osm")), wd.get(x.get("wikidata"))
+        if not x.get("osm") and not x.get("wikidata") and x.get("placed"):   # a thing that OpenStreetMap does not draw: `placed` says who gave its place
+            print(f"| {x['name']} | {x['c'][0]}, {x['c'][1]} | not drawn in OpenStreetMap | no item | – | – | place: {x['placed']} |")
+            continue
         if o and not x.get("wikidata"):                            # allowed when the source is no Wikipedia page: checked above
             moved = metres(x["c"], o["c"])
             if moved > 25:
