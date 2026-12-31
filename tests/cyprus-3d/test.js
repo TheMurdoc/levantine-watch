@@ -1,6 +1,7 @@
 // Tests of the 3D page. All: node tests/cyprus-3d/test.js      One: node tests/cyprus-3d/test.js "part of its name"
 // Add a test for every feature: T('what should be true', {options for page.js}, async (page, log) => { ... });
 const {open} = require('./page.js'), assert = require('assert'), fs = require('fs');
+const {crowd, away, MID: OLD_TOWN} = require('./crowd.js');
 const only = process.argv[2], results = [];
 const quiet = e => e.filter(x => !/ERR_FAILED|401|403/.test(x));
 const T = (name, options, body) => results.push([name, options, body]);
@@ -201,7 +202,7 @@ T('search: a ship, an aircraft, a camera and a station open their cards; a town 
   assert.deepEqual(await ask(page, 'test101'), ['TEST101 | Aircraft']); await page.keyboard.press('Enter'); await page.waitForTimeout(600); assert.match(await cardText(page), /TEST101[\s\S]*BGY to SHJ/); assert(close(await view(page), 32.6, 34.95, 9.5));
   assert.deepEqual(await ask(page, 't7-aaa'), ['TEST101 | Aircraft'], 'by its registration'); assert.deepEqual(await ask(page, 'rcht'), ['RCHTEST | Military aircraft']);
   assert.deepEqual(await ask(page, 'athal'), ['Athalassa | Weather station']); await page.keyboard.press('Enter'); assert.match(await cardText(page), /Athalassa[\s\S]*13\.7 °C/);
-  assert.deepEqual(await ask(page, 'kyrenia'), ['Kyrenia | Weather, estimate from a model', 'Kyrenia Castle | Landmark in 3D']); assert.deepEqual(await ask(page, 'mari'), ['Mari - Industrial Station | Air quality station']); assert.deepEqual(await ask(page, 'jam st'), ['Jam Street | Traffic jam', 'Old Jam Street | Traffic jam'].slice(0, 1));
+  assert.deepEqual(await ask(page, 'kyrenia'), ['Kyrenia | Weather, estimate from a model', 'Kyrenia Gate | Landmark in 3D', 'Kyrenia Castle | Landmark in 3D']);       // the gate is a model since task L2: the town still comes first assert.deepEqual(await ask(page, 'mari'), ['Mari - Industrial Station | Air quality station']); assert.deepEqual(await ask(page, 'jam st'), ['Jam Street | Traffic jam', 'Old Jam Street | Traffic jam'].slice(0, 1));
   await page.evaluate(() => { FINDS.demo = {kind: 'Bus stop', zoom: 17, items: () => [{name: 'Solomou Square', code: 'S1', lon: 33.36, lat: 35.17}, {name: 'Nowhere'}], names: s => [s.name, s.code], open: s => card(s.name, 'Bus stop', [['Code', s.code]])}; });
   assert.deepEqual(await ask(page, 's1'), ['Solomou Square | Bus stop'], 'what another feature added'); assert.deepEqual(await ask(page, 'nowhere'), []); await ask(page, 'solomou sq'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
   assert.match(await cardText(page), /Solomou Square\s+Bus stop\s+Code\s+S1/); assert(close(await view(page), 33.36, 35.17, 17));
@@ -496,7 +497,7 @@ T('search: a line is found before the layer is on, a stop once it is, in Greek a
   await page.waitForFunction(`LAYERS.buses.on && LAYERS.buses.count === 1 && (${settled})() && map.getSource('buses-route').serialize().data.features.length === 1`, null, {timeout: 10000});
   assert.equal(await page.evaluate(() => map.getLayoutProperty('buses', 'visibility')), 'visible'); let v = await view(page); assert(close(v, 33.37, 35.175) && v[2] > 12.5 && v[2] <= 15, 'the whole line in sight: ' + v);
   assert.deepEqual(await page.evaluate(() => map.getSource('buses-route').serialize().data.features[0].properties), {c: '#8899AA'});
-  assert.deepEqual(await ask(page, 'gamma'), ['Gamma Avenue | Bus stop']); assert.deepEqual(await ask(page, 'πλατεια αλφα'), ['Alpha Square | Bus stop']); assert.deepEqual(await ask(page, 'plateia'), ['Alpha Square | Bus stop']); assert.deepEqual(await ask(page, '104'), ['Delta Station | Bus stop']);
+  assert.deepEqual(await ask(page, 'gamma'), ['Gamma Avenue | Bus stop']); assert.deepEqual(await ask(page, 'πλατεια αλφα'), ['Alpha Square | Bus stop']); assert.deepEqual(await ask(page, 'plateia'), ['Alpha Square | Bus stop', 'Sarayönü Square and the Venetian Column | Landmark']);   /* the square has a pin with a Greek name since task L3: the stop still comes first */ assert.deepEqual(await ask(page, '104'), ['Delta Station | Bus stop']);
   assert.deepEqual(await ask(page, 'beta'), ['Beta <b>Street</b> | Bus stop', 'Line 20 | Bus line of Intercity Buses: Beta - Delta']); assert.equal(await page.locator('#found b b').count(), 0);
   await page.keyboard.press('Enter'); await until(page, ([lon, lat]) => Math.abs(map.getCenter().lng - lon) < .02 && Math.abs(map.getCenter().lat - lat) < .02 && Math.abs(map.getZoom() - 16.5) < .05 && !document.querySelector('#card').hidden, B); assert(close(await view(page), ...B, 16.5), String(await view(page)));
   assert.match(await cardText(page), /Beta <b>Street<\/b>\s+Bus stop 102\. Next departures by timetable\s+08:03\s+Line 20/); assert.equal(await page.evaluate(() => map.getSource('buses-route').serialize().data.features.length), 0, 'the line went with its card');
@@ -512,10 +513,12 @@ const reaches = (page, re) => page.waitForFunction(re => new RegExp(re).test(doc
 T('landmarks: on from the start, fewer from afar, a click shows the text and its source, the credit while the layer is on, both looks', {files: MADE}, async page => {
   await page.waitForFunction(() => LAYERS.landmarks.items.length > 0); assert.match(await page.innerText(LM_ROW), /Landmarks\s+our short texts, facts from Wikipedia\s+3$/);
   assert.deepEqual(await page.evaluate(() => LAYERS.landmarks.items.map(l => [l.id, l.name, l.from > 0])), [['a', 'Alpha Castle', false], ['b', 'Beta <b>Gate</b>', true], ['c', 'Gamma Abbey', true]], 'what is not a landmark is left out, the others stay');
-  const seen = () => page.evaluate(() => map.queryRenderedFeatures({layers: ['landmarks']}).map(f => LAYERS.landmarks.items[f.properties.i].id).sort().join());
+  const pins = () => [...new Set(map.queryRenderedFeatures({layers: ['landmarks']}).map(f => LAYERS.landmarks.items[f.properties.i].id))].sort().join(), seen = () => page.evaluate(pins);
+  // no fixed wait: on a busy computer the picture with the pins comes late. Wait for the pins themselves, and say what was there if they never come
+  const shows = async (want, why) => { await page.waitForFunction(`(${pins})() === '${want}'`, null, {timeout: 20000}).catch(() => {}); assert.equal(await seen(), want, why); };
   assert.equal(await page.evaluate(() => map.getLayoutProperty('landmarks', 'visibility')), 'visible');
-  await jump(page, {center: [33.5, 35.1], zoom: 8.5, pitch: 0, bearing: 0}); await page.waitForTimeout(600); assert.equal(await seen(), 'a,c', 'two pins 300 m apart are one pin from afar');
-  await jump(page, {center: [33.3015, 35.0005], zoom: 15, pitch: 0, bearing: 0}); await page.waitForTimeout(600); assert.equal(await seen(), 'a,b');
+  await jump(page, {center: [33.5, 35.1], zoom: 8.5, pitch: 0, bearing: 0}); await shows('a,c', 'two pins 300 m apart are one pin from afar');
+  await jump(page, {center: [33.3015, 35.0005], zoom: 15, pitch: 0, bearing: 0}); await shows('a,b');
   await page.mouse.click(...(await at(page, 33.303, 35.001)).map((v, i) => v - i * 8));       // the pin stands on its place: a little above it
   const t = await cardText(page); assert.match(t || '', /Beta <b>Gate<\/b>\s+Landmark\s+Beta <img src=x onerror=window\.hacked=1> stands beside it\.[\s\S]*Our own words\. Facts: example\.org\. Place: © OpenStreetMap contributors\./);
   assert.deepEqual(await page.evaluate(() => [window.hacked, document.querySelectorAll('#card img, #card b').length, document.querySelector('#card .from a').href]), [undefined, 0, 'https://example.org/beta']);
@@ -523,8 +526,7 @@ T('landmarks: on from the start, fewer from afar, a click shows the text and its
   const credit = () => page.evaluate(() => document.querySelector('.mapboxgl-ctrl-attrib').textContent);
   assert.match(await credit(), /Landmarks: © OpenStreetMap contributors, ODbL, and Wikipedia/); assert.equal(await page.locator('.mapboxgl-ctrl-attrib a[href="https://www.openstreetmap.org/copyright"]').count(), 1);
   await page.locator('#look button', {hasText: 'Satellite'}).click(); await page.waitForFunction(() => ready && map.getLayer('landmarks') && map.querySourceFeatures('landmarks').length > 0, null, {timeout: 20000});
-  await until(page, () => map.queryRenderedFeatures({layers: ['landmarks']}).length === 2);       // the list has come; the picture with its pins comes a moment later, on a busy computer a long moment
-  assert.equal(await seen(), 'a,b');
+  await shows('a,b');       // the list has come; the picture with its pins comes a moment later, on a busy computer a long moment
   await page.click(LM_ROW); assert.equal(await page.evaluate(() => map.getLayoutProperty('landmarks', 'visibility')), 'none'); await page.waitForFunction(() => !/Landmarks:/.test(document.querySelector('.mapboxgl-ctrl-attrib').textContent), null, {timeout: 10000});
 });
 T('landmarks and tours: without the files the row and the list say so, and the old tour is still there', {files: {'3d/landmarks.json': 'no list', '3d/tours.json': 'no list'}}, async (page, log) => {
@@ -542,9 +544,12 @@ T('the real landmarks and tours: sound, drawn, and found', {calm: true}, async p
     assert(!/\b(TRNC|KKTC|occupied|pseudo|so-called|invasion|intervention|peace operation|liberat|Northern Cyprus|illegal|Green Line|Attila)\b/i.test(l.text), l.name + ': a word that one side would not accept'); }
   const first = new Set(tours.map(t => t.stops[0]));
   for (const t of tours) { assert(t.title && t.stops.length >= 8 && t.stops.length <= 12, t.title); const stops = t.stops.map(s => typeof s === 'string' ? by[s] : s); assert(stops.every(Boolean), t.title + ': a stop that is no landmark'); assert.equal(new Set(stops).size, stops.length);
-    const north = stops.filter(s => s.osm && ['kyrenia', 'hilarion', 'buffavento', 'kantara', 'bellapais', 'antiphonitis', 'apostolos', 'barnabas', 'salamis', 'enkomi', 'soli', 'othello', 'kyrenia-gate'].some(k => s.id.includes(k))).length; assert(north >= 3 && stops.length - north >= 3, `${t.title}: ${north} of ${stops.length} stops north of the buffer zone`); }
+    const north = stops.filter(s => s.osm && ['kyrenia', 'hilarion', 'buffavento', 'kantara', 'bellapais', 'antiphonitis', 'apostolos', 'barnabas', 'salamis', 'enkomi', 'soli', 'othello', 'kyrenia-gate', 'samanbahce', 'venetian-column', 'buyuk-hamam', 'buyuk-han', 'selimiye', 'venetian-palace', 'saint-george-of-the-greeks', 'saint-george-of-the-latins', 'saints-peter-and-paul', 'franciscan-church-famagusta', 'nestorian-church', 'carmelite-church', 'ganchvor-church', 'saint-anne-famagusta', 'twin-churches', 'sea-gate', 'land-gate'].some(k => s.id.includes(k))).length; assert(north >= 3 && stops.length - north >= 3, `${t.title}: ${north} of ${stops.length} stops north of the buffer zone`); }
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#tours button')].map(b => b.firstChild.textContent)), [...tours.map(t => t.title), 'Round the island']);
-  const shown = z => page.evaluate(z => LAYERS.landmarks.items.filter(l => l.from <= z).length, z); assert((await shown(9.3)) >= 10 && (await shown(9.3)) <= list.length * .7, 'seen from afar: ' + await shown(9.3)); assert.equal(await shown(15), list.length);
+  const shown = z => page.evaluate(z => LAYERS.landmarks.items.filter(l => l.from <= z).length, z); assert((await shown(9.3)) >= 10 && (await shown(9.3)) <= list.length * .7, 'seen from afar: ' + await shown(9.3)); assert.equal(await shown(17), list.length, 'from zoom 17 on every pin shows');
+  // up to zoom 17 a pin gives way to every landmark before it in the list that is nearer than 56 pixels. The order of the list is the order of importance
+  const from = await page.evaluate(() => LAYERS.landmarks.items.map(l => l.from)), m = Math.cos(35 * Math.PI / 180), gap = (a, b) => Math.hypot((a.c[0] - b.c[0]) * m, a.c[1] - b.c[1]) * 111319.49;
+  list.forEach((l, i) => { const nearest = Math.min(...list.slice(0, i).map(e => gap(e, l))), want = i ? Math.min(17, Math.max(0, Math.log2(78271.5 * m * 56 / Math.max(nearest, 1)))) : 0; assert(Math.abs(from[i] - want) < .06, `${l.id}: its pin shows from zoom ${from[i]}, the rule says ${want.toFixed(2)}`); });
   await page.keyboard.press('Escape'); await loaded(page);
   assert.match((await ask(page, 'kolossi castle')).join(), /Kolossi Castle \| Landmark/); assert.match((await ask(page, 'saint sophia')).join(), /Selimiye Mosque \(Saint Sophia\) \| Landmark/); assert.match((await ask(page, 'selimiye camii')).join(), /Selimiye Mosque \(Saint Sophia\) \| Landmark/);
   assert.match((await ask(page, 'κάστρο της κερύνειας')).join(), /Kyrenia Castle \| Landmark/);
@@ -552,8 +557,9 @@ T('the real landmarks and tours: sound, drawn, and found', {calm: true}, async p
 T('search: a landmark by its English, Greek and Turkish name; it opens its text and flies to its own zoom', {calm: true, files: {...MADE, '3d/places.json': MADE_UP}}, async page => {
   await loaded(page); await page.waitForFunction(() => LAYERS.landmarks.items.length > 0);
   assert.deepEqual(await ask(page, 'alpha'), ['Alpha Castle | Landmark']); assert.deepEqual(await ask(page, 'καστρο αλφα'), ['Alpha Castle | Landmark']); assert.deepEqual(await ask(page, 'alfa kal'), ['Alpha Castle | Landmark']); assert.deepEqual(await ask(page, 'beta'), ['Beta <b>Gate</b> | Landmark']); assert.equal(await page.locator('#found b b').count(), 0);
-  await page.click(LM_ROW); await ask(page, 'gamma ab'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
-  assert.match(await cardText(page), /Gamma Abbey\s+Landmark\s+Gamma lies far away\./); assert(close(await view(page), 33.9, 35.3, 14), String(await view(page))); assert.equal(await page.evaluate(() => LAYERS.landmarks.on && map.getLayoutProperty('landmarks', 'visibility')), 'visible', 'what was found is switched on');
+  await page.click(LM_ROW); await ask(page, 'gamma ab'); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !document.querySelector('#card').hidden && Math.abs(map.getZoom() - 14) < .05 && !map.isMoving(), null, {timeout: 20000}).catch(() => {});       // the card and the flight, however long they take
+  assert.match(await cardText(page) || '', /Gamma Abbey\s+Landmark\s+Gamma lies far away\./); assert(close(await view(page), 33.9, 35.3, 14), String(await view(page))); assert.equal(await page.evaluate(() => LAYERS.landmarks.on && map.getLayoutProperty('landmarks', 'visibility')), 'visible', 'what was found is switched on');
 });
 T('tour: the button opens a list; a tour flies to each stop, circles, shows its text and moves on; back, next, pause, continue, stop', {files: MADE}, async page => {
   assert.deepEqual(await page.evaluate(() => [document.querySelector('#tours').hidden, document.querySelector('#tour').hidden, document.querySelector('#places button:last-child').ariaExpanded]), [true, true, 'false']);
@@ -661,17 +667,19 @@ T('tour on a phone, a tablet and a laptop: it fits, the keys are large enough, a
 });
 
 T('a landmark with a model: one pin, one name, one card and one line in the search; with one layer off the other is as it was', {files: {'3d/places.json': MADE_UP}}, async page => {
+  // rules that hold for any number of landmarks: the same place has the same id in both files, its pin is at its model, and no pin lies inside the outline of another model
   const real = JSON.parse(fs.readFileSync(__dirname + '/../../3d/landmarks.json', 'utf8')), models = JSON.parse(fs.readFileSync(__dirname + '/../../3d/models.json', 'utf8')), both = models.models.filter(m => real.some(l => l.id === m.id));
-  assert.deepEqual(both.map(m => m.id).sort(), ['buyuk-han', 'famagusta-gate', 'kolossi', 'kyrenia-castle', 'lala-mustafa', 'larnaca-castle', 'lazarus', 'limassol-castle', 'othello', 'paphos-castle', 'selimiye', 'tekke'], 'the same place has the same id in both files');
-  const k = 111319.49; for (const m of both) { const l = real.find(l => l.id === m.id); assert(Math.hypot((l.c[0] - m.at[0]) * Math.cos(35 * Math.PI / 180) * k, (l.c[1] - m.at[1]) * k) < 5, m.id + ': the pin is not at the model'); assert.equal(l.source, m.more, m.id); }
-  for (const m of [...models.models, ...models.walls]) if (!both.includes(m)) for (const l of real) assert(Math.hypot((l.c[0] - m.at[0]) * Math.cos(35 * Math.PI / 180) * k, (l.c[1] - m.at[1]) * k) > 60, `${m.id} and ${l.id} are the same place under two ids`);
+  assert(both.length >= 16, 'landmarks with a model: ' + both.length); assert.equal(new Set(real.map(l => l.id)).size, real.length, 'two landmarks with one id'); assert.equal(new Set(models.models.map(m => m.id)).size, models.models.length, 'two models with one id');
+  const k = 111319.49; for (const m of both) { const l = real.find(l => l.id === m.id); assert(Math.hypot((l.c[0] - m.at[0]) * Math.cos(35 * Math.PI / 180) * k, (l.c[1] - m.at[1]) * k) < 5, m.id + ': the pin is not at the model'); assert.equal(l.source, m.more, m.id + ': the pin and the model name two sources'); }
+  const within = ([x, y], r) => { let is = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i], [c, e] = r[j]; if (b > y !== e > y && x < (c - a) * (y - b) / (e - b) + a) is = !is; } return is; };
+  for (const m of models.models) for (const l of real) if (l.id !== m.id) assert(!(m.hide || []).some(r => within(l.c, r)), `the pin of ${l.id} lies inside the model ${m.id}: one place under two ids`);
   await jump(page, {center: PLACE.kolossi, zoom: 17.5, pitch: 50, bearing: 0}); await until(page, () => map.queryRenderedFeatures({layers: ['models-hit']}).length && map.getFilter('models-names'));
   // the names of the models are text alone, and the test has no letters to draw them with: so ask what their layer would show, not what is on the screen
-  const names = () => page.evaluate(() => { const filter = map.getFilter('models-names'), i = LAYERS.models.items.findIndex(m => m.id === 'kolossi'), rule = (filter || []).find(f => Array.isArray(f) && f[1]?.[2] === i);
-    return [[map.queryRenderedFeatures({layers: ['landmarks']}).map(f => f.properties.name + (f.properties.up ? ' up ' + f.properties.up : '')).join(), !rule || map.getZoom() < rule[2][2] ? 'Kolossi Castle' : ''], JSON.stringify(filter || null)]; });
-  let [[pins, labels], filter] = await names(); assert.equal(pins, 'Kolossi Castle up 27', 'one pin, above the roof of the model'); assert.equal(labels, '', 'the model shows its name as well'); assert.equal(await page.evaluate(() => LAYERS.landmarks.find('kolossi').from < 11.6 && JSON.stringify(map.getFilter('models-names')).includes(`["<",["zoom"],${LAYERS.landmarks.find('kolossi').from}]`)), true, 'Kolossi has no landmark near it: its pin shows before the names of models do, so the model never shows its name');
-  const han = await page.evaluate(() => { const i = LAYERS.models.items.findIndex(m => m.id === 'buyuk-han'), from = LAYERS.landmarks.find('buyuk-han').from; return [from > 13.2, JSON.stringify(map.getFilter('models-names')).includes(`["any",["!=",["get","i"],${i}],["<",["zoom"],${from}]]`)]; });
-  assert.deepEqual(han, [true, true], 'the Great Inn stands beside Selimiye, so its pin shows late: until then the model keeps its name');
+  const names = () => page.evaluate(() => { const filter = map.getFilter('models-names'), i = LAYERS.models.items.findIndex(m => m.id === 'kolossi'), hidden = filter?.[0] === '!' && filter[1][2][1].includes(i);
+    return [[[...new Set(map.queryRenderedFeatures({layers: ['landmarks']}).map(f => f.properties.name + (f.properties.up ? ' up ' + f.properties.up : '')))].join(), hidden ? '' : 'Kolossi Castle'], JSON.stringify(filter || null)]; });
+  let [[pins, labels], filter] = await names(); assert.equal(pins, 'Kolossi Castle up 27', 'one pin, above the roof of the model'); assert.equal(labels, '', 'the model shows its name as well');
+  // while both layers are on, no model with a landmark has a name of its own: the name comes with the pin, when there is room for it. In a crowd the models' names would fill the gaps that the pins leave
+  assert.deepEqual(await page.evaluate(() => map.getFilter('models-names')[1][2][1].map(i => LAYERS.models.items[i].id).sort()), both.map(m => m.id).sort());
   const first = real.find(l => l.id === 'kolossi').text.slice(0, 40), [x, y] = await at(page, ...PLACE.kolossi); await page.mouse.click(x, y);
   const whole = new RegExp('Kolossi Castle\\s+Landmark\\s+' + first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\\s\\S]*Our own words\\. Facts: Wikipedia[\\s\\S]*Tower of the Knights Hospitaller[\\s\\S]*Known\\s+Height 21 m[\\s\\S]*Estimated[\\s\\S]*Our own model, simplified');
   assert.match(await cardText(page), whole, 'one card: our text first, then the model'); assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('#card h2').length, document.querySelectorAll('#card .story').length]), [1, 1]);
@@ -701,16 +709,39 @@ const MODELS = '.layer:has-text("Landmarks in 3D")', spy = page => page.evaluate
   map.getSource = id => { const s = own(id); if (s && /^(models|buses-3d|ride-3d)$/.test(id) && !s.heard) { const f = s.setModels.bind(s); s.heard = true; s.setModels = m => { sent[id] = m; sentAt[id] = Date.now(); f(m); }; } return s; };
 });
 const PLACE = {selimiye: [33.364546, 35.176515], kolossi: [32.934115, 34.665241]};
+// the models that the rule of 3d/models.js lets stand round a place at a zoom, on a laptop with fewer than 90 in reach: read from 3d/models.json, so that the next landmark does not change a test
+const REAL = JSON.parse(fs.readFileSync(__dirname + '/../../3d/models.json', 'utf8')).models, width = m => { const r = m.hide[0], k = Math.cos(m.at[1] * Math.PI / 180); let long = 0, ux = 1, uy = 0;
+  r.forEach((p, i) => { const q = r[(i + 1) % r.length], x = (q[0] - p[0]) * k, y = q[1] - p[1], d = Math.hypot(x, y); if (d > long) { long = d; ux = x / d; uy = y / d; } });
+  const a = r.map(p => p[0] * k * ux + p[1] * uy), b = r.map(p => p[1] * ux - p[0] * k * uy); return Math.max(Math.max(...a) - Math.min(...a), Math.max(...b) - Math.min(...b)) * 111320; };
+const little = m => width(m) < 25 && m.high < 20, around = (at, zoom) => REAL.filter(m => away(m, at) < Math.min(7000, Math.max(2500, 7000 * 2 ** (14 - zoom))) && (zoom >= 15 || !little(m))).map(m => m.id).sort();
 T('landmarks: a model is loaded only when the map comes near, stands in its place, and leaves with the switch', {}, async (page, log) => {
   await spy(page); const glbs = () => log.asked.filter(u => /3d\/models\/[a-z-]+\.glb$/.test(u)).map(u => u.split('/').pop()).filter(n => !/^(ship|airliner|light)/.test(n)).sort();
+  const near = around(PLACE.kolossi, 16.5), wide = around(PLACE.kolossi, 14), there = ids => page.waitForFunction(ids => JSON.stringify(LAYERS.models.standing().sort()) === ids, JSON.stringify(ids), {timeout: 30000}).catch(() => {});
+  assert(near.includes('kolossi') && wide.includes('kourion-theatre') && !near.includes('kourion-theatre'), 'the castle stands in both; the theatre of Kourion, 4 km to the west, only in the wide view');
   assert.deepEqual(glbs(), []);
-  await jump(page, {center: PLACE.kolossi, zoom: 16.5}); await until(page, () => window.sent.models?.kolossi);
-  assert.deepEqual(await page.evaluate(() => Object.keys(sent.models)), ['kolossi', 'kourion-theatre'], 'the castle, and the theatre of Kourion 4 km to the west: both are within reach of the middle'); assert.deepEqual(await page.evaluate(() => [sent.models.kolossi.position, sent.models.kolossi.orientation, sent.models.kolossi.materialOverrides.window['model-emissive-strength']]), [PLACE.kolossi, [0, 0, 0], 0]);
-  await page.waitForTimeout(500); assert.deepEqual(glbs(), ['kolossi.glb', 'kourion-theatre.glb']); assert.equal(await page.evaluate(() => map.getSource('models').getModels().length), 2);
+  await jump(page, {center: PLACE.kolossi, zoom: 16.5}); await there(near);
+  assert.deepEqual(await standing(page), near, 'within 2.5 km of the middle'); assert.deepEqual(await page.evaluate(() => [sent.models.kolossi.position, sent.models.kolossi.orientation, sent.models.kolossi.materialOverrides.window['model-emissive-strength']]), [PLACE.kolossi, [0, 0, 0], 0]);
+  assert.deepEqual(glbs(), near.map(id => id + '.glb'));
   await page.evaluate(() => light('night')); assert.equal(await page.evaluate(() => sent.models.kolossi.materialOverrides.window['model-emissive-strength']), 1, 'lit windows at night');
+  await jump(page, {center: PLACE.kolossi, zoom: 14}); await there(wide); assert.deepEqual(await standing(page), wide, 'from farther away the reach is wider: 7 km at zoom 14'); assert.deepEqual(glbs(), wide.map(id => id + '.glb'));
   await page.click(MODELS); await until(page, () => !Object.keys(window.sent.models).length); assert.deepEqual(await page.evaluate(() => [Object.keys(sent.models).length, map.getLayoutProperty('models-wall', 'visibility')]), [0, 'none']);
-  await page.click(MODELS); await until(page, () => window.sent.models.kolossi); assert.equal(await page.evaluate(() => Object.keys(sent.models).join()), 'kolossi,kourion-theatre');
+  await page.click(MODELS); await there(wide); assert.deepEqual(await standing(page), wide);
   await jump(page, {center: [33.36, 35.1], zoom: 9}); await until(page, () => !Object.keys(window.sent.models).length); assert.equal(await page.evaluate(() => Object.keys(sent.models).length), 0, 'from afar there is none');
+});
+T('landmarks: a castle on a rock stands in pieces, each at its own place, and its walls lie on the ground', {}, async page => {
+  // rules for any landmark in pieces: its own file at `stand`, each piece at its own place and loaded with it, and no piece counted as a landmark
+  const many = REAL.filter(m => m.pieces); assert(many.length >= 3, 'landmarks in pieces: ' + many.length);
+  for (const m of many) { assert(m.pieces.length >= 2 && m.pieces.length <= 6, m.id + ': few pieces, well placed'); let all = fs.statSync(__dirname + `/../../3d/models/${m.id}.glb`).size;
+    for (const p of m.pieces) { assert(/^[a-z-]+-\d$/.test(p.id) && p.id.startsWith(m.id), p.id); all += fs.statSync(__dirname + `/../../3d/models/${p.id}.glb`).size; assert(away({at: p.at}, m.at) < 260, p.id + ' is not at its landmark'); }
+    assert(all < 4e5, `${m.id} and its pieces have ${Math.round(all / 1024)} KB: at most 400 together`); }
+  await spy(page); const m = REAL.find(m => m.id === 'saint-hilarion-castle'); assert(m.stand && m.walls.length >= 5 && m.walls.every(w => w.high > 2 && w.rings[0].length >= 4), 'walls and towers of the lower ward');
+  await jump(page, {center: m.at, zoom: 16.5}); await page.waitForFunction(() => LAYERS.models.standing().includes('saint-hilarion-castle') && window.sent?.models, null, {timeout: 30000}).catch(() => {});
+  const got = await page.evaluate(() => Object.fromEntries(Object.entries(sent.models).filter(([k]) => k.startsWith('saint-hilarion')).map(([k, v]) => [k, [v.uri.split('/').pop(), v.position]])));
+  assert.deepEqual(got['saint-hilarion-castle'], ['saint-hilarion-castle.glb', m.stand], 'the file that carries the name stands where its rooms are, not at the pin');
+  for (const p of m.pieces) assert.deepEqual(got[m.id + '+' + p.id], [p.id + '.glb', p.at], p.id);
+  assert.equal(Object.keys(got).length, 1 + m.pieces.length); assert.deepEqual(await standing(page), around(m.at, 16.5), 'a piece is not a landmark of its own');
+  assert.equal(await page.evaluate(() => LAYERS.models.items.filter(x => x.id.startsWith('saint-hilarion')).length), 1, 'one card, one name, one line in the search');
+  await page.click(MODELS); await until(page, () => !Object.keys(window.sent.models).length); assert.equal(await page.evaluate(() => Object.keys(sent.models).length), 0, 'the pieces leave with the switch');
 });
 T('landmarks: Mapbox\'s building under a model stays out, its neighbours stay in, and it comes back with the switch', {}, async page => {
   await page.evaluate(([x, y]) => { const box = (id, lon, lat, r = .0001) => ({id, properties: {extrude: 'true', height: 12}, geometry: {type: 'Polygon', coordinates: [[[lon - r, lat - r], [lon + r, lat - r], [lon + r, lat + r], [lon - r, lat + r], [lon - r, lat - r]]]}});
@@ -726,10 +757,14 @@ T('landmarks: Mapbox\'s building under a model stays out, its neighbours stay in
 T('landmarks: a click opens the card, the search knows all three names, and both survive a change of look', {files: {'3d/places.json': MADE_UP}}, async page => {
   await jump(page, {center: PLACE.kolossi, zoom: 17.5, pitch: 50, bearing: 0}); await until(page, () => map.queryRenderedFeatures({layers: ['models-hit']}).length);
   const [x, y] = await at(page, ...PLACE.kolossi); await page.mouse.click(x, y); const t = await cardText(page); assert.match(t, /Kolossi Castle[\s\S]*Known[\s\S]*Height 21 m[\s\S]*Estimated[\s\S]*Our own model, simplified/);
-  await loaded(page); for (const [q, name] of [['gsp stad', 'GSP Stadium'], ['λευκωσιας', 'City walls of Nicosia'], ['city walls of fam', 'City walls of Famagusta']]) assert.deepEqual(await ask(page, q), [name + ' | Landmark in 3D']);
-  for (const [q, name] of [['girne kal', 'Kyrenia Castle'], ['μεγαλο χανι', 'Büyük Han (Great Inn)']]) assert.deepEqual(await ask(page, q), [name + ' | Landmark'], 'a model that is a landmark too is listed once, as the landmark');
-  await page.evaluate(() => look('satellite')); await page.waitForFunction(() => ready && map.getLayer('models-wall') && map.getLayer('ride-3d'), null, {timeout: 15000}); await until(page, () => map.getSource('models').getModels?.().length === 2);
-  assert.equal(await page.evaluate(() => map.getSource('models').getModels().length), 2, 'the models are back after the change: Kolossi, and Kourion 4 km away');
+  await loaded(page); for (const [q, name] of [['λευκωσιας', 'City walls of Nicosia'], ['city walls of fam', 'City walls of Famagusta']]) assert.deepEqual(await ask(page, q), [name + ' | Landmark in 3D']);
+  // every model is found by each of its three names: as "Landmark" if it has a pin and a text, as "Landmark in 3D" if it has none, and never as both
+  const pins = JSON.parse(fs.readFileSync(__dirname + '/../../3d/landmarks.json', 'utf8'));
+  for (const m of REAL) for (const q of [m.name, m.el, m.tr]) { const l = pins.find(l => l.id === m.id), found = await ask(page, q);
+    assert(found.includes(l ? l.name + ' | Landmark' : m.name + ' | Landmark in 3D'), `${m.id}: "${q}" finds ${found.join('; ') || 'nothing'}`); if (l) assert(!found.includes(m.name + ' | Landmark in 3D'), m.id + ' is listed twice'); }
+  await page.fill('#q', ''); const back = around(PLACE.kolossi, 17.5);
+  await page.evaluate(() => look('satellite')); await page.waitForFunction(() => ready && map.getLayer('models-wall') && map.getLayer('ride-3d'), null, {timeout: 15000}); await until(page, n => map.getSource('models').getModels?.().length === n, back.length);
+  assert.deepEqual(await standing(page), back, 'the models are back after the change');
 });
 T('M6: the pillar and church open the same card, not the space between', {size: {width: 320, height: 680}, calm: true}, async page => {
   const pillar = [32.413723, 34.758114], church = [32.414274, 34.757853];
@@ -749,10 +784,15 @@ T('landmarks: the walls are open where streets pass, and every model file is the
     const head = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))), corners = head.meshes.flatMap(x => x.primitives).reduce((n, x) => n + head.accessors[x.indices].count, 0);
     if (!m.photos) assert(corners / 3 < 6000, `${m.id} has ${corners / 3} triangles`);
     assert(m.hide?.[0]?.length >= 3 && m.hide[0].every(([x, y]) => Math.hypot((x - m.at[0]) * Math.cos(35 * Math.PI / 180), y - m.at[1]) * 111319.49 < 260), m.id + ': the ground it stands on is not around it'); }
-  // task M6: twelve more, in Nicosia and along the south coast. Three of them are landmarks with a pin too
-  const twelve = ['famagusta-gate', 'archbishops-palace', 'faneromeni', 'venetian-column', 'larnaca-castle', 'kamares', 'angeloktisti', 'limassol-castle', 'agia-napa-cathedral', 'kourion-theatre', 'paphos-lighthouse', 'agia-kyriaki'];
-  assert.deepEqual(twelve.filter(id => !d.models.some(m => m.id === id)), [], 'a model of M6 is missing'); assert(d.models.length >= 22);
-  for (const m of d.models.filter(m => twelve.includes(m.id))) assert(m.known && / m\b/.test(m.known) && /OpenStreetMap|Wikipedia/.test(m.known), m.id + ': a size and where it is from');
+  // rules for any number of models. From task M6 on (the first ten are older) each says a size and where it is from
+  assert(d.models.length >= 26); for (const m of d.models.slice(10)) assert(m.known && / m\b/.test(m.known) && /OpenStreetMap|Wikipedia/.test(m.known), m.id + ': a size and where it is from');
+  const wanted = JSON.parse(fs.readFileSync(__dirname + '/../../tools/landmarks/wanted.json', 'utf8')), lean = new Set(Object.values(wanted).filter(Array.isArray).flat().filter(w => w.id && !w.big && !w.built).map(w => w.id));       // as tools/landmarks/owner.py counts
+  let town = 0; for (const m of d.models) { const b = fs.readFileSync(__dirname + `/../../3d/models/${m.id}.glb`), head = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12)));
+    const box = head.meshes.flatMap(x => x.primitives).map(x => head.accessors[x.attributes.POSITION]), low = Math.min(...box.map(a => a.min[1])), top = Math.max(...box.map(a => a.max[1]));
+    assert(low <= -1, `${m.id} floats: it ends ${low} m above the ground, and the ground is not level`); assert(Math.abs(top - m.high) <= Math.max(1.5, m.high * .1), `${m.id} is ${top.toFixed(1)} m high and says ${m.high}`);
+    if (lean.has(m.id)) assert(b.length <= 130e3, `${m.id} has ${m.kb} KB: a landmark that the owner's list does not call big may have 130`);
+    if (away(m, OLD_TOWN) < 7800) town += b.length; }       // 7 km is the widest reach of the loader, and the walls are 800 m from their middle
+  assert(town <= 8 * 1024 * 1024, `a visitor who looks at old Nicosia only would load ${(town / 1048576).toFixed(1)} MB of models: at most 8`);
   const inside = (x, y, [r]) => { let is = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i], [c, e] = r[j]; if (b > y !== e > y && x < (c - a) * (y - b) / (e - b) + a) is = !is; } return is; };
   const [lon, lat] = d.walls[0].at, k = 111319.49, spot = (x, y) => [lon + x / k / Math.cos(lat * Math.PI / 180), lat + y / k], hit = (x, y) => d.walls[0].parts.some(p => inside(...spot(x, y), p.rings));
   assert.equal(hit(-459, -514), false, 'the street at Eleftheria Square is walled up'); assert.equal(hit(700, -12), false); assert.equal(hit(560, 389), true, 'the wall is missing where it should be');
@@ -1082,13 +1122,13 @@ T('speed: our own landmark models go last, and Mapbox\u2019s plain buildings com
   await spy(page);
   const found = [{id: 71, properties: {height: 20, extrude: 'true'}, geometry: {type: 'Polygon', coordinates: [[[33.3644, 35.1764], [33.3647, 35.1764], [33.3647, 35.1766], [33.3644, 35.1766], [33.3644, 35.1764]]]}}];
   await page.evaluate(found => { map.querySourceFeatures = (id) => id === 'streets' ? found : []; map.isSourceLoaded = () => true; }, found);
-  await jump(page, {center: PLACE.selimiye, zoom: 16.5}); await until(page, () => HOUSES.filter && Object.keys(window.sent?.models || {}).includes('selimiye'));
+  await jump(page, {center: PLACE.selimiye, zoom: 16.5}); await until(page, () => JSON.stringify(HOUSES.filter || '').includes('71') && Object.keys(window.sent?.models || {}).includes('selimiye'));       // the plain building goes when the model stands, not before
   assert(await page.evaluate(() => Object.keys(sent.models).includes('selimiye') && JSON.stringify(HOUSES.filter).includes('71')), 'the model stands, and the building under it is left out');
   for (let i = 0; i < 4; i++) await down(page); assert.equal(await page.evaluate(() => SPEED.level), 4); assert(await page.evaluate(() => Object.keys(sent.models).includes('selimiye')), 'our own landmark went before the last step');
   assert.equal(await down(page), 5); await until(page, () => !Object.keys(sent.models).length && !JSON.stringify(HOUSES.filter).includes('71'));
   assert.deepEqual(await page.evaluate(() => [Object.keys(sent.models).length, JSON.stringify(HOUSES.filter).includes('71'), JSON.stringify(map.getFilter('blocks')).includes('71')]), [0, false, false]);
   await page.evaluate(() => CARDS.models(LAYERS.models.items.find(m => m.id === 'selimiye'))); assert.match(await cardText(page) || '', /Selimiye/);
-  await page.locator('#quality button', {hasText: 'High'}).click(); await until(page, () => Object.keys(sent.models).includes('selimiye') && HOUSES.filter);
+  await page.locator('#quality button', {hasText: 'High'}).click(); await until(page, () => Object.keys(sent.models).includes('selimiye') && JSON.stringify(HOUSES.filter || '').includes('71'));
   assert(await page.evaluate(() => Object.keys(sent.models).includes('selimiye') && JSON.stringify(HOUSES.filter).includes('71') && LAYERS.models.note === 'our own models, simplified'), '"High" brings the model back');
 });
 T('speed: the setting is obeyed, remembered, and works with the keyboard', AUTO, async page => {
@@ -1372,6 +1412,126 @@ T('cars: a road in two tiles is one road, and a change of look keeps them', {}, 
   const frames = await page.evaluate(() => LAYERS.cars.frames); await page.waitForFunction(f => LAYERS.cars.frames > f + 3, frames, {timeout: 10000});
 });
 
+/* ---------- many landmarks (task L0): which models stand and in which order (3d/models.js), which pins show (3d/landmarks.js) ----------
+   The crowd is made up (crowd.js): copies in old Nicosia, where some 55 real ones will stand within a square kilometre. None of it is in the repository's data. */
+const watch = page => page.evaluate(() => {        // every list of models that the page gives to the map, in order
+  window.lists = []; const own = map.getSource.bind(map);
+  map.getSource = id => { const s = own(id); if (s && id === 'models' && !s.watched) { const f = s.setModels.bind(s); s.watched = true; s.setModels = m => { lists.push(Object.keys(m)); f(m); }; } return s; };
+});
+const standing = page => page.evaluate(() => LAYERS.models.standing().sort());
+// waits until exactly n models stand and none is on its way
+const stand = async (page, n) => { await page.waitForFunction(n => { const L = LAYERS.models, there = L.standing(); return there.length === n && L.wanted().every(m => there.includes(m.id) || m.failed); }, n, {timeout: 90000})
+  .catch(async () => assert.fail(`${n} models should stand, but there are ${(await standing(page)).length}`)); };
+const nearest = (c, n, at = OLD_TOWN) => [...c.models].sort((a, b) => away(a, at) - away(b, at)).slice(0, n);
+const ids = list => list.map(m => m.id).sort();
+const steps = lists => { let before = [], most = 0; const came = []; for (const l of lists) { const fresh = l.filter(id => !before.includes(id)); most = Math.max(most, fresh.length); came.push(...fresh.filter(id => !came.includes(id))); before = l; } return {most, came, longest: Math.max(0, ...lists.map(l => l.length))}; };
+const HUNDRED = crowd(100), FORTY = crowd(40), PHONE = {size: {width: 390, height: 844}, touch: true};
+T('many landmarks: at most 90 stand at once, always the nearest; they come four at a time, the nearest first, a large one before a small one; what is far away goes', {files: HUNDRED.files}, async (page, log) => {
+  await watch(page); await jump(page, {center: OLD_TOWN, zoom: 16.5, pitch: 0, bearing: 0}); await stand(page, 90);
+  const want = nearest(HUNDRED, 90); assert.deepEqual(await standing(page), ids(want), 'the 90 nearest of the 100');
+  const {most, came, longest} = steps(await page.evaluate(() => lists)); assert(most <= 4 && most > 0, `${most} new models in one step`); assert(longest <= 90, `${longest} models at once`);
+  const cost = m => away(m, OLD_TOWN) * (m.high < 20 ? 2 : 1);       // a small one waits as if it were twice as far away
+  assert.deepEqual(came, [...want].sort((a, b) => cost(a) - cost(b)).map(m => m.id), 'the order in which they came');
+  assert.equal(log.asked.filter(u => /copy-\d+\.glb$/.test(u)).length, 90, 'each file is asked for once, and those of the ten farthest not at all');
+  // the map moves 300 m: the ten that were left out are now among the nearest, and as many others go
+  const east = [OLD_TOWN[0] + .0033, OLD_TOWN[1]]; await jump(page, {center: east, zoom: 16.5}); await page.waitForFunction(want => JSON.stringify(LAYERS.models.standing().sort()) === want, JSON.stringify(ids(nearest(HUNDRED, 90, east))), {timeout: 60000}).catch(() => {});
+  assert.deepEqual(await standing(page), ids(nearest(HUNDRED, 90, east)), 'after a move the nearest stand again');
+  await jump(page, {center: [OLD_TOWN[0] + .06, OLD_TOWN[1]], zoom: 16.5}); await stand(page, 0); assert.deepEqual(await page.evaluate(() => lists.at(-1)), [], 'five kilometres away none is left');
+});
+T('many landmarks: a small one stands only from zoom 15, a large one from zoom 13.2', {files: (() => { const c = crowd(30); c.models[2].high = 25;       // 12 m wide but 25 m high: not small
+  const m = c.models[5], w = 15 / 111319.49 / Math.cos(35.1757 * Math.PI / 180); m.hide = [m.hide[0].map(([x, y]) => [x < m.at[0] ? m.at[0] - w : m.at[0] + w, y])]; return c.files; })()}, async page => {       // 30 m wide but 9 m high: not small
+  const small = page => page.evaluate(() => LAYERS.models.items.filter(m => m.small).map(m => m.id).sort()), SMALL = Array.from({length: 10}, (_, i) => 'copy-' + (i * 3 + 2)).filter(id => !/^copy-[25]$/.test(id)).sort();
+  await jump(page, {center: OLD_TOWN, zoom: 14.6, pitch: 0, bearing: 0}); await stand(page, 22); assert.deepEqual(await small(page), SMALL, 'small is under 25 m wide and under 20 m high'); assert.deepEqual((await standing(page)).filter(id => SMALL.includes(id)), []);
+  await jump(page, {center: OLD_TOWN, zoom: 15}); await stand(page, 30);
+  await jump(page, {center: OLD_TOWN, zoom: 14.9}); await stand(page, 22); assert.deepEqual((await standing(page)).filter(id => SMALL.includes(id)), [], 'from farther away the small ones go again');
+  await jump(page, {center: OLD_TOWN, zoom: 13.1}); await stand(page, 0);
+  await jump(page, {center: OLD_TOWN, zoom: 13.3}); await stand(page, 22);
+});
+T('many landmarks on a phone: 30 at once, two at a time', {...PHONE, files: FORTY.files}, async page => {
+  await watch(page); await jump(page, {center: OLD_TOWN, zoom: 16.5, pitch: 0, bearing: 0}); await stand(page, 30);
+  assert.deepEqual(await standing(page), ids(nearest(FORTY, 30))); const {most, longest} = steps(await page.evaluate(() => lists)); assert(most <= 2 && most > 0, `${most} new models in one step`); assert(longest <= 30);
+});
+for (const [name, options, c, counts] of [['a laptop', {}, HUNDRED, [90, 75, 60, 45, 30, 0]], ['a phone', PHONE, FORTY, [30, 25, 20, 15, 10, 0]]])
+  T(`many landmarks on ${name}: fewer with each step of the speed, always the nearest, none at the slowest, and all again with "High"`, {...AUTO, ...options, files: c.files}, async page => {
+    await page.evaluate(found => { map.querySourceFeatures = id => id === 'streets' ? found : []; map.isSourceLoaded = () => true; },       // a plain building of Mapbox under the nearest model
+      [{id: 71, properties: {height: 20, extrude: 'true'}, geometry: {type: 'Polygon', coordinates: [[...c.models[0].hide[0], c.models[0].hide[0][0]]]}}]);
+    await jump(page, {center: OLD_TOWN, zoom: 16.5, pitch: 0, bearing: 0}); await stand(page, counts[0]);
+    for (const n of counts.slice(1)) { await down(page); await stand(page, n); await until(page, n => JSON.stringify(HOUSES.filter || '').includes('71') === n > 0, n); assert.equal(await page.evaluate(() => LAYERS.models.most()), n); assert.deepEqual(await standing(page), ids(nearest(c, n)), `step ${counts.indexOf(n)}: the ${n} nearest`);
+      assert.equal(await page.evaluate(() => JSON.stringify(HOUSES.filter || '').includes('71')), n > 0, n ? 'the plain building under a model that stands is out' : 'without the models the plain buildings are back'); }
+    assert.equal(await page.evaluate(() => SPEED.level), 5); assert.equal(await page.evaluate(() => LAYERS.models.note), 'left out, to keep the map smooth');
+    await page.evaluate(() => { document.querySelector('#fold').ariaExpanded === 'false' && document.querySelector('#fold').click(); }); await page.locator('#quality button', {hasText: 'High'}).click(); await stand(page, counts[0]);
+  });
+T('many landmarks: Mapbox\'s plain building stays until the model stands; a file that is missing holds up no other, keeps its plain building, and is asked for again with the switch', {files: crowd(7, {missing: [1]}).files}, async (page, log) => {
+  const c = crowd(7), box = (id, m) => ({id, properties: {height: 12, extrude: 'true'}, geometry: {type: 'Polygon', coordinates: [[...m.hide[0], m.hide[0][0]]]}});
+  await page.evaluate(found => { map.querySourceFeatures = id => id === 'streets' ? found : []; map.isSourceLoaded = () => true; }, c.models.map((m, i) => box(100 + i, m)));
+  let go; const gate = new Promise(done => { go = done; }); await page.route('**/3d/models/copy-0.glb', async r => { await gate; await r.fallback(); });       // the nearest one comes late
+  const out = () => page.evaluate(() => [((HOUSES.filter || [])[2]?.[1]?.[2]?.[1] || []).join(), map.getFilter('models-clip')[2][1].join()]);       // the plain buildings that are left out; the models under which the basemap is cut
+  await jump(page, {center: OLD_TOWN, zoom: 16.5, pitch: 0, bearing: 0}); await page.waitForFunction(() => LAYERS.models.standing().length >= 2, null, {timeout: 30000});
+  await page.waitForTimeout(1500); const early = await standing(page); assert(!early.includes('copy-0') && !early.includes('copy-1'), 'what stands: ' + early);       // the nearest is held back, so nothing else comes
+  await until(page, n => (HOUSES.filter || [])[2]?.[1]?.[2]?.[1]?.length === n, early.length);       // while more are on their way the houses change every four seconds at most
+  assert.deepEqual(await out(), [early.map(id => 100 + +id.slice(5)).sort((a, b) => a - b).join(), early.map(id => +id.slice(5)).sort((a, b) => a - b).join()], 'only under the models that stand');
+  go(); await stand(page, 6); assert.deepEqual(await standing(page), ['copy-0', 'copy-2', 'copy-3', 'copy-4', 'copy-5', 'copy-6']); await until(page, () => JSON.stringify(HOUSES.filter || '').includes('100,102,103,104,105,106'));
+  assert.deepEqual(await out(), ['100,102,103,104,105,106', '0,2,3,4,5,6'], 'the plain building of the missing model stays');
+  assert.equal(await page.evaluate(() => LAYERS.models.items[1].failed), true); const asked = () => log.asked.filter(u => u.endsWith('copy-1.glb')).length; assert.equal(asked(), 1);
+  await page.click(MODELS); await stand(page, 0); assert.deepEqual(await out(), ['', ''], 'switched off, the plain buildings are back at once'); await page.click(MODELS); await stand(page, 6); await until(page, () => LAYERS.models.items[1].failed); assert.equal(asked(), 2, 'the switch asks for the missing file once more');
+  const other = log.errors.filter(e => !/copy-1|404/.test(e)); log.errors.length = 0; log.errors.push(...other);       // that the file is missing is what this test is about
+});
+T('many landmarks: a model that stands is looked under without waiting for the map to rest', {files: crowd(9).files}, async page => {
+  const c = crowd(9), box = (id, m) => ({id, properties: {height: 12, extrude: 'true'}, geometry: {type: 'Polygon', coordinates: [[...m.hide[0], m.hide[0][0]]]}});
+  // Here Mapbox's tiles come only when the first model stands, and they are never there at the moment when the map rests or a move ends: as in a town where the visitor
+  // has just arrived and handfuls of models keep coming. So only a look in between can find the plain buildings: a page that looks only when the list of models
+  // arrives, when the map rests and when a move ends leaves every model standing inside its plain building
+  await page.evaluate(found => { const fire = map.fire.bind(map); let resting = false;
+    map.fire = (e, ...more) => { if (!['idle', 'moveend'].includes(e?.type || e)) return fire(e, ...more); resting = true; try { return fire(e, ...more); } finally { resting = false; } };
+    map.querySourceFeatures = id => id === 'streets' ? found : []; map.isSourceLoaded = () => !resting && LAYERS.models.standing().length > 0; }, c.models.map((m, i) => box(100 + i, m)));
+  const out = () => page.evaluate(() => ((HOUSES.filter || [])[2]?.[1]?.[2]?.[1] || []).join());
+  await jump(page, {center: OLD_TOWN, zoom: 16.5, pitch: 0, bearing: 0}); await stand(page, 9);
+  await page.waitForFunction(() => ((HOUSES.filter || [])[2]?.[1]?.[2]?.[1] || []).length === 9, null, {timeout: 20000}).catch(() => {});
+  assert.equal(await out(), '100,101,102,103,104,105,106,107,108', 'the plain buildings under the nine that stand are out, though the map never rested with the tiles there');
+});
+T('many landmarks: a stalled download in the previous town cannot block the new town', {files: (() => {
+  const c = crowd(2), m = c.models[1]; m.at[0] += .5; for (const p of m.hide[0]) p[0] += .5; return c.files;
+})()}, async page => {
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  await page.route('**/3d/models/copy-0.glb', async r => { await hold; await r.fallback(); });
+  try {
+    await Promise.all([page.waitForRequest('**/3d/models/copy-0.glb'), page.evaluate(center => { map.jumpTo({center, zoom: 16}); }, OLD_TOWN)]);
+    await page.evaluate(center => { map.jumpTo({center, zoom: 16}); }, [OLD_TOWN[0] + .5, OLD_TOWN[1]]);
+    await until(page, () => LAYERS.models.standing().includes('copy-1'));
+    assert.deepEqual(await standing(page), ['copy-1'], 'the previous town is still blocking this view');
+  } finally { release(); }
+  await page.evaluate(center => { map.jumpTo({center, zoom: 16}); }, OLD_TOWN);
+  await until(page, () => LAYERS.models.standing().includes('copy-0'));
+  assert.deepEqual(await standing(page), ['copy-0'], 'leaving town should not mark a model failed');
+});
+const PINS = crowd(60, {reach: 200, pins: true});       // 60 within 400 m: closer together than in old Nicosia
+T('many landmarks: pins in a crowd. Up to zoom 17 a pin shows only 56 pixels away from every more important one, from 17 on all show; the names give way in the same order; a pin that is not shown is found by the search and by a click on its model', {files: {...PINS.files, '3d/places.json': MADE_UP}}, async page => {
+  await page.waitForFunction(() => LAYERS.landmarks.items.length === 60); await loaded(page); await page.fill('#q', '');
+  const seen = () => page.evaluate(() => map.queryRenderedFeatures({layers: ['landmarks']}).map(f => f.properties.i).filter((i, n, a) => a.indexOf(i) === n).sort((a, b) => a - b));
+  const metres = (a, b) => Math.hypot((a.c[0] - b.c[0]) * Math.cos(35.1757 * Math.PI / 180), a.c[1] - b.c[1]) * 111319.49, L = PINS.landmarks;
+  for (const zoom of [14, 15, 16, 16.4]) {
+    await jump(page, {center: OLD_TOWN, zoom, pitch: 0, bearing: 0}); const pixel = 78271.5 * Math.cos(35 * Math.PI / 180) / 2 ** Math.floor(zoom), gap = i => Math.min(...L.slice(0, i).map(e => metres(e, L[i]))) / pixel;       // metres in a pixel; pixels to the nearest more important one
+    const rule = L.map((l, i) => i).filter(i => gap(i) >= 56), sure = i => Math.abs(gap(i) - 56) > 3;       // the map library decides at whole zooms, so between two of them the pins are farther apart; the page rounds the zoom of each pin to a tenth
+    await page.waitForFunction(n => map.queryRenderedFeatures({layers: ['landmarks']}).length >= n, rule.filter(sure).length, {timeout: 10000}).catch(() => {});
+    const shown = await seen(); assert.deepEqual(shown.filter(sure), rule.filter(sure), `zoom ${zoom}: the pins that show`); assert(shown.length < 60 && shown.includes(0), `zoom ${zoom}: ${shown.length} pins`);
+    for (const i of shown) for (const j of shown) if (i < j) assert(metres(L[i], L[j]) / pixel > 52, `zoom ${zoom}: pins ${i} and ${j} are ${Math.round(metres(L[i], L[j]) / pixel)} pixels apart`);
+  }
+  await jump(page, {center: OLD_TOWN, zoom: 17, pitch: 0, bearing: 0});
+  const inView = await page.evaluate(() => LAYERS.landmarks.items.map((l, i) => [map.project(l.c), i]).filter(([p]) => p.x > 30 && p.x < innerWidth - 30 && p.y > 40 && p.y < innerHeight - 10).map(([, i]) => i)); assert(inView.length > 50, inView.length + ' in the picture');
+  await page.waitForFunction(n => new Set(map.queryRenderedFeatures({layers: ['landmarks']}).map(f => f.properties.i)).size >= n, inView.length, {timeout: 10000}).catch(() => {});
+  assert.deepEqual((await seen()).filter(i => inView.includes(i)), inView, 'from zoom 17 on every pin shows'); assert.equal(await page.evaluate(() => LAYERS.landmarks.items.every(l => l.from <= 17)), true);
+  // the names are text, and the test browser has no letters to draw: so ask for the rule that the map library follows
+  const rule = id => page.evaluate(id => ['symbol-sort-key', 'text-allow-overlap', 'text-ignore-placement', 'text-optional', 'icon-allow-overlap', 'icon-ignore-placement'].map(k => map.getLayoutProperty(id, k) ?? null), id);
+  assert.deepEqual(await rule('landmarks'), [['get', 'i'], null, null, null, true, null], 'every pin shows, and takes its room');
+  assert.deepEqual(await rule('landmarks-names'), [['get', 'i'], null, null, null, null, null], 'a name gives way to a pin and to the name of a more important landmark');
+  assert.deepEqual(await page.evaluate(() => { const ids = map.getStyle().layers.map(l => l.id); return [ids.indexOf('landmarks-names') < ids.indexOf('landmarks'), map.getFilter('landmarks-names'), map.getLayer('landmarks-names').source]; }),
+    [true, ['>=', ['zoom'], ['get', 'from']], 'landmarks'], 'the names lie under the pins, so the pins find their room first; a name shows only with its pin');
+  await until(page, () => map.getFilter('models-names')); assert.deepEqual(await page.evaluate(() => map.getFilter('models-names')), ['!', ['in', ['get', 'i'], ['literal', Array.from({length: 60}, (_, i) => i)]]], 'a model with a landmark has no name of its own, which would cover the others');
+  await jump(page, {center: PINS.landmarks[59].c, zoom: 15.5, pitch: 0, bearing: 0}); assert(!(await seen()).includes(59), 'the least important pin should not show here');
+  assert.deepEqual(await ask(page, 'copy 59'), ['Copy 59 | Landmark']); assert.deepEqual(await ask(page, 'αντίγραφο 59'), ['Copy 59 | Landmark']); await page.fill('#q', '');
+  await page.mouse.click(...await at(page, ...PINS.landmarks[59].c)); assert.match(await cardText(page) || '', /Copy 59\s+Landmark\s+Copy 59 is made up\.[\s\S]*Our own model, simplified/, 'a click on the model opens the card of the landmark');});
+
 /* ---------- the next 24 hours (3d/forecast.js). The clock stands still at 19:30 on Friday 15 January 2027 in Cyprus, a winter night. Open-Meteo's answers are made up
    (sample.forecast): 12 °C falling by a quarter of a degree an hour, 12 knots from the north-west, no rain, PM10 of 22, waves of 0.8 m from the north, unless a test says otherwise. ---------- */
 const sample = require('./sample.js');
@@ -1392,7 +1552,7 @@ const sky = page => page.evaluate(() => { const F = LAYERS.weather.forecast; ret
   pressed: [...document.querySelectorAll('#light button')].filter(b => b.ariaPressed === 'true').map(b => b.textContent).join(),
   row: [...document.querySelectorAll('.layer')].find(b => b.querySelector('b').textContent === 'Weather').innerText.replace(/\s*\n\s*/g, ' | ')}; });
 const later = (page, state, minutes) => { state.clock = (state.clock ?? EVENING) + minutes * 60000; return page.evaluate(m => { window.CLOCK += m * 60000; }, minutes); };
-const seen = (page, hidden) => page.evaluate(h => { Object.defineProperty(document, 'hidden', {configurable: true, get: () => h}); document.dispatchEvent(new Event('visibilitychange')); }, hidden);      // the tab goes to the background, or comes back
+const tab = (page, hidden) => page.evaluate(h => { Object.defineProperty(document, 'hidden', {configurable: true, get: () => h}); document.dispatchEvent(new Event('visibilitychange')); }, hidden);      // the tab goes to the background, or comes back
 
 const QUIET = {};
 T('forecast: nothing is asked before the slider is opened, then one round in 30 minutes, and none while the tab is hidden', weatherOf({}, QUIET), async (page, log) => {
@@ -1401,10 +1561,10 @@ T('forecast: nothing is asked before the slider is opened, then one round in 30 
   await sliderOpen(page); assert.deepEqual([...QUIET.asked].sort(), ['air', 'sea', 'weather']); assert.deepEqual(QUIET.places, {weather: 10, sea: 30, air: 16}, 'two stations and the eight towns of the north; 30 points at sea; 16 towns');
   assert.equal(hourly(), 2); assert.equal(await page.isVisible('#forecast'), true); assert.equal(await page.getAttribute('#forecast-open', 'aria-expanded'), 'true');
   await hourOf(page, 5); await hourOf(page, 20); await page.click('#forecast .shut'); await page.click('#forecast-open'); await hourOf(page, 3); assert.equal(rounds(), 1, 'moving the slider or opening it again asks nothing');
-  await later(page, QUIET, 29); await seen(page, false); await page.waitForTimeout(400); assert.equal(rounds(), 1, 'a second round after 29 minutes');
-  await later(page, QUIET, 2); await seen(page, true); await page.click('#forecast .shut'); await page.click('#forecast-open'); await page.waitForTimeout(400); assert.equal(rounds(), 1, 'asked while the tab was hidden');
-  await seen(page, false); await page.waitForFunction(() => LAYERS.weather.forecast.rounds === 2, null, {timeout: 5000}); await page.waitForTimeout(400); assert.equal(rounds(), 2, 'one round, 31 minutes after the first');
-  await page.click('#forecast .shut'); await later(page, QUIET, 40); await seen(page, false); await page.waitForTimeout(400); assert.equal(rounds(), 2, 'asked while the slider was closed');
+  await later(page, QUIET, 29); await tab(page, false); await page.waitForTimeout(400); assert.equal(rounds(), 1, 'a second round after 29 minutes');
+  await later(page, QUIET, 2); await tab(page, true); await page.click('#forecast .shut'); await page.click('#forecast-open'); await page.waitForTimeout(400); assert.equal(rounds(), 1, 'asked while the tab was hidden');
+  await tab(page, false); await page.waitForFunction(() => LAYERS.weather.forecast.rounds === 2, null, {timeout: 5000}); await page.waitForTimeout(400); assert.equal(rounds(), 2, 'one round, 31 minutes after the first');
+  await page.click('#forecast .shut'); await later(page, QUIET, 40); await tab(page, false); await page.waitForTimeout(400); assert.equal(rounds(), 2, 'asked while the slider was closed');
 });
 T('forecast: a dry night. The labels, the row, the cards and the line say "forecast" and the hour, the light is the sun\'s, and the waves show near the coast', weatherOf(), async page => {
   await jump(page, NICOSIA); await sliderOpen(page);
@@ -1457,11 +1617,11 @@ T('forecast: when Open-Meteo does not answer the page says so, keeps what is mea
   await jump(page, KYRENIA); await page.click('#forecast-open'); await page.waitForFunction(() => /could not be loaded/.test(LAYERS.weather.forecast.text), null, {timeout: 10000});
   let s = await sky(page); assert.equal(s.text, 'The forecast could not be loaded. The page asks again after 20:00. The map shows what is measured now.'); assert.equal(await page.isDisabled('#forecast input'), true); assert.equal(await page.isDisabled('#forecast .play'), true);
   await page.evaluate(() => LAYERS.weather.forecast.set(5)); s = await sky(page); assert.deepEqual([s.hour, s.shown], [0, null]); assert.equal(s.row, 'Weather | 35 min ago | 10'); assert((await page.evaluate(drawnLabels)).every(f => !f.fc));
-  await page.click('#forecast .shut'); await page.click('#forecast-open'); await later(page, DOWN, 20); await seen(page, false); await page.waitForTimeout(400); assert.equal(DOWN.asked.length, 3, 'asked again before 30 minutes had passed');
-  DOWN.down = ['air', 'sea']; await later(page, DOWN, 11); await seen(page, false); await page.waitForFunction(() => !document.querySelector('#forecast input').disabled, null, {timeout: 10000}); assert.equal(DOWN.asked.length, 6);
+  await page.click('#forecast .shut'); await page.click('#forecast-open'); await later(page, DOWN, 20); await tab(page, false); await page.waitForTimeout(400); assert.equal(DOWN.asked.length, 3, 'asked again before 30 minutes had passed');
+  DOWN.down = ['air', 'sea']; await later(page, DOWN, 11); await tab(page, false); await page.waitForFunction(() => !document.querySelector('#forecast input').disabled, null, {timeout: 10000}); assert.equal(DOWN.asked.length, 6);
   await hourOf(page, 3); s = await sky(page); assert.equal(s.text, 'Forecast Fri 23:00: 11 °C · wind 12 kn (Beaufort 4) from north-west · no rain · cloud 20 % · PM10: no forecast · waves: no forecast · near Kyrenia'); assert.equal(s.haze, 0); assert.equal(s.row, 'Weather | forecast for Fri 23:00, from Open-Meteo | 10');
   // the answer of 20:01 has 28 hours. Five hours later, with Open-Meteo down again, its last hours are still good and the first of the slider's are not
-  DOWN.down = ['weather', 'sea', 'air']; await later(page, DOWN, 300); await seen(page, false); await page.waitForFunction(() => LAYERS.weather.forecast.rounds === 3, null, {timeout: 5000}); await page.waitForTimeout(400);
+  DOWN.down = ['weather', 'sea', 'air']; await later(page, DOWN, 300); await tab(page, false); await page.waitForFunction(() => LAYERS.weather.forecast.rounds === 3, null, {timeout: 5000}); await page.waitForTimeout(400);
   await hourOf(page, 3); assert.match((await sky(page)).text, /^Forecast Sat 04:00: /); await page.evaluate(() => LAYERS.weather.forecast.set(24)); await page.waitForFunction(() => /^No forecast for Sun 01:00: the last answer does not reach that far\. The page asks again after 01:31\.$/.test(LAYERS.weather.forecast.text), null, {timeout: 5000});
   await page.waitForFunction(() => map.getSource('weather').serialize().data.features.length === 0, null, {timeout: 5000}); assert.equal((await sky(page)).row, 'Weather | no forecast for Sun 01:00 | 0', 'no reading may stand in for a forecast');
 });
@@ -1489,7 +1649,7 @@ T('forecast: play runs through the 24 hours in about 20 seconds, and touching th
   await page.click('#forecast .play'); await page.waitForFunction(() => LAYERS.weather.forecast.hour === 24 && document.querySelector('#forecast .play').ariaLabel !== 'Pause', null, {timeout: 15000});
   await page.waitForFunction(() => window.hours.at(-1) === 24, null, {timeout: 5000}); const hours = await page.evaluate(() => window.hours); assert(hours.every((h, i) => !i || h > hours[i - 1]) && hours.length >= 6, 'the hours it went through: ' + hours); await hourOf(page, 24); assert.match((await sky(page)).text, /^Forecast Sat 19:00: /);
   await page.click('#forecast .play'); await page.waitForFunction(() => LAYERS.weather.forecast.hour > 0 && LAYERS.weather.forecast.hour < 24, null, {timeout: 5000}); await page.focus('#forecast input'); await page.keyboard.press('ArrowLeft');      // from the end it starts again at "Now"; the slider in the hand stops it
-  assert.equal((await state())[1], 'Play the next 24 hours'); await page.click('#forecast .play'); await seen(page, true); assert.equal((await state())[1], 'Play the next 24 hours', 'it plays in a hidden tab');
+  assert.equal((await state())[1], 'Play the next 24 hours'); await page.click('#forecast .play'); await tab(page, true); assert.equal((await state())[1], 'Play the next 24 hours', 'it plays in a hidden tab');
 });
 T('forecast: with reduced motion it steps by the hour, and no rain falls', weatherOf({precipitation: () => 3}, {}, {calm: true}), async page => {
   await jump(page, NICOSIA); await sliderOpen(page);

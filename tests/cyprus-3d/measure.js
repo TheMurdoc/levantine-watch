@@ -5,6 +5,7 @@
 //   node tests/cyprus-3d/measure.js memory [phone] [before] [real]   memory after each of twenty places of the tours, one after the other. `before`: the map made as it was before M10
 //   node tests/cyprus-3d/measure.js frames [low|high] [real]  pictures while turning over Nicosia
 //   node tests/cyprus-3d/measure.js cars [phone|small] [real]  what the cars of 3d/cars.js cost in a picture, beside the same number of cars in a `model` layer of Mapbox's
+//   node tests/cyprus-3d/measure.js models [phone] [before] [real]  60 landmarks in old Nicosia: how they come, how long the page is held up, pictures, bytes, memory. `before`: 3d/models.js as it was before task L0
 // The test browser draws without a graphics chip. So the time of a picture here says nothing about a laptop or a phone: for that, open the page there, move the map and
 // read the line under "Quality".
 const fs = require('fs'), harness = require('./page.js');
@@ -142,6 +143,53 @@ const RUN = {
     if (log.errors.length) console.log('browser errors: ' + log.errors.slice(0, 3).join(' | '));
     await browser.close();
   },
+  /* 60 landmarks in old Nicosia (task L0), where some 55 will stand within a square kilometre. They are copies of the models that exist, spread over the walled city by crowd.js for this
+     run only: nothing of it is in the repository's data. The map waits over old Nicosia with the layer switched off until its tiles are there; then the layer is switched on, and from that moment on this counts
+     every list of models the page gives to the map, the time until all stand, how long the page could not answer until five seconds after that (the first picture of a model is the expensive one) (a "long task" of the browser: more than 50 ms in one piece), the pictures
+     meanwhile and in a full turn afterwards, the bytes of the files and the memory. `before`: with 3d/models.js as it was in the commit before task L0. */
+  async models() {
+    const {crowd} = require('./crowd.js'), c = crowd(60, {real: true}), files = {...c.files}, old = more.includes('before');
+    if (old) files['3d/models.js'] = require('child_process').execSync('git show a45b308:3d/models.js', {cwd: __dirname + '/../..', encoding: 'utf8'});
+    const flip = () => page.evaluate(() => [...document.querySelectorAll('.layer')].find(r => r.textContent.includes('Landmarks in 3D')).click());       // the switch "Landmarks in 3D"
+    const {browser, page, log} = await open({size, ratio, touch: phone, files,
+      before: `window.held = []; try { new PerformanceObserver(l => { for (const e of l.getEntries()) held.push([e.startTime, e.duration]); }).observe({entryTypes: ['longtask']}); } catch {}`});
+    await flip(); await page.evaluate(() => map.jumpTo({center: [33.3639, 35.1757], zoom: 15.6, pitch: 60, bearing: 0}));       // off, until the map itself is there
+    await settled(page); await page.waitForTimeout(real ? 8000 : 3000); const before = await memory(browser, page);
+    await page.evaluate(() => { window.lists = []; window.frames = []; window.t0 = performance.now(); const s = map.getSource('models'), f = s.setModels.bind(s); s.setModels = m => { lists.push([performance.now() - t0, Object.keys(m)]); f(m); };
+      let last = 0; const tick = t => { if (last) frames.push([t, t - last]); last = t; requestAnimationFrame(tick); }; requestAnimationFrame(tick); map.repaint = true; });      // drawn again and again, as while cars move
+    await flip(); const count = () => page.evaluate(() => map.getSource('models').getModels().length); let n = 0, since = Date.now(), took = 0; const start = Date.now();
+    while (Date.now() - start < 300000 && n < (phone && !old ? 30 : 60)) { const now = await count(); if (now !== n) { n = now; since = Date.now(); took = Date.now() - start; } else if (n && Date.now() - since > (real ? 30000 : 8000)) break; await page.waitForTimeout(250); }
+    await page.waitForTimeout(6000);                 // the first picture with the last of them
+    const coming = await page.evaluate(took => { const until = t0 + took + 5000, f = frames.filter(([t]) => t <= until).map(x => x[1]), h = held.filter(([t]) => t >= t0 && t <= until).map(x => x[1]); let seen = new Set(), most = 0;
+      for (const [, l] of lists) { const fresh = l.filter(id => !seen.has(id)).length; most = Math.max(most, fresh); for (const id of l) seen.add(id); }
+      return {steps: lists.length, most, f, h, first: lists[0]?.[1].slice(0, 4)}; }, took);
+    await page.evaluate(() => {
+      window.swept = 0; let last = map.getBearing();
+      map.on('rotate', () => { const next = map.getBearing(); swept += (next - last + 540) % 360 - 180; last = next; });
+    });
+    // rotateTo takes the shorter arc. Three 120 degree legs make a full turn.
+    await page.evaluate(async () => {
+      frames.length = 0; held.length = 0;
+      for (let i = 0; i < 3; i++) await new Promise(done => {
+        map.once('rotateend', done); map.rotateTo(map.getBearing() + 120, {duration: 20000 / 3, easing: t => t});
+      });
+    });
+    const degrees = await page.evaluate(() => swept);
+    if (Math.abs(degrees - 360) > 1) { await browser.close(); throw Error('Expected a full turn, measured ' + degrees + ' degrees'); }
+    const turn = await page.evaluate(() => ({f: frames.map(x => x[1]), h: held.map(x => x[1])})), after = await memory(browser, page);
+    const asked = log.asked.filter(u => /copy-\d+\.glb$/.test(u)).map(u => 'copy-' + /copy-(\d+)\.glb$/.exec(u)[1]), bytes = [...new Set(asked)].reduce((a, id) => a + files[`3d/models/${id}.glb`].length, 0);
+    const sum = a => a.reduce((x, y) => x + y, 0);
+    console.log(`60 landmarks in old Nicosia at zoom 15.6, ${old ? '3d/models.js as before L0' : '3d/models.js of this checkout'}, window ${size.width} x ${size.height}, pixel ratio ${ratio}, ${real ? 'the real map' : 'the stand-in map'}, drawn by ${await page.evaluate(() => { const g = map.painter.context.gl, e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'an unnamed chip'; })}`);
+    console.log(`  models standing in the end              ${n} of 60, after ${round(took / 1000)} s`);
+    console.log(`  lists given to the map                  ${coming.steps}, at most ${coming.most} new models in one; the first: ${(coming.first || []).join(', ')}`);
+    console.log(`  files asked for                         ${new Set(asked).size}, ${round(bytes / 1048576)} MB`);
+    console.log(`  while they came: page held up           ${coming.h.length} times for more than 50 ms, longest ${Math.round(Math.max(0, ...coming.h))} ms, ${Math.round(sum(coming.h))} ms in all`);
+    console.log(`  while they came: pictures               ${coming.f.length}, typical ${round(median(coming.f))} ms, longest ${Math.round(Math.max(0, ...coming.f))} ms, ${coming.f.filter(x => x > 250).length} longer than 250 ms`);
+    console.log(`  a full turn with them standing          ${turn.f.length} pictures in 20 s, typical ${round(median(turn.f))} ms, longest ${Math.round(Math.max(0, ...turn.f))} ms; held up ${turn.h.length} times, longest ${Math.round(Math.max(0, ...turn.h))} ms`);
+    console.log(`  memory in MB (JavaScript / page / drawing)  without models ${before.heap} / ${before.page} / ${before.drawing}, with them ${after.heap} / ${after.page} / ${after.drawing}`);
+    if (log.errors.length) console.log('browser errors: ' + log.errors.slice(0, 3).join(' | '));
+    await browser.close();
+  },
   async memory() {
     const {browser, page, log} = await open({size, ratio, quality, touch: phone, edit: more.includes('before') ? h => h.replace('antialias: SPARE.smooth, ...(SMALL ? {maxTileCacheSize: SPARE.tiles} : {}),', 'antialias: true,') : undefined});
     await settled(page);
@@ -169,5 +217,5 @@ const RUN = {
     await browser.close();
   },
 };
-if (!RUN[what]) { console.error('usage: measure.js first | houses | memory [phone] | frames [low|high] | cars [phone], each with `real` for the real map'); process.exit(2); }
+if (!RUN[what]) { console.error('usage: measure.js first | houses | memory [phone] | frames [low|high] | cars [phone] | models [phone] [before], each with `real` for the real map'); process.exit(2); }
 RUN[what]().catch(e => { console.error(e.message.split('\n')[0]); process.exit(1); });

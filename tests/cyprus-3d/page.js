@@ -20,14 +20,15 @@ const tiles = u => ({tilejson: '2.2.0', name: 'stand-in', minzoom: 0, maxzoom: 1
 
 /* o: size, ratio (device pixels for one CSS pixel), touch, calm (reduced motion), url, edit (changes the page's text), token (null = none saved), badToken, noLive, noShips, noRoads, noMeteo, wait, real, quality ('automatic': the page may leave things out when it is slow),
    before (JavaScript that runs before the page's own, once), watch (gets the page before it loads),
-   files: {'data/x.json': object or text} served as if they were on the site,
+   files: {'data/x.json': object or text, '3d/models/x.glb': Buffer} served as if they were on the site,
    forecast: (kind, question) => answer for Open-Meteo's hourly values, kind is 'weather', 'sea' or 'air'; nothing means that the request fails */
 exports.open = async (o = {}) => {
   const browser = await chromium.launch({args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
   const context = await browser.newContext({viewport: o.size || {width: 1280, height: 800}, deviceScaleFactor: o.ratio || 1, hasTouch: !!o.touch, reducedMotion: o.calm ? 'reduce' : 'no-preference'});
   const page = await context.newPage(), log = {errors: [], asked: []};
-  page.on('pageerror', e => log.errors.push(e.message));
-  page.on('console', m => (m.type() === 'error' || m.text().startsWith('Map:')) && log.errors.push(m.text()));
+  const plain = t => String(t).replace(/(access_token=|\bpk\.)[\w.-]+/g, '$1…');       // an address that failed carries the map's token: it is never printed or kept
+  page.on('pageerror', e => log.errors.push(plain(e.message)));
+  page.on('console', m => (m.type() === 'error' || m.text().startsWith('Map:')) && log.errors.push(plain(m.text())));
   await context.route('**/*', r => {
     const u = r.request().url(), json = (x, status = 200) => r.fulfill({status, contentType: 'application/json', headers: open, body: typeof x === 'string' ? x : JSON.stringify(x)});
     log.asked.push(u.split('?')[0]);
@@ -35,7 +36,8 @@ exports.open = async (o = {}) => {
     if (base) {
       const name = decodeURIComponent(u.slice(base.length).split(/[?#]/)[0]).replace(/^cyprus3d$/, 'cyprus-3d.html'), file = path.join(ROOT, name);      // as on the site
       if (o.real && name.startsWith('data/')) return r.continue();
-      if (o.files?.[name]) return json(o.files[name]);
+      if (o.files?.[name]) { const f = o.files[name];           // a made-up file: an object or a text for a .json, anything else (a model, a script) as it is
+        return Buffer.isBuffer(f) || typeof f === 'string' && !name.endsWith('.json') ? r.fulfill({contentType: KIND[path.extname(name)] || 'application/octet-stream', headers: open, body: f}) : json(f); }
       if (name === 'data/live.json') return o.noLive ? r.abort() : json(sample.live);
       if (name.startsWith('data/')) return r.abort();      // what the collector makes is not in the repository: a test brings its own in `files`, whatever lies in data/ here
       if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return r.fulfill({status: 404, headers: open, body: 'not found'});

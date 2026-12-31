@@ -132,6 +132,13 @@ sources:
       The outlines of the landmarks in 3D (tools/landmarks/outlines.txt, 3d/models.json and the GLB files built from them) came through https://overpass-api.de on
       28 December 2026. 3d/CREDITS.md names the licence, and every card of a landmark names the source.
       Task M6 read twelve more on 30 December 2026: three requests to find the objects and their rings (docs/cyprus-3d/models-report.md).
+      Task L2 (31 December 2026): one more outline (way/400056651, the hall of Sarayönü Mosque), the tags of the sixteen objects of its list, and the
+      buildings round five of them, to tell a mosque from its neighbour: about ten requests to Overpass (docs/cyprus-3d/landmarks-L2-report.md).
+      Task L3 (31 December 2026): the tags of the objects of its list, the three entrances of the municipal market, the two marks at the crossing of Ledra Street
+      and the piece of the street between them (way/1245272964): about ten requests to Overpass (docs/cyprus-3d/landmarks-L3-report.md).
+      Task L5 (31 December 2026): what OpenStreetMap maps inside and round the nine landmarks of its list (walls, buildings, entrances): one request to Overpass.
+      The walls of the lower ward of Saint Hilarion (ways 204181145, 204181148, 204181158, 204181161, 204181167), two of its buildings, a building and a guest
+      house of Apostolos Andreas and the wings of Saint Barnabas are drawn from it (tools/landmarks/outlines.txt and build.py; docs/cyprus-3d/landmarks-L5-report.md).
     note: the address forwards to europe/cyprus/cyprus-latest.osm.pbf. The extract covers the whole island. No key, 38 MB
     read: 2026-12-26
     seen: 2026-12-26  # extract of 25 December 2026: 1,920 places, 560 of them north of 35.23 N
@@ -167,6 +174,37 @@ sources:
       Task M6 (30 December 2026): the sizes on the cards of the twelve new 3D models that say "Wikipedia" (3d/models.json, `known`) are numbers from the page in `more`, or for the
       Venetian Column from https://en.wikipedia.org/wiki/Iplik_Bazar%E2%80%93Korkut_Effendi. About 30 requests to the API. Photos on Wikimedia Commons (about 75 thumbnails, each under its
       own licence) were looked at to count windows and arches and then thrown away: none is in the repository or on the page
+      Task L0 (30 December 2026): the texts and cards of four more landmarks (Haydar Pasha Mosque, İplik Pazarı Mosque, Gamblers' Inn, ONE Limassol) state what their
+      Wikipedia pages say; four requests to the API. For ONE Limassol the card and the text also give one number that Wikipedia does not: 37 floors above ground, from the
+      page of the Council on Tall Buildings and Urban Habitat (https://www.skyscrapercenter.com/building/one/27905), named beside it; the developer
+      (https://www.pafilia.com/one-limassol) and the architect of record (https://www.papachristou.org/project/one/) say the same. Twenty photos on Wikimedia Commons were
+      looked at beside the models and thrown away: none is in the repository or on the page
+      Task L2 (31 December 2026): the texts and cards of fourteen landmarks in the north of old Nicosia. Ten state what the English page says. Four have no English page,
+      or one that stops before what the text tells, and state what the Turkish page says (https://tr.wikipedia.org, the same licence): Yeni Cami, Dükkânlar Önü Mosque,
+      Agios Loukas and Aziziye Tekke. The text of the ruin of the old Yeni Cami states what the page of the Turkish municipality of Nicosia says
+      (https://www.lefkosabelediyesi.org/tarihi-ve-turistik-yerler/14, read once; no terms are stated there; facts only, no sentence is copied). About 25 requests to the two APIs.
+      82 thumbnails on Wikimedia Commons (about 35 requests to its API) were looked at beside the models and thrown away: none is in the repository or on the page.
+      Task L3 (31 December 2026): the texts and cards of seventeen more landmarks in the north of old Nicosia and of one stop of a tour (Ledra Street). Seven state what
+      the English page says. Four state what the Turkish page says: the Lapidary Museum, the Evkaf building, the Law Office (the page "Mahkemeler Binası") and the
+      municipal market. Seven have no Wikipedia page that carries the text, and state what one other page says, read once, facts only, no sentence copied, no terms
+      stated there: Evkaf (https://www.evkaf.org/kultur-varliklari/samanbahce-evleri/ and https://evkaf.org/en/sultan-ii-mahmut-library/), the land registry department
+      (https://tapu.gov.ct.tr), the ombudsman (https://ombudsman.gov.ct.tr/), the public information office (https://pio.mfa.gov.ct.tr/en/walled-city-museum-to-be-opened/),
+      the post (https://posta.gov.ct.tr/KURUMSAL/Tarih%C3%A7e: closed to robots, so only the excerpt that a search shows was read) and a paper in the Journal of ICCAUA
+      on Mısırlızade Han (https://journal.iccaua.com/jiccaua/article/download/760/701/1562). About 40 requests to the two APIs. The thumbnails on Wikimedia Commons
+      that were looked at beside the models were thrown away: none is in the repository or on the page.
+      Task L4 (31 December 2026): the texts and cards of the library of the Cyprus University of Technology, of Agia Napa Cathedral and of nineteen towers in Limassol.
+      Four state what the English page says (the two towers of Trilogy, The Oval, City of Dreams Mediterranean). Eighteen have no Wikipedia page of their own and state
+      what one other page says, read once, facts only, no sentence copied, no terms stated there: the library's own page, the Deputy Ministry of Tourism
+      (visitcyprus.com), the architect, developer or builder of a tower, the Skyscraper Center of the Council on Vertical Urbanism, Forbes Cyprus as printed by
+      in-cyprus.philenews.com, Cyprus Business News and DOM. Each is the `source` of its pin. The heights are numbers from these pages and from Wikipedia's list of the
+      tallest buildings in Cyprus; docs/cyprus-3d/landmarks-L4-report.md names the source of each. Photos and developers' pictures found by a web search and on
+      Wikimedia Commons were looked at beside the models and thrown away: none is in the repository or on the page.
+      Task L5 (31 December 2026): the texts and cards of nine landmarks in the north. Seven state what the English page says (the castles of Saint Hilarion,
+      Buffavento and Kantara, Bellapais Abbey, Agios Panteleimon in Myrtou, Apostolos Andreas, Saint Barnabas). Panagia Kanakaria has no English page and states what
+      the Greek page says (https://el.wikipedia.org, the same licence). Agios Mamas in Morphou has no Wikipedia page and states what the Department of Antiquities
+      says in one paragraph of https://www.mcw.gov.cy/dmculture/DA/DA.nsf/All/5C63072411078AB9C22572750055D67D?OpenDocument&print (read once; facts only, no sentence
+      copied; no terms are stated there). About 15 requests to the APIs of Wikipedia and Wikidata. Some 40 thumbnails on Wikimedia Commons (about 20 requests to
+      its API) were looked at beside the models and thrown away: none is in the repository or on the page
     note: >-
       Some of these pages use words for places and events that one community does not accept. The texts on the map do not repeat them:
       see "Words" in the report. One rule for the whole island: the English page, whoever looks after the place.
@@ -181,7 +219,12 @@ sources:
     where: >-
       3d/landmarks.json: `wikidata` is the item, `names` its Greek and Turkish labels as they were on 28 December 2026, cut at a comma or a
       bracket. tools/landmarks/places.py compares the item's coordinate (P625) with OpenStreetMap's: one request for all landmarks
-    note: the labels are searched but not shown. Nobody who reads Greek or Turkish has checked them
+    note: >-
+      the labels are searched but not shown. Nobody who reads Greek or Turkish has checked them. Task L2 (31 December 2026) kept the names of the owner's list where
+      Wikidata has another form or none (docs/cyprus-3d/landmarks-L2-report.md, "Names and places that are not sure"); about 20 requests.
+      Task L3 (31 December 2026) did the same, and took Wikidata's Greek name for the Great Hamam (docs/cyprus-3d/landmarks-L3-report.md); about 20 requests.
+      Task L4 (31 December 2026): the towers of Limassol keep their English trade names in all three languages. Of the five items of its list, none has a
+      Turkish label and one a Greek one, which is the English name (docs/cyprus-3d/landmarks-L4-report.md); one request
     read: 2026-12-28
     seen: 2026-12-28
 
