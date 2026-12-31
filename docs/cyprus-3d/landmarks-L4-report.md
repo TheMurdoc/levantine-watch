@@ -113,8 +113,9 @@ After these: Cedar Oasis (54 or 70 m), and the two heights of each Trilogy tower
 
 - **Two sides, by day and at night, for every one:** not done in full. By day each of the twenty was seen on the real map from one side. At night nine were
   seen from the same side and twelve from the opposite one. After that the share of lit windows was lowered (the towers shone like lanterns, about half
-  of each front lit; it is now about a quarter, in uneven bands), all nineteen towers were built again, and only four were looked at again at night:
-  Ritz-Carlton Residences, Trilogy West, Del Mar and Olympic Residence.
+  of each front lit; it is now about a quarter, in uneven bands), all nineteen towers were built again, and only five pictures were taken again at night:
+  Ritz-Carlton Residences, Trilogy West, Del Mar, Olympic Residence and The Icon (with Sunmar Residence and Only Tower beside it). One picture of the
+  first night round showed The Icon as Mapbox's plain block: it was taken while the file was being built again, and the new picture shows the model.
 - **Beside a photo:** each model was compared with its photos in Blender, not on the map. Four towers were seen on pictures of the plan only (Dream Tower,
   Sky Tower, Sunmar Residence, Westminster Residences), and Blu Marine as a bare frame.
 - **Agia Napa Cathedral and the castle** were not looked at again; their models are from earlier tasks.
