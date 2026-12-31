@@ -75,7 +75,8 @@ Limits: **big** is 6,000 triangles and 400 KB; all others 1,500 triangles and 10
 
 Each new model was looked at twice in Blender (two sides) and on the real map with `tests/cyprus-3d/looks.js`, by day and at night. All stood in their
 place, on the ground, with no second building inside and no neighbour's house taken away. Fixed after looking: the east end of Saint George of the Greeks,
-the Franciscan Church, the anchor of Saint Anne. **On the map most were seen from one side only**, by day and at night, not from two.
+the Franciscan Church, the anchor of Saint Anne. On the map each was seen from one side by day and at night while it was built, and from the opposite side by day at the end, with its
+pin and its neighbours. **The second side was not looked at by night.**
 
 ## Texts and sources
 
@@ -97,7 +98,8 @@ because the English Wikipedia has no page for them.
 - **Twin churches, which is which.** OpenStreetMap calls the larger, northern one (way/396560040) "Hospitaller Church of St John" and the smaller one
   (way/396560020) "Templars Church of St. John". The page I cite says that the larger one belonged to the Templars. The text follows the page and names
   no side of the pair. The Greek name "Δίδυμες εκκλησίες Ναϊτών και Ιωαννιτών" is from the list and was found on no sign or page.
-- **Turkish names.** Checked on Wikidata: "Venedik Sarayı", "Nasturi Kilisesi", "Bekir Paşa Su Kemeri". Wikidata and OpenStreetMap differ for the two
+- **Turkish names.** Checked on Wikidata: "Venedik Sarayı", "Nasturi Kilisesi", "Bekir Paşa Su Kemeri", "Ganchvor Manastırı" (the list had "Ermeni
+  Kilisesi (Gançvor)"). Wikidata and OpenStreetMap differ for the two
   Saint Georges ("Aziz George Kilisesi" and "St. George Latin Kilisesi" against "Rum Ortodoks Aziz George Kilisesi" and "Latinlerin Aziz George Kilisesi");
   the map uses the forms of OpenStreetMap. "Karmelit Kilisesi", "Fransisken Kilisesi", "Azize Anna Kilisesi", "İkiz Kiliseler", "Pile Kulesi", "Kiti
   Kulesi" and the two names with "Arpalık" are from the list; Wikidata has no Turkish label for them and I saw no sign.
@@ -139,12 +141,35 @@ Palace, Kantara, Buffavento, Saint Hilarion, Kyrenia Castle, Kolossi. Five are s
 
 ### 2. Commands and what they printed
 
-See the end of this file; it is filled in after the last run.
+```
+$ bash tests/cyprus-3d/run.sh          (all tests, before the last change of three names)
+142 of 142 passed
+test_cyprus3d: ok
+
+$ python3 tools/landmarks/places.py     (online, once)
+131 landmarks, 5 tours, 1 stops that are not landmarks, 111 landmarks with a model
+
+$ for f in $(find 3d -name '*.js'); do node --check "$f"; done
+(nothing: no error)
+$ NODE_PATH="$WORK/node/node_modules" node tests/cyprus-3d/test.js landmark
+23 of 23 passed
+$ python3 tools/landmarks/places.py --offline
+(the table of all landmarks, then:)
+131 landmarks, 5 tours, 1 stops that are not landmarks, 111 landmarks with a model
+$ python3 tools/landmarks/owner.py L6
+L6: 17 of 17 stand
+  extras that do not stand, if time is left: agios-sozomenos-cave, sea-gate, land-gate
+  nothing is missing
+```
+
+The first runs of `test.js landmark` failed twice, and both were faults of mine, not of the tests: "pyla-tower: a size and where it is from" (its card
+gave no size with its origin) and "agios-mamas-agios-sozomenos: the pin and the model name two sources" (two cards named another page than their pins).
+Both are fixed. Reading the tests also showed that the card of the church of Agios Sozomenos said 7.5 m while its file is 9.6 m high; fixed before a run.
 
 ### 3. What I could not check, and why
 
 - Smoothness on a laptop and a look on a real phone: there is none here.
-- The second side of each model on the real map (see "Looked at").
+- The second side of each model on the real map by night (see "Looked at").
 - The satellite look with the models on it was not looked at; the places were compared from above before building.
 - The full text search of Wikimedia Commons and one page of the English Wikipedia did not answer; photos came from the categories of Commons.
 - `history.about-cyprus.com` and `whatson-northcyprus.com` refused to be read, so they could not serve as sources for the twin churches.
