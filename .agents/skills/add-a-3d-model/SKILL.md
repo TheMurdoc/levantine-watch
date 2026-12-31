@@ -62,6 +62,8 @@ Most landmarks are one of a few kinds of building. Do not write a function with 
    new landmark where it belongs, not at the top. `view[0]` at most 17.5. `python3 tools/landmarks/places.py` checks the place against OpenStreetMap and Wikidata (`--offline`
    without the internet): no pin may lie inside the outline of another model, and a landmark without a Wikidata item needs a `source` that is no Wikipedia page.
 6. **Look at it twice in Blender and twice on the map,** by day and at night (`light('night')` in a script for `look.js`), beside photos. Write three differences into your report.
+   `node tests/cyprus-3d/above.js folder id=lat,lon ...` shows roofs from straight above in the satellite look, with nothing of ours on top: look there first, to see which outline is the
+   building and where its porch, dome or minaret is. `node tests/cyprus-3d/looks.js folder day id_a=18.7/lat/lon/bearing/58 id_b=...` takes many views of the map in one go, and waits for each model.
 7. **Tests:** `bash tests/cyprus-3d/run.sh`. You need not touch them for a new landmark: they hold rules for any number (same `id` in both files, pin at the model, not inside
    another model, small enough, not floating, as high as it says, found by its three names). `tests/cyprus-3d/kinds-test.py` builds each kind from a made-up outline; if you
    change a kind, it must still pass, and the landmarks that were built with it must be built again and looked at.

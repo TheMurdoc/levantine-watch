@@ -16,9 +16,9 @@ the streets. Everything on top is ours.
 | Moving cars | Cars drawn from the real state of the traffic: many where a road is busy, slow where it is jammed. Not real cars, and the page says so | works |
 | – | The next 24 hours on a slider | M4 |
 | Bus arrival times | Buses of all seven operators by GPS, by timetable where no bus explains a trip. How late a bus is, and when it should be at a stop, where the page can tell which trip it drives; else the departures by timetable | works |
-| An audio tour with 15 stops | 61 landmarks with a pin and a short text, and three tours of the island with 11 stops each, read aloud on request | works |
+| An audio tour with 15 stops | 74 landmarks with a pin and a short text, and three tours of the island with 11 stops each, read aloud on request | works |
 | – | Woods and orchards, wind turbines, lighthouses | M9 |
-| – | 42 landmarks and two rings of city walls as models of our own, built in Blender: ten from the first round, twelve in Nicosia and along the south coast from M6 (`models-report.md`), four from L0 with the kinds of building in `tools/landmarks/kinds.py` (`landmarks-L0-report.md`), sixteen in the south of old Nicosia from L1 (`landmarks-L1-report.md`). The page is ready for about 150 | works |
+| – | 56 landmarks and two rings of city walls as models of our own, built in Blender: ten from the first round, twelve in Nicosia and along the south coast from M6 (`models-report.md`), four from L0 with the kinds of building in `tools/landmarks/kinds.py` (`landmarks-L0-report.md`), sixteen in the south of old Nicosia from L1 (`landmarks-L1-report.md`), fourteen in its north from L2 (`landmarks-L2-report.md`). The page is ready for about 150 | works |
 | – | A ride along with a bus or a ship, in three views | works |
 | – | Buses, ships and aircraft as 3D models close up | works |
 | Greek, English and Russian | English, Greek, Turkish and Russian | M5 |
@@ -59,7 +59,7 @@ the streets. Everything on top is ours.
   drops it once it has passed, and keeps a late one after its time; an open card follows. A trip that a bus explains, or may explain, is never drawn a second time by timetable. A bus that is not on a
   road of its line hides the timetable's buses of its route. The operators' own feed has the trips and delays, but a web page cannot read it; `tools/buses/` records it next to the positions and
   measures the page against it. Nothing of it is in the page. `docs/cyprus-3d/live-buses-report.md` has the numbers. The tests are named "how late a bus is".
-- Landmarks: `3d/landmarks.js` reads `3d/landmarks.json` with the page, because the layer is on from the start (25 kB). Each landmark has a place from OpenStreetMap, checked
+- Landmarks: `3d/landmarks.js` reads `3d/landmarks.json` with the page, because the layer is on from the start (50 kB). Each landmark has a place from OpenStreetMap, checked
   against Wikidata by `tools/landmarks/places.py`, and 30 to 80 words of our own that state only what the page in its `source` says. The order of the list is the order of importance:
   up to zoom 17 a pin shows only when it is 56 pixels away from every landmark before it, so that there are only as many pins as there is room for (in old Nicosia some 55 stand
   within a square kilometre); from zoom 17 on every pin shows. The map library decides this at whole zooms, so between two of them the pins stand a little farther apart. A name gives

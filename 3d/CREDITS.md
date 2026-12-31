@@ -9,7 +9,8 @@ Made on 26 December 2026 from Geofabrik's extract of Cyprus of 25 December 2026 
 `landmarks.json` holds the places of landmarks from OpenStreetMap, each the middle of the object named in its `osm` field: © OpenStreetMap
 contributors, under the same licence, the Open Database License 1.0. They were asked from the Overpass API on 28 December 2026 and are checked
 by `tools/landmarks/places.py`. The Greek and Turkish labels in `names` and the numbers in `wikidata` are from Wikidata (public domain, CC0). The
-texts are our own; each states facts from the English Wikipedia page in its `source` and copies no sentence of it.
+texts are our own; each states facts from the page in its `source` and copies no sentence of it. That page is the English Wikipedia page of the place; for a few places it is the
+Turkish Wikipedia page, or the page of a municipality, a ministry or a museum, where the English Wikipedia has none or says less.
 
 `models.json` and the landmarks in `models/` are built on outlines from OpenStreetMap: © OpenStreetMap contributors, Open Database License 1.0, as above. They were read on
 28 December 2026 through the Overpass API (the twelve of task M6 on 30 December 2026; those of the owner's list were brought in by `tools/landmarks/outline.py` and committed on that day) and are in `tools/landmarks/outlines.txt`. The shapes, the stone and the vehicles are our own, made in Blender by the scripts in `tools/`.
