@@ -750,26 +750,52 @@ def podium(s, look, at, ring, high, lit=.8, top='terrace', slab='slabs', foot=.7
     s.prism(grow(ring, .12), 0, foot, slab, at=at); s.prism(grow(ring, .12), high - .9, high, slab, top, at=at)
 
 
-def watchtower(ring, name, high, top='parapet', door='s', door_high=None, floors=3, wall='stone'):
+def watchtower(ring, name, high, top='parapet', door='s', door_high=None, floors=3, wall='stone', foot=None, every=1.3, cordon=False, rim=None, door_kind='round', door_size=(1.0, 2.0), slits=True, arms=.6):
     """A watchtower of the Venetian or the Lusignan time: a sloping foot, a plain shaft, corbels that carry a parapet or battlements, and a door high up, out of reach.
-    door: the compass side it is on; door_high: the height of its sill.
+    door: the compass side it is on; door_high: the height of its sill; door_kind, door_size: its shape ('round', 'flat') and (width, height).
+    foot: how much of the height the sloping foot takes (.28 or so); cordon=True: a round moulding where the slope ends. every: the distance between two corbels.
+    rim: the height of what is left of the parapet above the walk. slits=False: no window in the other three sides. arms: how far above the door the slab with the coats of arms begins.
 
         watchtower(OSM['rigaina-tower']['o'][0], 'rigaina-tower', 8, top='parapet', door='s')"""
-    lay = Lay(ring, front=door); at, A, D = lay.at, lay.long, lay.wide; s, look = start(name); r = anticlockwise(lay.ring); slope = high * look.near(.28); lean = look.near(.75)
+    lay = Lay(ring, front=door); at, A, D = lay.at, lay.long, lay.wide; s, look = start(name); r = anticlockwise(lay.ring); s0 = look.near(.28); slope = high * (foot or s0); lean = look.near(.75) * (1 if foot is None else foot / .28 * .8)
     s.prism(grow(r, lean), FOOT, 0, 'old', at=at); s.prism(grow(r, lean), 0, slope, wall, at=at, shrink=lean); s.prism(r, slope - .02, high, wall, at=at)
     walk = grow(r, .42); z = high - .25; inner = inset(r, .25)
-    s.prism(walk, z, z + (1.15 if top == 'parapet' else .6), wall, holes=[inner], at=at, floor=True); s.filled(inner, [], lambda x, y: at(x, y, z + .32), 'terrace')
+    if cordon: s.prism(grow(r, .14), slope - .16, slope + .16, wall, at=at, floor=True)
+    s.prism(walk, z, z + (rim or (1.15 if top == 'parapet' else .6)), wall, holes=[inner], at=at, floor=True); s.filled(inner, [], lambda x, y: at(x, y, z + .32), 'terrace')
     if top == 'battlements': s.merlons(walk, z + .6, wall, .8, .85, .4, .7, at)
     for i in range(len(r)):                                                                 # corbels under the walk
         p, q = r[i], r[(i + 1) % len(r)]; n = math.dist(p, q); m = Frame(*at(*p)[:2], lay.turn + math.degrees(math.atan2(q[1] - p[1], q[0] - p[0])))
-        for a in row(0, n, max(2, round(n / 1.3))): s.prism([(-.42, z), (0, z - .85), (0, z)], a - .17, a + .17, wall, at=lambda y, zz, x, m=m: m(x, y, zz), floor=True)
+        for a in row(0, n, max(2, round(n / every))): s.prism([(-.42, z), (0, z - .85), (0, z)], a - .17, a + .17, wall, at=lambda y, zz, x, m=m: m(x, y, zz), floor=True)
     p, q = edge('s', -A / 2, A / 2, -D / 2, D / 2); sill = door_high or max(slope + .8, high * .45)
-    panes(s, p, q, [opening(A / 2, sill, 1.0, 2.0, 'round', 2)], at, 'door'); s.box(-.75, .75, -D / 2 - .6, -D / 2, sill - .3, sill, wall, at=at, floor=True)
-    s.box(-.55, .55, -D / 2 - .1, -D / 2, sill + 2.6, sill + 3.3, 'white', at=at)             # the place of a coat of arms over the door
-    for side in 'enw':                                                                       # a narrow window for each floor above the foot
+    panes(s, p, q, [opening(A / 2, sill, door_size[0], door_size[1], door_kind, 2)], at, 'door'); s.box(-.75, .75, -D / 2 - .6, -D / 2, sill - .3, sill, wall, at=at, floor=True) if door_kind == 'round' else None
+    s.box(-.55, .55, -D / 2 - .1, -D / 2, sill + door_size[1] + arms, sill + door_size[1] + arms + .7, 'white', at=at)             # the place of a coat of arms over the door
+    for side in 'enw' if slits else '':                                                      # a narrow window for each floor above the foot
         p, q = edge(side, -A / 2, A / 2, -D / 2, D / 2); n = math.dist(p, q)
         panes(s, p, q, [opening(n / 2, slope + (high - slope) * (k + .45) / floors, .4, 1.1, 'flat') for k in range(1, floors)], at)
     return s
+
+
+# ---------- ruins of churches (task L6): a wall that broke off, and an apse ----------
+def broken(s, look, p, q, lo, hi, holes=(), thick=.8, wall='stone', at=HERE, ends=None, every=2.2, foot=FOOT):
+    """A wall of a ruin from p to q (its outside is on the right of that way): its upper edge runs unevenly between `lo` and `hi`, the name of the building decides how.
+    ends: its height at p and at q, where it meets another wall. holes go right through; one that would reach the broken edge is left out. Gives the heights along it."""
+    length = math.dist(p, q); m = max(2, round(length / every)); line = [(length * i / m, look.r.uniform(lo, hi)) for i in range(m + 1)]
+    if ends: line[0] = (0, ends[0]); line[-1] = (length, ends[1])
+    under = lambda o: min(z for a, z in line if min(x for x, _ in o) - length / m <= a <= max(x for x, _ in o) + length / m)
+    s.slab(p, q, [(0, foot), (length, foot)] + line[::-1], wall, thick, [o for o in holes if max(z for _, z in o) < under(o) - .3], at=at)
+    return line
+
+
+def apse(s, x, y, r, high, at=HERE, wall='stone', cap='stone', turn=0.0, corners=6, windows=(), dome=True, foot=FOOT, lit='window'):
+    """A round apse that looks along u (turn=0), with its half dome, or open to the sky. windows: (sill, width, height), one in the middle of every second side."""
+    s.turned([(r, foot), (r, high)], x, y, wall, corners, at, start=turn - 90, sweep=180)
+    if dome: s.turned([(r + .12, high), (r * .72, high + r * .42), (0, high + r * .55)], x, y, cap, corners, at, start=turn - 90, sweep=180)
+    else: s.turned([(r, high), (r - .7, high), (r - .7, high - 1.2)], x, y, wall, corners, at, start=turn - 90, sweep=180)
+    for sill, wide, tall in windows:
+        for k in range(1 if corners % 2 else 0, corners, 2):
+            a = math.radians(turn - 90 + 180 * (k + .5) / corners); c = r * math.cos(math.radians(90 / corners)) + .04
+            px, py = x + c * math.cos(a), y + c * math.sin(a)
+            s.filled(opening(0, sill, wide, tall), [], lambda d, z, px=px, py=py, a=a: at(px - d * math.sin(a), py + d * math.cos(a), z), lit)
 
 
 KINDS = {'civic': civic, 'mansion': mansion, 'church': church, 'gothic': gothic, 'mosque': mosque, 'yard': yard, 'house': house, 'office': office, 'tower': tower, 'watchtower': watchtower}
