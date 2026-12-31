@@ -52,7 +52,7 @@ Most landmarks are one of a few kinds of building. Do not write a function with 
    def a_watchtower():  return watchtower(OSM['a-watchtower']['o'][0], 'a-watchtower', 8, top='parapet', door='s')
    ```
    Read the docstring of the kind for the rest. What a kind cannot say, add to the `Shape` it gives back (`s = church(...); s.box(...); return s`) or give the kind a new
-   measure with a default that leaves the buildings that exist as they are. The parts are there to use: `minaret`, `bell_tower`, `oval`, `arcade`, `porch`, `face`, `panes`.
+   measure with a default that leaves the buildings that exist as they are. The parts are there to use: `minaret`, `bell_tower`, `oval`, `arcade`, `porch`, `face`, `panes`, `broken` (a wall of a ruin with an uneven upper edge), `apse` (a round or many-sided east end).
    A tower that is no box (it widens, curves, steps back, or its balconies differ from floor to floor) is built with `stack()`: it takes the outline of every floor and of
    its slab, and makes balconies as slabs, not as rails. `rounded()` gives an oval or a box with round corners, `even()` spreads the corners of a curved outline evenly,
    `out()` moves each side out by its own depth, `podium()` is the lower building at the foot, `moved()` shifts the outline of a second part. See the towers of task L4 in `build.py`.
