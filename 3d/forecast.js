@@ -1,5 +1,5 @@
 /* The next 24 hours on a slider (task M4): temperature, wind, rain, cloud, waves and dust from the desert, hour by hour, from Open-Meteo's models.
-   It is off until somebody presses "Next 24 h" among the places. Then one line stands above the places: play, the slider from "Now" to +24 h, and a line of text for
+   It is off until somebody presses "+24 h" among the places. Then one line stands above the places: play, the slider from "Now" to +24 h, and a line of text for
    the place in the middle of the map. While the slider stands on an hour:
    - the weather labels show that hour, each with the words "forecast 14:00", in another colour and frame than a reading;
    - the light is the sun's of that hour (`shown` in the page), whatever was chosen under "Time of day". Pressing one of those buttons goes back to "Now";
@@ -24,15 +24,15 @@
     sea: ['https://marine-api.open-meteo.com/v1/marine?hourly=wave_height,wave_direction,wave_period,sea_surface_temperature', 'wave_height'],
     air: ['https://air-quality-api.open-meteo.com/v1/air-quality?hourly=pm10,dust', 'pm10']};
   /* Where the wave model is asked: points of our own choosing, 3 to 5 km off the coast and about 20 km apart, all the way round. On 30 December 2026 each of them had waves in
-     Open-Meteo's answer. The model's grid is 1/12 of a degree, so the answer is for the nearest cell at sea, up to 14 km away: the card names it. */
+     Open-Meteo's answer. The model's grid is 1/12 of a degree, so the answer is for the nearest cell at sea, up to 12 km away: the card names it. */
   const SEA = [['Sea off Latchi', 32.42, 35.08], ['Sea off Pomos', 32.62, 35.22], ['Morphou Bay', 32.88, 35.25], ['Sea off Cape Kormakitis', 32.92, 35.44], ['Sea off Lapithos', 33.12, 35.40], ['Sea off Kyrenia', 33.32, 35.38],
     ['Sea off Agios Amvrosios', 33.60, 35.39], ['Sea off Davlos', 33.90, 35.46], ['Sea off Yialousa', 34.20, 35.58], ['Sea north of Rizokarpaso', 34.42, 35.68], ['Sea off Cape Apostolos Andreas', 34.62, 35.72],
-    ['Sea south of Rizokarpaso', 34.48, 35.50], ['Sea off Galinoporni', 34.28, 35.44], ['Sea off Bogazi', 34.00, 35.30], ['Sea off Famagusta', 34.00, 35.13], ['Sea off Cape Greco', 34.11, 35.02], ['Sea off Ayia Napa', 33.98, 34.95],
+    ['Sea south of Rizokarpaso', 34.48, 35.50], ['Sea off Galinoporni', 34.28, 35.44], ['Sea off Bogazi', 34.00, 35.30], ['Sea off Famagusta', 34.05, 35.13], ['Sea off Cape Greco', 34.11, 35.02], ['Sea off Ayia Napa', 33.98, 34.95],
     ['Larnaca Bay', 33.75, 34.94], ['Sea off Larnaca', 33.68, 34.90], ['Sea off Cape Kiti', 33.62, 34.78], ['Sea off Zygi', 33.34, 34.69], ['Sea off Limassol', 33.07, 34.64], ['Sea off Cape Gata', 33.03, 34.52],
     ['Episkopi Bay', 32.85, 34.62], ['Sea off Pissouri', 32.70, 34.62], ['Sea off Kouklia', 32.50, 34.66], ['Sea off Paphos', 32.38, 34.73], ['Sea off Peyia', 32.33, 34.86], ['Sea west of the Akamas', 32.28, 34.98],
     ['Sea off Cape Akamas', 32.27, 35.12]].map(([name, lon, lat]) => ({name, lon, lat, sea: true}));
   const BEAUFORT = [1, 4, 7, 11, 17, 22, 28, 34, 41, 48, 56, 64];       // the knots at which each force begins
-  const HAZE = {day: [222, 184, 135], dawn: [205, 152, 106], dusk: [205, 152, 106], night: [66, 52, 40]};      // the colour of dust in the air, by the light
+  const HAZE = {day: [222, 184, 135], dawn: [205, 152, 106], dusk: [205, 152, 106], night: [92, 72, 54]};      // the colour of dust in the air, by the light
 
   const got = {weather: null, sea: null, air: null};      // each: {at: when it was answered, list: [{name, lon, lat, cell, h: the hourly values, k: Map from an hour to its place in them}]}
   let asking = false, failed = new Set(), playing = false, timer = 0, from = 0, began = 0, minute = 0, wired = false;
@@ -74,7 +74,7 @@
 
   /* ---------- what is on the page ---------- */
   const key = (text, onclick, more) => el('button', {type: 'button', textContent: text, onclick, ...more});
-  const opener = key('Next 24 h', () => F.open ? close(true) : open(), {id: 'forecast-open'});
+  const opener = key('+24 h', () => F.open ? close(true) : open(), {id: 'forecast-open', ariaLabel: 'Forecast for the next 24 hours', title: 'Forecast for the next 24 hours'});      // short, so that the places still fit a screen of 1024 pixels
   const player = key('▶', () => playing ? stop() : play(), {className: 'play'}), back = key('Now', () => { set(0); input.focus(); }, {className: 'now'}), shut = key('×', () => close(true), {className: 'shut', ariaLabel: 'Close the forecast and go back to now'});
   const input = el('input', {type: 'range', min: 0, max: HOURS, step: 1, value: 0, ariaLabel: 'Hour of the forecast, from now to 24 hours ahead'}), hour = el('output', {textContent: 'Now'}), said = el('span');
   const line = el('p', {className: 'line'}, said, ' · ', el('a', {href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener', textContent: 'Open-Meteo'}));
@@ -143,8 +143,9 @@
   /* ---------- the sky: rain and dust at the middle of the map ---------- */
   const haze = (s, light) => {
     const [r, g, b] = HAZE[light] || HAZE.day, pale = k => `rgb(${[r, g, b].map(x => Math.round(x + (255 - x) * k))})`;
-    return {color: `rgba(${r},${g},${b},${(.5 + .45 * s).toFixed(2)})`, 'high-color': pale(light === 'night' ? 0 : .15), 'space-color': pale(light === 'night' ? 0 : .3), 'horizon-blend': +(.1 + .25 * s).toFixed(2),
-      range: [+(1.2 - 2.4 * s).toFixed(2), +(9 - 6 * s).toFixed(2)], 'star-intensity': 0};
+    // never quite opaque: Mapbox takes a label away where the fog covers nine tenths, and the weather labels must stay
+    return {color: `rgba(${r},${g},${b},${(.55 + .3 * s).toFixed(2)})`, 'high-color': pale(light === 'night' ? 0 : .15), 'space-color': pale(light === 'night' ? 0 : .3), 'horizon-blend': +(.1 + .25 * s).toFixed(2),
+      range: [+(1 - 2 * s).toFixed(2), +(8.5 - 5 * s).toFixed(2)], 'star-intensity': 0};
   };
   const sky = () => {
     if (!ready) return;
@@ -154,7 +155,7 @@
       F.rain = fall;
       if (!calm) try { map.setRain?.(fall ? {...RAIN, intensity: fall} : null); } catch { /* rain is experimental in Mapbox: the line of text says it all the same */ }      // with reduced motion nothing falls
     }
-    const thick = pm >= DUSTY ? Math.max(.05, Math.round(Math.min(1, (pm - DUSTY) / (THICK - DUSTY)) * 20) / 20) : 0, now = thick ? thick + preset() : '';
+    const thick = pm >= DUSTY ? Math.max(.05, Math.round(Math.min(1, (pm - DUSTY) / (THICK - DUSTY)) ** .6 * 20) / 20) : 0, now = thick ? thick + preset() : '';      // quickly thicker at first: a day of 120 µg/m³ is a dust day to the eye. In 20 steps
     if (now !== hazed) {
       try {
         if (thick && !hazed) ownSky = map.getFog();                      // Mapbox's own sky, kept in memory only, to put it back

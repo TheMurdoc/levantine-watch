@@ -1318,7 +1318,8 @@ T('cars: many on busy roads and few on a quiet one, never more than 400, fewer w
   await traffic(page, grid); await carsThere(page, 250);
   let n = (await cars(page)).length; assert(n > 250 && n <= 400, `${n} cars on a dozen busy roads`);
   await page.waitForTimeout(2500); n = (await cars(page)).length; assert(n > 250 && n <= 400, `${n} cars two seconds later`);
-  assert.equal(await page.evaluate(() => LAYERS.cars.count), n, 'the row counts them');
+  // both numbers from the same moment. Asked one after the other they differed by up to four cars in every second run or so, with and without the forecast: cars reach the end of a road and new ones start between two questions
+  { const [count, there] = await page.evaluate(() => [LAYERS.cars.count, LAYERS.cars.list().length]); assert.equal(count, there, 'the row counts them'); }
   await page.evaluate(() => SPEED.hold(2)); await page.waitForFunction(() => LAYERS.cars.list().length <= 200, null, {timeout: 10000}); await page.waitForTimeout(1500);
   n = (await cars(page)).length; assert(n > 120 && n <= 200, `${n} cars at half`); assert.match(await page.innerText('.layers'), /not real cars; fewer, to keep the map smooth/);
   await page.evaluate(() => SPEED.hold(0));
@@ -1606,7 +1607,7 @@ T('forecast: a dust day is a warm haze, stronger with more PM10, and "Now" gives
   await jump(page, NICOSIA); await page.evaluate(() => map.setFog({color: '#ffffff', range: [2, 12]}));      // the sky that the style brings, here made up
   await sliderOpen(page); await hourOf(page, 8); let s = await sky(page); assert.equal(s.haze, 0); assert.deepEqual(s.fog.range, [2, 12]); assert.match(s.text, /PM10 22 µg\/m³ · near/);
   const hazes = []; for (const k of [9, 10, 11]) { await hourOf(page, k); s = await sky(page); const [r, g, b, a] = s.fog.color.match(/[\d.]+/g).map(Number); assert(r > g && g > b, 'not a warm colour: ' + s.fog.color); hazes.push([s.haze, a, s.fog.range[1]]); }
-  assert.deepEqual(hazes.map(h => h[0]), [.05, .3, 1]); assert(hazes[0][1] < hazes[1][1] && hazes[1][1] < hazes[2][1], 'more dust is not thicker: ' + hazes); assert(hazes[0][2] > hazes[1][2] && hazes[1][2] > hazes[2][2], 'more dust is not nearer: ' + hazes);
+  assert.deepEqual(hazes.map(h => h[0]), [.15, .45, 1]); assert(hazes[0][1] < hazes[1][1] && hazes[1][1] < hazes[2][1], 'more dust is not thicker: ' + hazes); assert(hazes[0][2] > hazes[1][2] && hazes[1][2] > hazes[2][2], 'more dust is not nearer: ' + hazes);
   assert.match(s.text, /PM10 320 µg\/m³, desert dust 290 · near/); const night = s.fog.color;
   await hourOf(page, 12); s = await sky(page); assert.equal(s.haze, 0); assert.deepEqual([s.fog.color, s.fog.range], ['#ffffff', [2, 12]], 'the hour after the dust');
   await hourOf(page, 11); await page.evaluate(() => { const real = lightNow; lightNow = () => 'day'; window.realLight = real; LAYERS.weather.forecast.set(10); LAYERS.weather.forecast.set(11); }); s = await sky(page); assert.equal(s.haze, 1); assert.notEqual(s.fog.color, night, 'dust by day has the colour of dust by night');
@@ -1678,9 +1679,9 @@ T('forecast on a phone: one line above the places; on a tablet and a laptop it s
     assert(bar.left >= 0 && bar.right <= w && bar.height < 110, `${w}x${h}: ${JSON.stringify(bar)}`); assert.equal(await page.isVisible('#forecast output'), true); assert.equal(await page.isVisible('#forecast .now'), true); await page.click('#card .close'); }
 });
 T('forecast: a change of look keeps the hour, its labels, its rain and its haze', weatherOf({precipitation: k => k === 6 ? .5 : 0, pm10: () => 175}), async page => {
-  await jump(page, NICOSIA); await sliderOpen(page); await hourOf(page, 6); let s = await sky(page); assert.deepEqual([s.falls, s.rain, s.haze], [true, .45, .5]);
+  await jump(page, NICOSIA); await sliderOpen(page); await hourOf(page, 6); let s = await sky(page); assert.deepEqual([s.falls, s.rain, s.haze], [true, .45, .65]);
   await page.locator('#look button', {hasText: 'Satellite'}).click(); await page.waitForFunction(() => ready && map.getLayer('forecast-sea') && map.getLayer('weather') && !!map.getRain() && !!map.getFog(), null, {timeout: 20000}); await hourOf(page, 6);
-  s = await sky(page); assert.deepEqual([s.hour, s.falls, s.rain, s.haze, s.light, s.pressed], [6, true, .45, .5, 'night', '']); assert.match(s.fog.color, /^rgba\(66,52,40/); assert.equal((await page.evaluate(drawnLabels))[0].fc, 'forecast 01:00');
+  s = await sky(page); assert.deepEqual([s.hour, s.falls, s.rain, s.haze, s.light, s.pressed], [6, true, .45, .65, 'night', '']); assert.match(s.fog.color, /^rgba\(92,72,54/); assert.equal((await page.evaluate(drawnLabels))[0].fc, 'forecast 01:00');
   await page.click('#forecast .now'); await hourOf(page, 0); s = await sky(page); assert.deepEqual([s.falls, s.fog, s.pressed], [false, null, 'Day']);
 });
 
