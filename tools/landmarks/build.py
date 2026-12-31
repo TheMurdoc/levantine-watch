@@ -11,7 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; sys.path.insert(0, str(HERE))
 from shapes import Frame, Shape, anticlockwise, arc, area, bake, fresh, glb, inset, mesh, opening, photograph, triangles, PLAIN  # noqa: E402
-from kinds import write, FOOT, Lay, arcade, edge, even, bell_tower, church, civic, face, gothic, grow, house, mansion, minaret, moved, mosque, office, out, oval, panes, podium, porch, rounded, row, simpler, stack, start, base, tower, watchtower, yard, room, round_tower, ruins, wing  # noqa: E402, F401  (the common kinds of building, and their parts)
+from kinds import write, FOOT, Lay, arcade, edge, even, bell_tower, church, civic, face, gothic, grow, house, mansion, minaret, moved, mosque, office, out, oval, panes, podium, porch, rounded, row, simpler, stack, start, base, tower, watchtower, yard, room, round_tower, ruins, wing, broken, apse  # noqa: E402, F401  (the common kinds of building, and their parts)
 
 
 def outlines():
@@ -2115,11 +2115,7 @@ def rigaina_tower():
 def agios_mamas_sozomenos():
     lay = Lay(OSM['agios-mamas-agios-sozomenos']['o'][0], u='e', along=True); at, L, W = lay.at, lay.long, lay.wide; s, look = start('agios-mamas-agios-sozomenos')
     w, e, b, ra = -L / 2, L / 2 - 2.7, W / 2, 2.6; n = 2.35                                    # the nave is n to each side of the middle; the apse stands in the outline's east end
-    jag = lambda length, lo, hi, m: [(length * i / m, look.r.uniform(lo, hi)) for i in range(m + 1)]
-    def ruin(p, q, lo, hi, holes=(), thick=.8, wall='stone', ends=None):
-        length = math.dist(p, q); line = jag(length, lo, hi, max(2, round(length / 2.2)))
-        if ends: line[0] = (0, ends[0]); line[-1] = (length, ends[1])
-        s.slab(p, q, [(0, FOOT), (length, FOOT)] + line[::-1], wall, thick, [o for o in holes if max(z for _, z in o) < min(z for _, z in line) - .3], at=at)
+    ruin = lambda p, q, lo, hi, holes=(), thick=.8, ends=None: broken(s, look, p, q, lo, hi, holes, thick, 'stone', at, ends)
     ruin(*edge('s', w, e, -b, b), 5.6, 6.3, [opening((e - w) * .5, 0, 1.5, 2.6, 'flat'), opening((e - w) * .2, 2.6, .5, 1.3), opening((e - w) * .8, 2.6, .5, 1.3)], ends=(6.2, 5.9))
     ruin(*edge('w', w, e, -b + .02, b - .02), 5.8, 6.6, [opening(b, 0, 1.7, 3.3), opening(b, 4.0, .8, 1.5)], ends=(7.4, 6.2))
     ruin(*edge('n', w, e, -b, b), .5, 1.3, ends=(1.2, 7.4))
@@ -2157,6 +2153,132 @@ INFO.update({
 })
 VIEWS.update({'pyla-tower': ((-.6, -.8), (.75, .7)), 'rigaina-tower': ((-.75, .7), (.8, -.6)), 'agios-mamas-agios-sozomenos': ((.25, .95), (-.6, -.8))})
 GROUND.update({'pyla-tower': [tuple(round(c, 1) for c in PYLA(u, v)[:2]) for u, v in ((-5.2, -4.2), (5.2, -4.2), (5.2, 4.2), (-5.2, 4.2))]})
+
+
+# The Venetian Palace (Palazzo del Provveditore). Counted on six photos of the front and from above: the front of dressed stone with three round arches between four
+# columns on pedestals, a cornice above, one storey high; behind it a plain wall with arches, parallel to it; south of the front a block of two floors under tiles; the
+# walls of the yard behind. One floor at the front, two in the block. The front is laid where it shows from above, 24 m long; the chapel is left out, its place was not found.
+def venetian_palace():
+    s, look = start('venetian-palace', 1024); S, N = (3.6, -9.0), (-3.6, 13.5); n = math.dist(S, N); m = Frame(*S, math.degrees(math.atan2(N[1] - S[1], N[0] - S[0])))   # u runs north along the front, v into the palace
+    H = 8.6; arches = [n * k for k in (.2, .5, .8)]
+    s.slab((0, 0), (n, 0), [(0, FOOT), (n, FOOT), (n, H), (0, H)], 'stone', 1.5, [opening(a, 0, 4.6, 6.3, 'round', 5) for a in arches], at=m)
+    s.box(-.25, n + .25, -.35, 1.75, H, H + .55, 'stone', 'terrace', at=m, floor=True)                                                    # the cornice
+    s.columns((n * .04, -.75), (n * .96, -.75), 4, .42, 1.3, H - .2, 'granite', at=m)
+    for i in range(4): x = n * (.04 + .92 * i / 3); s.box(x - .7, x + .7, -1.4, 0, FOOT, 1.3, 'stone', at=m)                              # their pedestals
+    s.box(n * .5 - .5, n * .5 + .5, -.1, 0, 6.9, 7.9, 'marble', at=m)                                                                     # the coat of arms over the middle arch
+    line = [(0, 5.6), (n * .3, 6.2), (n * .5, 4.4), (n * .7, 6.0), (n, 5.2)]                                                              # the plain arches behind the front
+    s.slab((0, 5.6), (n, 5.6), [(0, FOOT), (n, FOOT)] + line[::-1], 'old', .9, [opening(a, 0, 4.0, 4.3) for a in arches[::2]], at=m)
+    s.box(-17.5, -.05, .2, 6.6, FOOT, 7.2, 'stone', 'terrace', at=m); s.hip(-17.5, -.05, .2, 6.6, 7.2, 1.7, 'tiles', m)                   # the block of two floors south of the front
+    for z in (1.2, 4.6):
+        panes(s, (-17.5, .2), (-.05, .2), [opening(a, z, .95, 1.6 if z > 2 else 2.1, 'flat') for a in row(0, 17.45, 5)], m, [look.lit(.4) for _ in range(5)] if z > 2 else 'door')
+    ring = anticlockwise(OSM['venetian-palace']['o'][0]); wall = lambda a, b, lo, hi, holes=(): broken(s, look, a, b, lo, hi, holes, .9, 'old', every=4.5, ends=(hi, hi))
+    back = [(-41.6, -34.6), (-42.6, -31.0), (-47.5, -7.9), (-67.8, -11.6), (-72.2, 2.5)]                                                 # the L-shaped wall at the back of the yard
+    for a, b in zip(back, back[1:]): wall(b, a, 4.6, 6.4, [opening(math.dist(a, b) * k, 0, 2.2, 3.4) for k in (.3, .7)] if math.dist(a, b) > 15 else ())
+    wall((-6.8, 22.7), (-72.2, 2.5), 2.4, 3.6); wall((-41.6, -34.6), (m(-17.5, .2)[0], m(-17.5, .2)[1]), 1.6, 2.6)                       # the walls along the streets in the north and the south
+    return s
+
+
+# Saint George of the Greeks. Counted on eight photos from the south, the east and inside, and from above: three aisles without a roof; in the east three round apses
+# that kept their half domes, the middle one much higher, with two rows of pointed windows; the south wall stands to its full height with six tall windows and its
+# buttresses, and a round stair turret at its east end; the west wall stands with the door; of the north wall and of the eight round pillars only the feet are left.
+# Agios Symeon leans on the south wall near its east end: low, two aisles, two small domes, two apses, its west part open. It is not in OpenStreetMap: placed from above.
+def saint_george_of_the_greeks():
+    lay = Lay(OSM['saint-george-of-the-greeks']['o'][0], u='e', along=True); at, L, W = lay.at, lay.long, lay.wide; s, look = start('saint-george-of-the-greeks', 1024)
+    w, b = -L / 2, W / 2; n = 4.9; es = max(u for u, v in lay.ring if v < -b + 1.5); e = es; H, A = 13.0, 19.0     # e: the line of the three arches, where the south wall ends in the east
+    bays = 6; step = (es - w) / bays
+    broken(s, look, (w, -b), (es, -b), 11.6, H, [opening(step * (k + .5), 6.4, 1.5, 4.6) for k in range(bays)] + [opening(step * 2.5, 0, 2.2, 4.2)], 1.1, 'stone', at, (H, H))
+    for k in range(bays + 1): u = w + k * step; s.box(u - .6, u + .6, -b - 1.5, -b + .02, FOOT, 9.2, 'stone', at=at); s.box(u - .5, u + .5, -b - .8, -b + .02, 9.2, 11.8, 'stone', at=at)
+    s.turned([(1.7, FOOT), (1.7, H + .8), (0, H + .8)], es + .3, -b + .2, 'stone', 8, at)                                         # the stair turret
+    broken(s, look, (w, b - .02), (w, -b + .02), 8.0, 13.5, [opening(b, 0, 2.8, 5.0), opening(b, 7.0, 2.0, 3.6), opening(b * .35, 0, 1.6, 3.2), opening(b * 1.65, 0, 1.6, 3.2)], 1.2, 'stone', at, (6.0, H))
+    broken(s, look, (e, b), (w, b), .8, 2.6, (), 1.0, 'stone', at, (9.5, 6.0), every=4)                                            # the north wall: its foot, higher where it meets the east end
+    side = (b - n) / 2 - .1; mid = (b + n) / 2; r = n - .3; ce = L / 2 - r                                                          # the east end: three arches, three apses; the middle one stands a bay farther east
+    front = [(0, FOOT), (2 * b, FOOT), (2 * b, 11.0), (b + n + .4, 12.0), (b + n, A), (b, A + 1.2), (b - n, A), (b - n - .4, 12.6), (0, 11.4)]
+    s.slab((e, b), (e, -b), front, 'stone', 1.1, [opening(b, 0, 2 * n - 1.8, 15.5), opening(b - mid, 0, 2 * side - .8, 8.6), opening(b + mid, 0, 2 * side - .8, 8.6)], at=at)
+    for sign in (-1, 1): a0, a1 = sorted((sign * (r - .9), sign * r)); s.box(e + 1.0, ce + .05, a0, a1, FOOT, 16.2, 'stone', at=at)        # the bay before the middle apse
+    apse(s, ce, 0, r, 16.2, at, windows=((4.0, 1.0, 2.6), (9.6, 1.1, 3.4)), lit='pane')
+    for sign in (-1, 1): apse(s, e + 1.0, sign * mid, side, 9.6, at, corners=5, windows=((4.2, .9, 2.4),), lit='pane')
+    for u in row(w + 2, e - 2, 4):
+        for sign in (-1, 1): s.turned([(1.0, FOOT), (1.0, look.r.uniform(.7, 2.2)), (0, 2.3)], u, sign * n, 'stone', 7, at)
+    s.filled([(w, -b), (e + 1.1, -b), (e + 1.1, -r), (ce, -r), (ce, r), (e + 1.1, r), (e + 1.1, b), (w, b)], [], lambda x, y: at(x, y, .05), 'earth')
+    u1, u0, v1, v0 = es - .3, es - 14.5, -b - .04, -b - 8.4; h = 5.2                                                                  # Agios Symeon
+    s.box(u0 + 4.5, u1 - 1.9, v0, v1, FOOT, h, 'old', 'terrace', at)
+    for v in (v0 + 2.1, v1 - 2.1):
+        apse(s, u1 - 1.9, v, 1.9, 4.2, at, wall='old', cap='old', corners=5, windows=((1.6, .45, 1.1),), lit='pane')
+        s.turned([(2.0, h - .05), (2.0, h + .9)], u1 - 5.2, v, 'old', 8, at); s.dome(u1 - 5.2, v, 2.05, h + .9, 1.5, 'old', 8, 3, at)
+    broken(s, look, (u0, v0), (u0 + 4.5, v0), 1.8, 4.6, (), .8, 'old', at, (2.2, h)); broken(s, look, (u0, v1), (u0, v0), 1.4, 3.4, [opening(4.2, 0, 2.2, 3.0)], .8, 'old', at, (3.0, 2.2))
+    panes(s, (u0 + 4.5, v1), (u0 + 4.5, v0), [opening(4.2, 0, 4.4, 4.4)], at, 'shade')
+    return s
+
+
+def symeon_ground():
+    """The ground of Saint George of the Greeks with Agios Symeon, which stands outside its outline."""
+    from shapely.geometry import Polygon
+    lay = Lay(OSM['saint-george-of-the-greeks']['o'][0], u='e', along=True); b = lay.wide / 2; es = max(u for u, v in lay.ring if v < -b + 1.5)
+    more = Polygon([lay.at(u, v)[:2] for u, v in ((es - 15, -b - 9), (es + 2.6, -b - 9), (es + 2.6, -b + 1), (es - 15, -b + 1))])
+    return [(round(x, 1), round(y, 1)) for x, y in Polygon(OSM['saint-george-of-the-greeks']['o'][0]).union(more).exterior.coords[:-1]]
+
+
+# Saints Peter and Paul (Sinan Pasha Mosque). Counted on five photos from the south-west, the east and inside, and from above: a high nave of five bays and two lower
+# aisles under flat roofs; on each long side six heavy piers in two steps, and five flying arches from them to the nave; in the east three round apses with low
+# half domes, the middle one higher, and a round window in the gable above it; in the west a door and a tall window; at the south-west corner a round stair turret
+# that ends as the stump of a minaret above the roof. The outline in OpenStreetMap is the plot: the church is way/838950737, 29 by 23 m with its piers.
+PP_BY = ((OSM['saints-peter-and-paul-2']['at'][0] - OSM['saints-peter-and-paul']['at'][0]) * 111319.49 * math.cos(math.radians(35.124)), (OSM['saints-peter-and-paul-2']['at'][1] - OSM['saints-peter-and-paul']['at'][1]) * 111319.49)
+PP = moved(OSM['saints-peter-and-paul-2']['o'][0], PP_BY)
+def saints_peter_and_paul():
+    lay = Lay(PP, u='e', along=True); at, L, W = lay.at, lay.long, lay.wide; s, look = start('saints-peter-and-paul', 1024)
+    out = 2.7; b = W / 2 - out; n = b * .47; w, e = -L / 2 + .3, L / 2 - n + .2; low, H = 11.2, 20.4; bays = 5; step = (e - w) / bays
+    for sign in (-1, 1):
+        a0, a1 = sorted((sign * (n - .06), sign * b)); s.box(w, e, a0, a1, FOOT, low, 'stone', 'terrace', at)
+        panes(s, *edge('s' if sign < 0 else 'n', w, e, -b, b), [opening(step * (k + .5), 4.2, 1.2, 4.4) for k in range(bays)], at)
+        for k in range(bays + 1):
+            u = w + k * step + (.6 if k == 0 else -.6 if k == bays else 0); v0, v1 = sorted((sign * (b - .04), sign * (b + out))); v2, v3 = sorted((sign * (b - .04), sign * (b + out * .6)))
+            s.box(u - .75, u + .75, v0, v1, FOOT, 9.4, 'stone', at=at); s.box(u - .65, u + .65, v2, v3, 9.4, 14.6, 'stone', at=at)
+            if k: s.flyer(u, sign * n, sign * (b + out * .3), 17.2, 14.4, 'stone', at, thick=.7, deep=1.3)
+    s.box(w, e, -n, n, low - .4, H, 'stone', 'terrace', at)
+    for side in 'sn': panes(s, *edge(side, w, e, -n, n), [opening(step * (k + .5), 13.4, 1.3, 4.6) for k in range(bays)], at)
+    panes(s, *edge('w', w, e, -n, n), [opening(n, 0, 2.6, 4.8), opening(n, 8.4, 2.4, 6.4)], at, ['door', 'window'])
+    for sign in (-1, 1): panes(s, (w, sign * (n + b) / 2 + 1.2), (w, sign * (n + b) / 2 - 1.2), [opening(1.2, 4.6, 1.1, 3.6)], at)
+    panes(s, *edge('e', w, e, -n, n), [oval(n, 16.4, 1.9, 1.9, 10)], at)
+    apse(s, e - .1, 0, n - .2, 13.6, at, windows=((5.0, 1.2, 4.2),)); mid = (n + b) / 2
+    for sign in (-1, 1): apse(s, e - .1, sign * mid, (b - n) / 2 - .15, 8.8, at, corners=5, windows=((3.6, .9, 2.6),))
+    x, y = w + 1.0, -b - .9; s.turned([(1.55, FOOT), (1.55, 22.6), (1.85, 22.6), (1.85, 23.3), (1.25, 23.3), (1.25, 24.2), (0, 25.0)], x, y, 'stone', 10, at)   # the stair turret and what is left of the minaret
+    return s
+
+
+# Saint George of the Latins. Counted on six photos from the north, the south and inside, and from above: one nave of four bays without a roof; the north wall stands
+# to its full height with four tall windows between buttresses, and so does the apse with three; at the north-west corner the wall rises higher, as a turret; of the
+# south and west walls only the foot is left; a low room stands against the north side by the apse.
+def saint_george_of_the_latins():
+    lay = Lay(OSM['saint-george-of-the-latins']['o'][0], u='e', along=True); at, L, W = lay.at, lay.long, lay.wide; s, look = start('saint-george-of-the-latins')
+    w, b = -L / 2, W / 2; depth = 3.3; e = L / 2 - depth; H = 13.2; bays = 4; step = (e - w) / bays
+    broken(s, look, (e, b), (w, b), 12.2, H + .4, [opening(step * (k + .5), 4.6, 1.7, 7.2) for k in range(bays)], 1.1, 'stone', at, (H, H + 1.9))
+    s.box(w - .3, w + 2.3, b - 2.3, b + .35, FOOT, H + 2.2, 'stone', 'stone', at)                                                  # the corner that rises as a turret
+    tip = [(e, -b), (L / 2, -b + depth), (L / 2, b - depth), (e, b)]
+    for i in range(3):
+        p, q = tip[i], tip[i + 1]; d = math.dist(p, q); broken(s, look, p, q, 11.6, H, [opening(d / 2, 4.6, min(1.7, d * .34), 7.0)], 1.0, 'stone', at, (H if i else 9.0, H), every=3)
+    for k in range(bays + 1): u = w + k * step; s.box(u - .6, u + .6, b - .02, b + 1.4, FOOT, 8.6, 'stone', at=at); s.box(u - .5, u + .5, b - .02, b + .8, 8.6, 11.6, 'stone', at=at)
+    for x, y in tip[1:3]: s.box(x - .1, x + 1.2, y - .6, y + .6, FOOT, 10.4, 'stone', at=at)
+    broken(s, look, (w, -b), (e, -b), 1.0, 3.2, (), 1.0, 'stone', at, (2.6, 9.0), every=3.5); broken(s, look, (w, b - 2.3), (w, -b), 1.4, 4.2, [opening((W - 2.3) / 2 - 1.1, 0, 2.2, 3.4)], 1.0, 'stone', at, (6.0, 2.6))
+    s.box(e - 5.2, e - .6, b + .05, b + 3.6, FOOT, 4.4, 'stone', 'terrace', at); panes(s, (e - .6, b + 3.6), (e - 5.2, b + 3.6), [opening(2.3, 1.6, .6, 1.4)], at, 'pane')
+    s.filled([(w, -b), (e, -b)] + tip[1:3] + [(e, b), (w, b)], [], lambda x, y: at(x, y, .05), 'earth')
+    return s
+
+
+LANDMARKS.update({'venetian-palace': venetian_palace, 'saint-george-of-the-greeks': saint_george_of_the_greeks, 'saints-peter-and-paul': saints_peter_and_paul, 'saint-george-of-the-latins': saint_george_of_the_latins})
+INFO.update({
+    'venetian-palace': ('Venetian Palace', 'Ενετικό Παλάτι', 'Venedik Sarayı', 'What is left of the palace of the kings and of the Venetian governors: the front and walls of the yard', 9.2,
+                        'Site 78 by 57 m (OpenStreetMap). The front with its three arches, a wing attached to it in the south-east, a chapel and an L-shaped wall at the back of the yard survive; plain arches run behind the front, parallel to it (Wikipedia)',
+                        'all heights (front 8.6 m, back walls 5 to 6 m); the place and length of the front (24 m), read from above; the wing of two floors, from a photo; how high the walls of the yard stand. The chapel is left out: its place was not found', WIKI + 'Palazzo_del_Provveditore'),
+    'saint-george-of-the-greeks': ('Saint George of the Greeks', 'Άγιος Γεώργιος των Ελλήνων', 'Aziz George Rum Kilisesi', 'Ruin of the Orthodox cathedral of Famagusta, with the small church of Agios Symeon on its south side', 20.2,
+                                   'Outline 46 by 23 m (OpenStreetMap)', 'all heights (south wall 13 m, middle apse 19 m); six windows in the south wall and the door in it, counted on photos; how much of the west and north walls stands; the eight pillars, of which only the feet are drawn. Agios Symeon is not in OpenStreetMap: its place (15 by 8 m, against the east half of the south wall) is read from above, its two domes and two apses from photos', 'https://el.wikipedia.org/wiki/%CE%86%CE%B3%CE%B9%CE%BF%CF%82_%CE%93%CE%B5%CF%8E%CF%81%CE%B3%CE%B9%CE%BF%CF%82_%CF%84%CF%89%CE%BD_%CE%95%CE%BB%CE%BB%CE%AE%CE%BD%CF%89%CE%BD_%CE%91%CE%BC%CE%BC%CE%BF%CF%87%CF%8E%CF%83%CF%84%CE%BF%CF%85'),
+    'saints-peter-and-paul': ('Saints Peter and Paul (Sinan Pasha Mosque)', 'Άγιοι Πέτρος και Παύλος (Τέμενος Σινάν Πασά)', 'Sinan Paşa Camii', 'Gothic church of the 14th century with flying buttresses, later a mosque', 25,
+                              'The building is 29 by 23 m with its piers (OpenStreetMap, way/838950737). The outline of the landmark there is its plot, 50 by 43 m',
+                              'all heights (nave 20.4 m, aisles 11.2 m, the stump of the minaret 25 m); five bays, six piers and five flying arches on a side, counted from above and on photos; windows and doors. Seen from above the roof lies about 4 m east of the outline and is turned by about 5 degrees: the model follows the outline. ' + BY_EYE, WIKI + 'Sinan_Pasha_Mosque,_Famagusta'),
+    'saint-george-of-the-latins': ('Saint George of the Latins', 'Άγιος Γεώργιος των Λατίνων', 'Latin Aziz George Kilisesi', 'Gothic ruin: the north wall and the apse of a church with one nave', 15.4,
+                                   'Outline 22 by 13 m (OpenStreetMap)', 'all heights (walls 13 m, the corner turret 15.4 m); four windows in the north wall and three in the apse, counted on photos; how much of the south and west walls stands; the low room by the apse', 'https://de.wikipedia.org/wiki/St._Georg_der_Lateiner_(Famagusta)'),
+})
+VIEWS.update({'venetian-palace': ((.95, -.3, .5), (-.6, .8, .8)), 'saint-george-of-the-greeks': ((.5, -.9, .8), (-.6, .8, .8)), 'saints-peter-and-paul': ((-.7, -.75), (.9, .45)), 'saint-george-of-the-latins': ((-.5, -.9), (.6, .85))})
+GROUND.update({'saint-george-of-the-greeks': symeon_ground(), 'saints-peter-and-paul': [(round(x, 1), round(y, 1)) for x, y in grow(anticlockwise(PP), .6)]})
 
 
 def world(name, ring):

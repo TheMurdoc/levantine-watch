@@ -775,6 +775,29 @@ def watchtower(ring, name, high, top='parapet', door='s', door_high=None, floors
     return s
 
 
+# ---------- ruins of churches (task L6): a wall that broke off, and an apse ----------
+def broken(s, look, p, q, lo, hi, holes=(), thick=.8, wall='stone', at=HERE, ends=None, every=2.2, foot=FOOT):
+    """A wall of a ruin from p to q (its outside is on the right of that way): its upper edge runs unevenly between `lo` and `hi`, the name of the building decides how.
+    ends: its height at p and at q, where it meets another wall. holes go right through; one that would reach the broken edge is left out. Gives the heights along it."""
+    length = math.dist(p, q); m = max(2, round(length / every)); line = [(length * i / m, look.r.uniform(lo, hi)) for i in range(m + 1)]
+    if ends: line[0] = (0, ends[0]); line[-1] = (length, ends[1])
+    under = lambda o: min(z for a, z in line if min(x for x, _ in o) - length / m <= a <= max(x for x, _ in o) + length / m)
+    s.slab(p, q, [(0, foot), (length, foot)] + line[::-1], wall, thick, [o for o in holes if max(z for _, z in o) < under(o) - .3], at=at)
+    return line
+
+
+def apse(s, x, y, r, high, at=HERE, wall='stone', cap='stone', turn=0.0, corners=6, windows=(), dome=True, foot=FOOT, lit='window'):
+    """A round apse that looks along u (turn=0), with its half dome, or open to the sky. windows: (sill, width, height), one in the middle of every second side."""
+    s.turned([(r, foot), (r, high)], x, y, wall, corners, at, start=turn - 90, sweep=180)
+    if dome: s.turned([(r + .12, high), (r * .72, high + r * .42), (0, high + r * .55)], x, y, cap, corners, at, start=turn - 90, sweep=180)
+    else: s.turned([(r, high), (r - .7, high), (r - .7, high - 1.2)], x, y, wall, corners, at, start=turn - 90, sweep=180)
+    for sill, wide, tall in windows:
+        for k in range(1 if corners % 2 else 0, corners, 2):
+            a = math.radians(turn - 90 + 180 * (k + .5) / corners); c = r * math.cos(math.radians(90 / corners)) + .04
+            px, py = x + c * math.cos(a), y + c * math.sin(a)
+            s.filled(opening(0, sill, wide, tall), [], lambda d, z, px=px, py=py, a=a: at(px - d * math.sin(a), py + d * math.cos(a), z), lit)
+
+
 KINDS = {'civic': civic, 'mansion': mansion, 'church': church, 'gothic': gothic, 'mosque': mosque, 'yard': yard, 'house': house, 'office': office, 'tower': tower, 'watchtower': watchtower}
 
 
