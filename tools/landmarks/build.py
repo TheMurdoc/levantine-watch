@@ -2723,6 +2723,7 @@ VIEWS.update({'salamis-campanopetra': ((-.3, -.95, .4), (.8, .6, .4)), 'salamis-
 def pyrga_royal_chapel():
     lay = Lay(OSM['pyrga-royal-chapel']['o'][0], u='e', along=True); at, L, W = lay.at, lay.long, lay.wide; s, look = start('pyrga-royal-chapel', rubble='#a98f6c')
     u0, u1, v0, v1, H = -L / 2, L / 2, -W / 2, W / 2, 4.6; base(s, lay.ring, at)
+    a, b, _, _, more = s.look['rubble']; s.look['rubble'] = (a, b, (.34, .24), .3, more)                                 # field stones: small, and of many shades
     for (p, q), holes in ((edge('s', u0, u1, v0, v1), [opening(L * .42, 0, 1.0, 2.1, 'flat')]), (edge('e', u0, u1, v0, v1), []), (edge('n', u0, u1, v0, v1), [opening(L * .58, 0, 1.0, 2.1, 'flat')]), (edge('w', u0, u1, v0, v1), [opening(W / 2, 0, 1.1, 2.2, 'flat')])):
         s.wall(p, q, 0, H, 'rubble', holes, .4, 'door', at)
         for o in holes: m = sum(x for x, _ in o) / 4; panes(s, p, q, [opening(m, 2.1, 1.3, .95, 'pointed', 3)], at, 'stone', out=.05)       # the walled-up arch over each door
