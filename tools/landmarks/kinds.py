@@ -258,6 +258,7 @@ def gothic(ring, name, bays=3, high=None, apse='e', sides=5, ruin=False, minaret
     """A Gothic church of the Lusignan time: buttresses, a tall pointed window in each bay, an apse with `sides` sides. ruin=True: broken walls, no roof, the sky in the windows.
     minaret_at: a compass corner, for a church that became a mosque (`tall`: how high, `thick`: its radius). doors: compass sides with a door, such as 'ws'.
     turret: a compass corner where a square room stands beside the apse and rises above the roof, such as a sacristy with a chamber over it.
+    roof: what lies on the flat roof ('terrace', 'lead'), or 'tiles' for a roof of tiles with two slopes.
 
         gothic(OSM['saint-george-of-the-latins']['o'][0], 'saint-george-of-the-latins', bays=4, ruin=True)"""
     lay = Lay(ring, u=apse, along=True); at, L, W = lay.at, lay.long, lay.wide; s, look = start(name); b = W / 2; depth = b * look.near(.8); w, e = -L / 2, L / 2 - depth
@@ -266,7 +267,9 @@ def gothic(ring, name, bays=3, high=None, apse='e', sides=5, ruin=False, minaret
     broken = lambda: h * look.r.uniform(.28, 1.0) if ruin else h
     corner = {k: broken() for k in ('sw', 'se', 'ne', 'nw')}
     if not ruin:
-        s.hall(w, e, -b, b, 0, h, 'stone', roof, at, parapet=.6); s.prism(tip, 0, h - .9, 'stone', roof, at=at)
+        tiled = roof == 'tiles'                                                              # a roof of tiles with two slopes over the vaults, as some got in a later time
+        s.hall(w, e, -b, b, 0, h, 'stone', 'terrace' if tiled else roof, at, parapet=0 if tiled else .6); s.prism(tip, 0, h - .9, 'stone', roof, at=at)
+        if tiled: s.gable(w, e, -b, b, h, b * .42, 'tiles', 'stone', at, over=.3)
     for side in 'snw':                                                                     # the walls and their windows
         p, q = edge(side, w, e, -b, b); n = math.dist(p, q); k = bays if side != 'w' else 1
         holes = [opening(m, sill, ww, lift) for m in row(0, n, k)] if side != 'w' else [opening(n / 2, h * .5, ww * 1.5, h * .3)]
@@ -300,39 +303,45 @@ def gothic(ring, name, bays=3, high=None, apse='e', sides=5, ruin=False, minaret
     return s
 
 
-def mosque(ring, name, roof='dome', domes=(2, 1), porch_at=None, arches=3, minaret_at='nw', balconies=1, cap='lead', high=None, tall=None, wall=None, front=None, porch_wall=None, thick=None):
+def mosque(ring, name, roof='dome', domes=(2, 1), porch_at=None, arches=3, minaret_at='nw', balconies=1, cap='lead', high=None, tall=None, wall=None, front=None, porch_wall=None, thick=None,
+           dome=None, corner_domes=False, depth=None, arch='round', outside=False, porch_roof=None, upper=True, windows='flat'):
     """A mosque of the Ottoman time. roof: 'dome' (one, on a drum), 'domes' (a grid, `domes` = how many along and across) or 'tiles'. porch_at: the compass side of its porch,
     with `arches` (porch_wall: its stone, if it differs from the hall's). minaret_at: a compass corner of the hall, or None; `balconies` 1 or 2; cap 'lead' or 'stone'; `tall`: its height; `thick`: its radius.
+    dome: what the domes are covered with, if it is not what the minaret's cap is made of ('lime' for whitewash). corner_domes: a small dome at each corner of the hall, round the large one.
+    depth: how deep the porch is; arch: 'round' or 'pointed'; outside=True: the outline is the hall alone, and the porch stands in front of it. porch_roof: 'terrace' for a flat one under a tiled hall.
+    upper=False: one row of windows, not two. windows: their kind ('flat', 'round', 'pointed').
 
         mosque(OSM['arabahmet-mosque']['o'][0], 'arabahmet-mosque', roof='dome', porch_at='n', arches=3, minaret_at='nw')"""
     lay = Lay(ring, front=front) if front else Lay(ring); at, L, W = lay.at, lay.long, lay.wide; s, look = start(name); wall = wall or look.pick('stone', 'stone', 'rubble', 'lime')
-    base(s, lay.ring, at); u0, u1, v0, v1 = -L / 2, L / 2, -W / 2, W / 2; where = porch_at and lay.side(porch_at); depth = min(look.near(3.4), (L if where in ('e', 'w') else W) * .3)
-    if where == 's': v0 += depth
-    if where == 'n': v1 -= depth
-    if where == 'w': u0 += depth
-    if where == 'e': u1 -= depth
+    base(s, lay.ring, at); u0, u1, v0, v1 = -L / 2, L / 2, -W / 2, W / 2; where = porch_at and lay.side(porch_at); d0 = min(look.near(3.4), (L if where in ('e', 'w') else W) * .3); depth = depth or d0
+    if where == 's' and not outside: v0 += depth
+    if where == 'n' and not outside: v1 -= depth
+    if where == 'w' and not outside: u0 += depth
+    if where == 'e' and not outside: u1 -= depth
     du, dv = u1 - u0, v1 - v0; h = high or look.near(min(du, dv) * .55 + 2.6)
     s.box(u0, u1, v0, v1, 0, h, wall, 'terrace', at)
     for side in 'senw':
         p, q = edge(side, u0, u1, v0, v1); n = math.dist(p, q); k = max(2, round(n / look.near(3.6)))
-        if side == where: panes(s, p, q, [opening(n / 2, 0, 1.5, 2.8, 'round', 2)] + [opening(m, 1.3, .95, 1.8, 'flat') for m in row(0, n, k) if abs(m - n / 2) > 1.6], at, ['door'] + ['window'] * k)
-        else: panes(s, p, q, [opening(m, 1.3, .95, 1.8, 'flat') for m in row(0, n, k)] + [opening(m, h - 2.5, .8, 1.45, 'round', 2) for m in row(0, n, k)], at)
-    um, vm = (u0 + u1) / 2, (v0 + v1) / 2
+        if side == where: panes(s, p, q, [opening(n / 2, 0, 1.5, 2.8, 'round', 2)] + [opening(m, 1.3, .95, 1.8, windows, 2) for m in row(0, n, k) if abs(m - n / 2) > 1.6], at, ['door'] + ['window'] * k)
+        else: panes(s, p, q, [opening(m, 1.3, .95, 1.8, windows, 2) for m in row(0, n, k)] + ([opening(m, h - 2.5, .8, 1.45, 'round', 2) for m in row(0, n, k)] if upper else []), at)
+    um, vm = (u0 + u1) / 2, (v0 + v1) / 2; dome = dome or cap
     if roof == 'dome':
-        r = min(du, dv) * .5 * look.near(.86, .04); drum = r * look.near(.34)
-        s.turned([(r, h - .05), (r, h + drum), (r + .2, h + drum), (r + .2, h + drum + .25)], um, vm, wall, 8, at, start=22.5); s.dome(um, vm, r * .96, h + drum + .25, r * .82, cap, 12, 4, at)
+        r = min(du, dv) * .5 * look.near(.86, .04) * (.86 if corner_domes else 1); drum = r * look.near(.34)
+        s.turned([(r, h - .05), (r, h + drum), (r + .2, h + drum), (r + .2, h + drum + .25)], um, vm, wall, 8, at, start=22.5); s.dome(um, vm, r * .96, h + drum + .25, r * .82, dome, 12, 4, at)
+        for su in (-1, 1) if corner_domes else ():                                           # the small domes that sit in the corners of the hall, round the large one
+            for sv in (-1, 1): c = min(du, dv) * .145; s.dome(um + su * (du / 2 - c - .25), vm + sv * (dv / 2 - c - .25), c, h - .02, c * .8, dome, 8, 3, at)
         s.turned([(.12, h + drum + r * .82), (.1, h + drum + r * .82 + 1.2), (0, h + drum + r * .82 + 1.4)], um, vm, 'bronze', 4, at)
         for k in range(8): p = Frame(*at(um, vm)[:2], lay.turn + 45 * k); s.filled(opening(0, h + drum * .25, .6, drum * .6, 'round', 2), [], lambda x, y, p=p, r=r: p(r * math.cos(math.radians(22.5)) + .04, x, y), 'window')
     elif roof == 'domes':
         r = min(du / domes[0], dv / domes[1]) * .43
         for u in row(u0, u1, domes[0]):
-            for v in row(v0, v1, domes[1]): s.turned([(r, h - .05), (r, h + .5)], u, v, wall, 8, at, start=22.5); s.dome(u, v, r, h + .5, r * .75, cap, 8, 3, at)
+            for v in row(v0, v1, domes[1]): s.turned([(r, h - .05), (r, h + .5)], u, v, wall, 8, at, start=22.5); s.dome(u, v, r, h + .5, r * .75, dome, 8, 3, at)
     else: s.hip(u0, u1, v0, v1, h, min(du, dv) * look.near(.24), 'tiles', at, over=look.near(.45))
     if where:
-        ph = min(h * .7, look.near(4.4)); porch(s, where, arches, depth, ph, (u0, u1, v0, v1), at, porch_wall or wall, 'tiles' if roof == 'tiles' else 'terrace')
+        ph = min(h * .7, look.near(4.4)); porch(s, where, arches, depth, ph, (u0, u1, v0, v1), at, porch_wall or wall, porch_roof or ('tiles' if roof == 'tiles' else 'terrace'), arch)
         if roof != 'tiles':                                                                # a small dome over each arch
             p, q = edge(where, u0, u1, v0, v1); n = math.dist(p, q); ux, uy = (q[0] - p[0]) / n, (q[1] - p[1]) / n; r = min(n / arches, depth) * .4
-            for m in row(0, n, arches): s.dome(p[0] + ux * m + uy * depth / 2, p[1] + uy * m - ux * depth / 2, r, ph + .05, r * .7, cap, 8, 3, at)
+            for m in row(0, n, arches): s.dome(p[0] + ux * m + uy * depth / 2, p[1] + uy * m - ux * depth / 2, r, ph + .05, r * .7, dome, 8, 3, at)
     if minaret_at:
         su, sv = lay.corner(minaret_at); r = thick or look.near(.95); minaret(s, (u1 if su > 0 else u0) - su * r * .4, (v1 if sv > 0 else v0) + sv * r * .9, 0, tall or h * look.near(2.5), r, at, .64, balconies, cap, 8)       # it stands against the hall, beside the porch
     return s

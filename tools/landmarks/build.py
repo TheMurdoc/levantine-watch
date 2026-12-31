@@ -11,7 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; sys.path.insert(0, str(HERE))
 from shapes import Frame, Shape, anticlockwise, arc, area, bake, fresh, glb, inset, mesh, opening, photograph, triangles, PLAIN  # noqa: E402
-from kinds import write, FOOT, Lay, arcade, bell_tower, church, face, gothic, house, mansion, minaret, mosque, office, oval, panes, porch, row, start, base, tower, watchtower, yard  # noqa: E402, F401  (the common kinds of building, and their parts)
+from kinds import write, FOOT, Lay, arcade, edge, bell_tower, church, face, gothic, house, mansion, minaret, mosque, office, oval, panes, porch, row, start, base, tower, watchtower, yard  # noqa: E402, F401  (the common kinds of building, and their parts)
 
 
 def outlines():
@@ -766,6 +766,194 @@ def agios_savvas():
     return church(OSM['agios-savvas']['o'][0], 'agios-savvas', aisles=1, roof='gable', apse='e', porch_at='s', arches=5, belfry='se', stages=(3.0, 2.6), high=7.4, wall='stone')
 
 
+# ---------- task L2: old Nicosia, the north side. What was counted on photos and on the satellite picture stands above each function ----------
+# Seen: a block of dressed stone that stands free between two roads. Below, one passage with a round arch runs through it from north to south, between two
+# shoulders whose tops slope down to the east and to the west. Above, one square room, narrower than the foot, with one small window to the north and one to the
+# south and a pale tablet under it, a cornice, and one low dome, pale on top. Two floors, one dome, one arch on each face.
+def kyrenia_gate():
+    lay = Lay(OSM['kyrenia-gate']['o'][0]); at, L, W = lay.at, lay.long, lay.wide; s, look = start('kyrenia-gate'); base(s, lay.ring, at)
+    a, b, h1, h2 = 2.9, W / 2, 6.0, 9.6                                                              # half the room's width, half the depth, the shoulders' top, the room's top
+    for sign in (-1, 1):                                                                             # the shoulders: high at the room, low at their outer end
+        p, q = ((-L / 2, -b + .3), (-a + .05, -b + .3)) if sign < 0 else ((a - .05, -b + .3), (L / 2, -b + .3)); n = math.dist(p, q)
+        s.slab(p, q, [(0, FOOT), (n, FOOT), (n, h1 - .4 if sign < 0 else 3.4), (0, 3.4 if sign < 0 else h1 - .4)], 'stone', 2 * b - .6, at=at)
+    arch = [(a, 0, 3.0, 4.3, 'round')]; s.hall(-a, a, -b, b, 0, h2, 'stone', 'terrace', at, south=arch, north=arch, deep=1.5, inside='shade')
+    for side in 'sn': panes(s, *edge(side, -a, a, -b, b), [opening(a, 7.3, .8, 1.2, 'flat'), opening(a, 5.1, 1.5, .8, 'flat')], at, ['window', 'white'])
+    s.box(-a - .12, a + .12, -b - .12, b + .12, h1 - .25, h1, 'stone', at=at, floor=True); s.box(-a - .2, a + .2, -b - .2, b + .2, h2 - .3, h2 + .06, 'stone', 'terrace', at, floor=True)
+    r = 2.1; s.turned([(r + .1, h2), (r + .1, h2 + .45)], 0, 0, 'stone', 12, at); s.dome(0, 0, r, h2 + .45, 1.35, 'lime', 12, 4, at)
+    return s
+
+
+# Seen: a square hall of dressed stone under one large dome, pale, on a low eight-sided drum; a small dome in each of its four corners; a porch along the north side
+# with three arches in front, one at each end and three small domes (satellite: three in a row). The minaret, one balcony and a pointed cap of lead, stands at the
+# north-west corner, where porch and hall meet. One floor, two rows of windows, the upper ones round. Seven domes in all.
+def arabahmet():
+    return mosque(OSM['arabahmet-mosque']['o'][0], 'arabahmet-mosque', roof='dome', porch_at='n', arches=3, minaret_at='nw', cap='lead', dome='lime', corner_domes=True, depth=5.6, high=7.6, tall=25.0, thick=1.15, wall='stone', arch='pointed')
+
+
+# Seen: a long hall under a hipped roof of tiles; along its north side, towards the street, a porch of pointed arches of stone (six, says Wikipedia; four or more
+# show on the photo) and a second porch along the west side under tiles (four arches; the satellite picture shows its roof). The minaret of stone, one balcony and a
+# pointed cap of lead, stands at the north-east corner. One floor, no dome.
+def turunclu():
+    ring = OSM['turunclu-mosque']['o'][0]; d = 3.3
+    s = mosque(ring, 'turunclu-mosque', roof='tiles', porch_at='n', arches=6, minaret_at='ne', cap='lead', depth=d, outside=True, high=6.4, tall=22.0, thick=1.1, wall='lime', porch_wall='stone', arch='pointed', porch_roof='terrace')
+    lay = Lay(ring); u0, u1, v0, v1 = -lay.long / 2, lay.long / 2, -lay.wide / 2, lay.wide / 2
+    porch(s, lay.side('w'), 4, d, 4.3, (u0, u1, v0, v1), lay.at, 'stone', 'tiles', 'pointed')
+    return s
+
+
+# Seen: a low hall under a hipped roof of tiles, its long sides east to west; along the north side a whitewashed porch with three pointed arches and a flat roof;
+# a small end of three sides in the east (the outline shows it: the apse of the chapel it was); a slim minaret of grey stone with one balcony and a pointed cap of
+# lead at the north-east corner. One floor, no dome. The small house that touches it in the north-east is not drawn.
+def laleli():
+    ring = [(-8.1, 4.5), (4.8, 6.3), (6.1, -3.1), (-6.8, -4.9)]                                       # the hall without the apse and without the small room in the south-west
+    s = mosque(ring, 'laleli-mosque', roof='tiles', porch_at='n', arches=3, minaret_at='ne', cap='lead', depth=3.0, high=5.0, tall=17.0, thick=.85, wall='lime', arch='pointed', porch_roof='terrace', upper=False)
+    s.prism([(5.5, -2.2), (6.8, -2.1), (8.1, -.7), (8.0, 1.6), (5.4, 2.4)], FOOT, 4.2, 'lime', 'terrace'); s.prism([(-7.4, -6.3), (-1.2, -6.1), (-1.2, -4.4), (-6.9, -4.6)], FOOT, 3.2, 'lime', 'terrace')
+    return s
+
+
+# Seen: a hall of white plaster between piers and bands of yellow stone, two rows of windows in pointed frames, under a hipped roof of tiles; across its north-north-west
+# end a porch of stone with five pointed, horseshoe-like arches and a flat roof (grey on the satellite picture). The old minaret, thick, of plain stone, one balcony,
+# stands by itself beside the porch. Its cap was not seen: a pointed one is drawn.
+def sarayonu():
+    ring = OSM['sarayonu-mosque']['o'][0]
+    s = mosque(ring, 'sarayonu-mosque', roof='tiles', porch_at='n', arches=5, minaret_at=None, depth=4.2, high=8.4, wall='lime', porch_wall='stone', arch='pointed', porch_roof='terrace', windows='pointed')
+    lay = Lay(ring); su, sv = lay.corner('nw'); u0, u1, v0, v1 = -lay.long / 2, lay.long / 2, -lay.wide / 2, lay.wide / 2
+    for u in (u0, u1):                                                                               # the piers of stone at the corners
+        for v in (v0, v1): s.box(u - .5, u + .5, v - .5, v + .5, FOOT, 8.1, 'stone', at=lay.at)
+    w = lay.side('n'); x, y = (su * (lay.long / 2 - 1.6), sv * (lay.wide / 2 + 2.6)) if w in 'ns' else (su * (lay.long / 2 + 2.6), sv * (lay.wide / 2 - 1.6))
+    minaret(s, x, y, 0, 21.0, 1.45, lay.at, .66, 1, 'lead', 10)
+    return s
+
+
+# Seen: a plain hall of cut stone under a hipped roof of tiles, its long sides north to south (satellite); three pointed arches in the front, which the text of its
+# page puts opposite the south wall, so in the north. No minaret, no dome, one floor. No photo of it was found: the arches are those of this kind of building.
+def akkavuk():
+    return mosque(OSM['akkavuk-mosque']['o'][0], 'akkavuk-mosque', roof='tiles', porch_at='n', arches=3, minaret_at=None, depth=3.0, high=5.6, wall='stone', arch='pointed', upper=False)
+
+
+# Seen: a wide hall of stone under a hipped roof of tiles; along the north side, towards the yard with the fountain, an open porch of round arches on slim columns
+# (four show on one photo, two more on another: six are drawn); a tall round minaret of stone on a wide foot, one balcony, a pointed cap of lead, at the north-west
+# corner, where OpenStreetMap has a point for it (node 12493112697). One floor, no dome. The fountain and the tomb in the yard are not drawn.
+def yeni_cami():
+    return mosque(OSM['yeni-cami']['o'][0], 'yeni-cami', roof='tiles', porch_at='n', arches=6, minaret_at='nw', cap='lead', depth=4.2, high=6.4, tall=25.0, thick=1.3, wall='stone', arch='round', porch_roof='tiles', upper=False)
+
+
+# Seen (one photo, and the satellite picture): a round stair tower of old stone, about three times as high as it is thick, with a rounded top and one slit, and
+# beside it a piece of a wall that ends broken at about two thirds of the tower's height. No roof, no floor left. The Turkish Wikipedia says that the minaret and the
+# south-west corner were left: so the tower is drawn in the south-west of the outline, with a piece of the west wall and a piece of the south wall. Which wall is
+# the longer one, and the window in it, are not known.
+def old_yeni_cami():
+    s, look = start('old-yeni-cami'); ring = OSM['old-yeni-cami']['o'][0]; base(s, ring, name='earth'); x, y = -3.2, -2.9
+    s.turned([(2.0, FOOT), (1.85, 0), (1.6, 10.8), (1.25, 12.0), (0, 12.6)], x, y, 'old', 10)
+    s.filled(opening(0, 7.4, .35, 1.3, 'flat'), [], lambda a, z: (x + a, y - 1.72, z), 'shade')
+    n = 6.4; s.slab((-2.5, 4.9), (x - .1, y + 1.3), [(0, FOOT), (n, FOOT), (n, 9.2), (n - 1.5, 9.0), (n - 2.2, 7.6), (n - 3.9, 6.9), (n - 4.6, 4.4), (0, 3.1)], 'old', .95, [opening(n - 3.2, 2.4, 1.1, 3.4)])
+    n = 5.0; s.slab((x + 1.3, y - .5), (2.9, -4.6), [(0, FOOT), (n, FOOT), (n, 2.6), (n - .9, 5.0), (n - 2.2, 5.6), (n - 3.0, 8.0), (0, 8.4)], 'old', .95)
+    return s
+
+
+# Seen (a photo of 2024, after it was built again): a hall of yellow cut stone under a hipped roof of tiles. In the front, which looks north-west to the street, one
+# wide round arch, as high as the wall, opens into a white recess with the door and two windows; a small fountain of stone stands before it. The minaret, round, of
+# stone, one balcony, a pointed cap of lead, stands at the western corner, where the outline in OpenStreetMap has a round foot. Windows in two rows, with frames of stone. One floor.
+def dukkanlar_onu():
+    ring = [(6.2, 6.6), (8.5, .4), (-4.2, -6.5), (-8.5, 2.0)]                                         # the outline without the round foot of the minaret
+    s = mosque(ring, 'dukkanlar-onu-mosque', roof='tiles', porch_at=None, minaret_at='w', cap='lead', high=6.3, tall=17.5, thick=1.1, wall='stone')
+    lay = Lay(ring); p, q = edge(lay.side('nw'), -lay.long / 2, lay.long / 2, -lay.wide / 2, lay.wide / 2); n = math.dist(p, q); ux, uy = (q[0] - p[0]) / n, (q[1] - p[1]) / n; out = (uy, -ux)
+    m, half = n * .58, 3.9; a = (p[0] + ux * (m - half) + out[0] * .9, p[1] + uy * (m - half) + out[1] * .9); b = (a[0] + ux * 2 * half, a[1] + uy * 2 * half)
+    s.slab(a, b, [(0, FOOT), (2 * half, FOOT), (2 * half, 6.6), (0, 6.6)], 'stone', 1.0, [opening(half, 0, 5.6, 5.5, 'round', 5)], through=False, deep=.85, inside='lime', at=lay.at)
+    panes(s, a, b, [opening(half, 0, 1.5, 2.6, 'round', 2), opening(half - 1.9, 1.0, .8, 1.3, 'flat'), opening(half + 1.9, 1.0, .8, 1.3, 'flat')], lay.at, ['door', 'window', 'window'], out=-.8)
+    f = (a[0] + ux * 1.2 + out[0] * 1.6, a[1] + uy * 1.2 + out[1] * 1.6); s.box(f[0] - .9, f[0] + .9, f[1] - .55, f[1] + .55, FOOT, 2.1, 'stone', at=Frame(*lay.at(0, 0)[:2], lay.turn))   # the fountain
+    return s
+
+
+# Seen: a plot along the street in the west. In its southern half, right on the street, one long low range of stone with six whitewashed domes in a row (the
+# tombs; six on the satellite picture) and one small window under each. North of it the dancing hall: nearly square, one floor, round-headed windows, under one
+# wide hipped roof of tiles. North of the hall a short piece of wall with an arched gate to the street. The rest of the plot is a yard with trees behind walls.
+# The low rooms east of the hall are left out. Where the door of the hall is was not seen.
+def mevlevi_tekke():
+    lay = Lay(OSM['mevlevi-tekke']['o'][0]); at, L, W = lay.at, lay.long, lay.wide; s, look = start('mevlevi-tekke', skin=640)      # u runs north-north-east along the street, v towards the street
+    e, w, so, no = -W / 2 + .1, W / 2 - .1, -L / 2 + .1, L / 2 - .1; t0, t1, h = so + .9, 6.5, 4.4
+    s.box(t0, t1, w - 5.5, w, FOOT, h, 'stone', 'terrace', at)                                        # the tombs
+    for u in row(t0, t1, 6): s.turned([(2.3, h - .05), (2.3, h + .3)], u, w - 2.75, 'stone', 10, at); s.dome(u, w - 2.75, 2.25, h + .3, 1.6, 'lime', 10, 3, at)
+    panes(s, *edge('n', t0, t1, w - 5.5, w), [opening(m, 1.5, .8, 1.1, 'flat') for m in row(0, t1 - t0, 6)], at); panes(s, *edge('s', t0, t1, w - 5.5, w), [opening(m, 1.2, .8, 1.3, 'flat') for m in row(0, t1 - t0, 6)], at)
+    a0, a1, b0, hh = t1 + .05, 23.0, -6.8, 5.4; s.box(a0, a1, b0, w, FOOT, hh, 'stone', 'terrace', at); s.hip(a0, a1, b0, w, hh, 2.8, 'tiles', at, over=.45)      # the dancing hall
+    for side in 'nsew':
+        p, q = edge(side, a0, a1, b0, w); n = math.dist(p, q); panes(s, p, q, [opening(m, 1.4, 1.0, 2.3, 'round', 2) for m in row(0, n, 4)], at)
+    panes(s, *edge('s', a0, a1, b0, w), [opening(4.0, 0, 1.5, 2.7, 'round', 2)], at, 'door', out=.07)
+    n = no - a1; s.slab((no, w), (a1, w), [(0, FOOT), (n, FOOT), (n, 4.2), (0, 4.2)], 'stone', .6, [opening(n / 2, 0, 2.2, 3.1, 'round', 3)], at=at)                # the gate
+    for p, q in (((so, e), (no, e)), ((no, e), (no, w)), ((t0, w - 5.5), (so, w - 5.5)), ((so, w - 5.5), (so, e))):                                     # the yard walls
+        n = math.dist(p, q); s.slab(p, q, [(0, FOOT), (n, FOOT), (n, 2.5), (0, 2.5)], 'old', .45, at=at)
+    return s
+
+
+# Seen (eight photos, all from the yard or from inside, and the satellite picture): a small prayer room, whitewashed, with a door and one window to the yard in
+# the west and a small window high in its end wall; beside it in the east the tomb, a square room of yellow stone with small windows under one dome of stone,
+# grey on the satellite picture. One floor, one dome. OpenStreetMap has only a point here: the sizes (room about 4.6 by 9 m, tomb about 5 m square) and the way
+# they are turned are estimates from above.
+AZIZIYE = Frame(0, 0, 10)                                                                            # metres from the point, turned as the roofs are
+def aziziye_tekke():
+    s, look = start('aziziye-tekke'); at = AZIZIYE
+    s.box(-6.1, -1.5, -2.9, 6.3, FOOT, 5.2, 'lime', 'terrace', at)
+    panes(s, *edge('w', -6.1, -1.5, -2.9, 6.3), [opening(3.0, 0, 1.2, 2.5, 'round', 2), opening(6.3, 1.1, 1.3, 1.9, 'flat')], at, ['door', 'window']); panes(s, *edge('s', -6.1, -1.5, -2.9, 6.3), [opening(2.3, 3.6, 1.1, .7, 'flat')], at)
+    s.box(-1.45, 3.9, -.4, 4.95, FOOT, 4.5, 'stone', 'terrace', at); s.turned([(2.5, 4.45), (2.5, 4.9)], 1.22, 2.28, 'stone', 12, at); s.dome(1.22, 2.28, 2.45, 4.9, 1.9, 'concrete', 12, 4, at)
+    panes(s, *edge('e', -1.45, 3.9, -.4, 4.95), [opening(1.6, 1.2, .8, 1.2, 'flat'), opening(3.8, 1.2, .8, 1.2, 'flat')], at); panes(s, *edge('s', -1.45, 3.9, -.4, 4.95), [opening(2.7, 1.2, .8, 1.2, 'flat')], at)
+    return s
+
+
+# Seen (one photo from the south, and the satellite picture): a low, wide church of yellow stone under a flat roof; along the top of the south wall a row of four
+# low round gables, one for each vault (the roof shows four bands from above); the door in the middle of the south wall, under a pointed arch; a slim belfry of
+# two open storeys, one above the other, at the right end of that wall, the south-east corner. One floor, no dome. The apse was not seen and is assumed. Its
+# Turkish page says: two aisles, a door in the south and one in the north.
+def agios_loukas():
+    ring = OSM['agios-loukas']['o'][0]; h = 6.0
+    s = church(ring, 'agios-loukas', aisles=1, roof='vault', rise=.1, apse='e', belfry='se', stages=(2.5, 2.3), high=h, bays=4, wall='stone', cover='terrace')
+    lay = Lay(ring, u='e', along=True); b = lay.wide / 2; w, e = -lay.long / 2, lay.long / 2 - b * .62
+    for side in 'sn':
+        p, q = edge(side, w, e, -b, b); n = math.dist(p, q); line = [(0, h - .3)]
+        for k in range(4): line += [(n * k / 4 + x, h + 1.0 * math.sin(math.pi * (x / (n / 4)))) for x in (.3, n / 16, n / 8, n * 3 / 16, n / 4 - .3)]
+        s.slab(p, q, line + [(n, h - .3)], 'stone', .45, at=lay.at); panes(s, p, q, [opening(n / 2, 0, 1.6, 3.0, 'pointed')], lay.at, 'door', out=.06)
+    return s
+
+
+# Seen: a tall nave of yellow stone with buttresses and pointed windows, an end of three sides in the east (the outline shows it), under a roof of tiles with two
+# slopes (red on the satellite picture); a lower arm in the west; along the north side a whitewashed porch of pointed arches towards the yard of the monastery
+# (three show on a photo); a square belfry of two open storeys with a small cap and a cross. Where the belfry stands was not clear from the photos: it is drawn
+# at the south-west corner of the nave. One floor.
+def panagia_tyrou():
+    nave = [(-6.0, -3.5), (7.5, -6.5), (11.5, -5.8), (13.3, -3.2), (12.9, .6), (9.9, 3.4), (-4.2, 6.5)]; h = 9.4
+    s = gothic(nave, 'panagia-tyrou', bays=3, high=h, apse='e', sides=3, doors='n', roof='tiles')
+    lay = Lay(nave, u='e', along=True); b = lay.wide / 2; w = -lay.long / 2
+    s.prism([(-13.3, .4), (-12.0, 6.2), (-4.7, 4.6), (-5.7, -1.2)], FOOT, 6.4, 'stone', 'terrace')                # the western arm
+    porch(s, lay.side('n'), 3, 3.0, 4.3, (w + .8, w + 12.0, -b, b + 1.45), lay.at, 'lime', 'terrace', 'pointed')
+    bell_tower(s, w + 1.5, -b + 1.5, 1.35, h + 1.2, (2.7, 2.3), 'stone', lay.at, cap='stone', lantern=False)
+    return s
+
+
+# Seen: two churches side by side, of yellow stone, with their long sides east to west. The northern one has a flat roof and, towards Selimiye Mosque, a wall
+# with five buttresses (the outline has them): in one bay a tall pointed doorway under a gable, in two more a smaller pointed door, in the bay towards the dome
+# a large window. South of it the higher nave under a new curved roof of grey metal with slatted ends, a round window and a pointed one in the west front, and
+# at its east end an eight-sided drum with round-headed windows under a low dome of stone. A high rounded end of several sides in the east. A lower part with
+# flat roofs in the south-east, and three pointed arches in the south wall west of it. One dome. Heights were not found anywhere: all are estimates.
+def bedesten():
+    from shapely.geometry import Polygon, box as rect
+    s, look = start('bedesten', skin=640); turn = 17.2; at = Frame(0, 0, turn); c, n = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+    ring = [(x * c + y * n, y * c - x * n) for x, y in OSM['bedesten']['o'][0]]; whole = Polygon(ring); base(s, ring, at)      # u runs along the churches, v to the north
+    def part(u0, u1, v0, v1, high, shrink=0.0):
+        g = whole.intersection(rect(u0, v0, u1, v1)).buffer(-shrink, join_style='mitre'); s.prism(list(g.exterior.coords)[:-1], 0, high, 'stone', 'terrace', at=at)
+    part(-19, 13.0, 2.5, 12, 11.4); part(-19, 13.0, -5.6, 2.5, 10.4, .03); part(12.9, 22, -7, 3, 10.0, .03); part(-3.6, 10.7, -12.7, -5.6, 7.4, .03)
+    s.vault(-18.85, 4.9, -5.5, 2.4, 10.4, 2.6, 'lead', 'shade', at)                                   # the new roof over the nave
+    x, y, r = 8.6, -1.6, 3.7; s.turned([(r, 10.3), (r, 14.2), (r + .2, 14.2), (r + .2, 14.5)], x, y, 'stone', 8, at, start=22.5); s.dome(x, y, r - .1, 14.5, 2.3, 'terrace', 12, 4, at)
+    for k in range(8): f = Frame(*at(x, y)[:2], turn + 45 * k); s.filled(opening(0, 11.6, 1.0, 2.0, 'round', 2), [], lambda a, z, f=f: f(r * math.cos(math.radians(22.5)) + .04, a, z), 'window')
+    p, q = (13.0, 9.7), (-18.9, 9.7); u = lambda x: 13.0 - x                                          # the north wall, from its east end
+    panes(s, p, q, [opening(u(6.15), 4.4, 1.9, 4.4), opening(u(-7.7), 0, 2.3, 4.6), opening(u(-14.5), 0, 2.3, 4.6), opening(u(-7.7), 7.0, 1.0, 2.4), opening(u(-14.5), 7.0, 1.0, 2.4)], at, ['window', 'door', 'door', 'window', 'window'])
+    s.slab((1.8, 10.5), (-3.0, 10.5), [(0, FOOT), (4.8, FOOT), (4.8, 6.6), (2.4, 9.4), (0, 6.6)], 'stone', .85, [opening(2.4, 0, 3.2, 6.0)], through=False, deep=.7, inside='door', at=at)   # the great doorway
+    panes(s, (-18.9, 9.7), (-18.9, -5.6), [oval(3.9, 8.3, 1.5, 1.5), opening(11.4, 5.2, 1.7, 4.0)], at)
+    panes(s, (-18.9, -5.6), (-3.6, -5.6), [opening(m, 0, 2.7, 4.3) for m in (3.4, 7.6, 11.8)], at, 'shade')
+    for k in (1, 2, 3):                                                                              # the east end: a window in three of its sides
+        a0 = math.radians(-60 + 60 * (k - 1)); f = Frame(*at(17.5 + 4.05 * math.cos(a0), -1.8 + 4.05 * math.sin(a0))[:2], turn + math.degrees(a0)); s.filled(opening(0, 4.6, 1.0, 2.6, 'round', 2), [], lambda a, z, f=f: f(.12, a, z), 'window')
+    panes(s, (-3.6, -12.6), (10.6, -12.6), [opening(m, 2.6, .9, 1.6, 'round', 2) for m in (3.5, 7.1, 10.7)], at)
+    return s
+
+
 LANDMARKS = {'kolossi': kolossi, 'selimiye': selimiye, 'lala-mustafa': lala_mustafa, 'paphos-castle': paphos_castle, 'lazarus': lazarus, 'tekke': tekke, 'buyuk-han': buyuk_han, 'kyrenia-castle': kyrenia_castle, 'othello': othello, 'gsp-stadium': gsp_stadium,
              'famagusta-gate': famagusta_gate, 'venetian-column': venetian_column, 'paphos-lighthouse': paphos_lighthouse, 'kamares': kamares, 'kourion-theatre': kourion_theatre,
              'larnaca-castle': larnaca_castle, 'limassol-castle': limassol_castle, 'angeloktisti': angeloktisti, 'agia-kyriaki': agia_kyriaki,
@@ -774,7 +962,10 @@ LANDMARKS = {'kolossi': kolossi, 'selimiye': selimiye, 'lala-mustafa': lala_must
              'paphos-gate': paphos_gate, 'agios-ioannis-theologos': agios_ioannis, 'hadjigeorgakis-mansion': hadjigeorgakis, 'apostle-barnabas-cathedral': apostle_barnabas,
              'axiothea-mansion': axiothea, 'trypiotis-church': trypiotis, 'kasteliotissa': kasteliotissa, 'chrysaliniotissa': chrysaliniotissa,
              'agios-kassianos': agios_kassianos, 'agios-antonios-nicosia': agios_antonios, 'omeriye-mosque': omeriye, 'tahtakale-mosque': tahtakale,
-             'bayraktar-mosque': bayraktar, 'araplar-mosque': araplar, 'omeriye-hamam': omeriye_hamam, 'agios-savvas': agios_savvas}
+             'bayraktar-mosque': bayraktar, 'araplar-mosque': araplar, 'omeriye-hamam': omeriye_hamam, 'agios-savvas': agios_savvas,
+             'kyrenia-gate': kyrenia_gate, 'arabahmet-mosque': arabahmet, 'turunclu-mosque': turunclu, 'laleli-mosque': laleli, 'sarayonu-mosque': sarayonu,
+             'akkavuk-mosque': akkavuk, 'yeni-cami': yeni_cami, 'old-yeni-cami': old_yeni_cami, 'dukkanlar-onu-mosque': dukkanlar_onu,
+             'mevlevi-tekke': mevlevi_tekke, 'aziziye-tekke': aziziye_tekke, 'agios-loukas': agios_loukas, 'panagia-tyrou': panagia_tyrou, 'bedesten': bedesten}
 
 
 # ---------- what the page needs to know ----------
@@ -857,6 +1048,35 @@ INFO = {  # name, Greek, Turkish, what it is, height in metres, what is known ab
                       'all heights (walls 5.2 m); one large dome and two small ones where the satellite picture shows them, the door in the south. More small domes and the yard walls are left out', WIKI + '%C3%96meriye_Hamam'),
     'agios-savvas': ('Agios Savvas', 'Άγιος Σάββας', 'Aziz Savvas Kilisesi', 'Church built in 1851, probably on the site of an earlier one that belonged to the Patriarchate of Jerusalem', 16, 'Outline 26 by 13 m (OpenStreetMap)',
                      'all heights (walls 7.4 m); the arcade of five arches along the south side and the belfry at the south-east corner, as seen on photos. It is drawn with one aisle and one roof; the small gables across the roof are left out', 'https://publications.gov.cy/assets/user/publications/2026/2026_141/HTML/26/'),
+    # task L2
+    'kyrenia-gate': ('Kyrenia Gate', 'Πύλη Κερύνειας', 'Girne Kapısı', 'Gate of the Venetian city walls of 1567. The room with the dome on top was added in 1821', 11, 'Outline 10 by 8 m (OpenStreetMap)',
+                     'all heights (passage 4.3 m, shoulders about 6 m, room 9.6 m, dome 11 m); one arch on each face, the sloping shoulders, the room with one window a side and the low dome, as seen on photos', WIKI + 'Kyrenia_Gate'),
+    'arabahmet-mosque': ('Arabahmet Mosque', 'Τέμενος Αράπ Αχμέτ', 'Arabahmet Camii', 'Mosque of the late 16th century, rebuilt in 1845: one large dome, four small ones at the corners and three over the porch', 25, 'Outline 20 by 17 m (OpenStreetMap). The large dome is about 6 m across inside (Wikipedia)',
+                         'all heights (hall 7.6 m, minaret 25 m), the windows, the width of the domes; the porch of three arches in the north and the minaret at the north-west corner, as seen on photos and on the satellite picture', WIKI + 'Arab_Ahmet_Mosque'),
+    'turunclu-mosque': ('Turunçlu Mosque', 'Τέμενος Τουρουντσλού', 'Turunçlu Fethiye Camii', 'Mosque of 1825 with a porch of pointed arches along two sides', 22, 'Outline 17 by 10 m (OpenStreetMap). Six arches in the north and four in the west, the minaret in the north-east with one balcony (Wikipedia)',
+                        'all heights (hall 6.4 m, minaret 22 m), the windows, the depth of the porches (3.3 m) and that they stand outside the outline, as read from a photo and the satellite picture', WIKI + 'Turun%C3%A7lu_Mosque'),
+    'laleli-mosque': ('Laleli Mosque', 'Τέμενος Λαλελί', 'Laleli Camii', 'Medieval chapel that became a small mosque and was enlarged in 1827. Its minaret was replaced in 1978-79', 17, 'Outline 16 by 12 m (OpenStreetMap). A porch of three pointed arches in the north, the apse in the east, the minaret in the north-east (Wikipedia)',
+                      'all heights (hall 5 m, minaret 17 m), the windows, the roof. The small house that touches it in the north-east (way/1596738316) is not drawn: nothing was found that makes it a part of the mosque', WIKI + 'Laleli_Mosque,_Nicosia'),
+    'sarayonu-mosque': ('Sarayönü Mosque', 'Τέμενος Σεραγιού', 'Sarayönü Camii', 'Mosque in Moorish style, built from 1901 to 1903 after an earthquake had destroyed the older one. Its minaret is that of the older mosque', 21, 'Outline 17 by 15 m (OpenStreetMap, way/400056651). A front of five parts with horseshoe arches; the minaret of stone stands by itself (Wikipedia)',
+                        'all heights (hall 8.4 m, minaret 21 m); that the front looks north-north-west, as read from the satellite picture; the place of the minaret beside it, and its cap, which was not seen. The arches are drawn pointed, not as horseshoes', WIKI + 'Saray%C3%B6n%C3%BC_Mosque'),
+    'akkavuk-mosque': ('Akkavuk Mosque', 'Τέμενος Ακκαβούκ', 'Akkavuk Mescidi', 'Small mosque of cut stone without a minaret, rebuilt in the first years of the 20th century', 8, 'Outline 14 by 11 m (OpenStreetMap). Three pointed arches in the front (Wikipedia)',
+                       'all heights (walls 5.6 m), the windows and the roof of tiles, which the satellite picture shows. No photo was found: that the arches look north follows from the text, which puts the entrance opposite the south wall. The glass in the arches is not drawn', WIKI + 'Akkavuk_Mosque'),
+    'yeni-cami': ('Yeni Cami (New Mosque)', 'Γενί Τζαμί', 'Yeni Cami (Kuruçeşme Yeni Cami)', 'Mosque of 1898-99 beside the ruin of the older one; its minaret was built again in 1979', 25, 'Outline 20 by 16 m (OpenStreetMap). The minaret is a point of its own there (node/12493112697)',
+                  'all heights (hall 6.4 m, minaret 25 m), the windows; a porch of six round arches on the north side is drawn, where its Turkish page describes a porch round two sides. The fountain and the tombs in the yard are not drawn', 'https://tr.wikipedia.org/wiki/Yeni_Cami_(Lefko%C5%9Fa)'),
+    'old-yeni-cami': ('Ruin of the old Yeni Cami', 'Ερείπιο του παλιού Γενί Τζαμί', 'Eski Yeni Cami kalıntısı', 'What is left of a Gothic church of the 14th century that became a mosque in 1570 and was pulled down in 1740-41: a corner and the stair tower that was its minaret', 13, 'Outline 10 by 9 m (OpenStreetMap)',
+                      'everything but the outline: the height of the tower (12.6 m) and of the broken walls, from one photo; that the tower stands in the south-west of the outline, from the satellite picture and from the text, which says that the minaret and the south-west corner were left', 'https://www.lefkosabelediyesi.org/tarihi-ve-turistik-yerler/14'),
+    'dukkanlar-onu-mosque': ('Dükkânlar Önü Mosque', 'Τέμενος Ντουκιανλάρ Ονού', 'Dükkânlar Önü Camii', 'Mosque that fell down in 1962 and was built again from 2017 on', 18, 'Outline 15 by 12 m (OpenStreetMap), with the round foot of the minaret at its western corner',
+                             'all heights (hall 6.3 m, minaret 17.5 m); the front with one wide arch towards the north-west, the fountain before it, the windows and the roof, from one photo of 2024 and the satellite picture', 'https://tr.wikipedia.org/wiki/D%C3%BCkk%C3%A2nlar_%C3%96n%C3%BC_Camii'),
+    'mevlevi-tekke': ('Mevlevi Tekke', 'Τεκκές των Μεβλεβήδων', 'Mevlevi Tekkesi Müzesi', 'Lodge of the whirling dervishes beside the Kyrenia Gate, a museum today: the hall for the ritual and a row of domes over the tombs', 8, 'The plot is 55 by 18 m (OpenStreetMap); the outline is the plot, not the buildings',
+                      'everything inside the plot: where the hall and the range of tombs stand and how large they are, from the satellite picture; all heights (tombs 4.4 m, hall 5.4 m to the eaves); six domes, as counted from above; windows, gate and yard walls. The low rooms east of the hall are not drawn', WIKI + 'Mevlevi_Tekke_Museum'),
+    'aziziye-tekke': ('Aziziye Tekke', 'Τεκκές Αζιζιέ', 'Aziziye Tekkesi', 'Small lodge in the south-east corner of the municipal market: a prayer room and the domed tomb of Aziz Efendi', 7, 'Not measured: OpenStreetMap has only a point for it (node/12625670965), inside the block of the market. About 10 by 9 m, estimated from above',
+                      'everything: the size of the prayer room (about 4.6 by 9 m) and of the tomb (about 5 m square), their place and the way they are turned, estimated from the satellite picture; all heights (room 5.2 m, tomb 4.5 m, dome 6.8 m); door and windows, from photos of the yard', 'https://tr.wikipedia.org/wiki/Aziziye_Tekkesi'),
+    'agios-loukas': ('Agios Loukas', 'Άγιος Λουκάς', 'Ayluka (Aziz Luka) Kilisesi', 'Church of 1758, restored in 1985-86 and used by a folk arts association', 14, 'Outline 17 by 13 m (OpenStreetMap)',
+                     'all heights (walls 6 m, belfry about 13.6 m); four low round gables along the walls, the door in the south and the belfry of two open storeys at the south-east corner, from one photo; the apse, which was not seen. It is drawn with one aisle; it has two', 'https://tr.wikipedia.org/wiki/Ayluka_Kilisesi'),
+    'panagia-tyrou': ('Our Lady of Tyre (Armenian church)', 'Παναγία της Τύρου', 'Ermeni Kilisesi (Tire Meryem Ana)', 'Gothic church of 1308-10 in the yard of the Armenian monastery, with a belfry of 1860', 17, 'Outline 27 by 10 m (OpenStreetMap). A square nave, an apse of half an octagon, a porch in the north (Wikipedia)',
+                      'all heights (walls 9.4 m, belfry about 17 m); the windows and buttresses; the roof of tiles, from the satellite picture; three arches for the north porch. The place of the belfry, drawn at the south-west corner of the nave, is not sure', WIKI + 'Notre_Dame_de_Tyre'),
+    'bedesten': ('Bedesten', 'Μπεζεστένι', 'Bedesten', 'Two churches side by side, built between the 6th and the 16th century, a covered market from 1573 and a cultural centre today', 17, 'Outline 24 by 41 m, with the five buttresses of the north wall (OpenStreetMap)',
+                 'all heights (north church 11.4 m, nave 10.4 m and 13 m with its roof, dome 16.8 m, south part 7.4 m); how the outline is shared between the two churches; the place and width of the dome, from the satellite picture; doors, windows and the three arches in the south, from photos. The carving of the north front is not drawn', WIKI + 'Bedesten,_Nicosia'),
 }
 VIEWS = {  # where Blender's two pictures are taken from, if south-west and north-east do not show the front: east, north, and how near (1 is the usual distance)
     'famagusta-gate': ((-.95, .45, 1.3), (.9, -.35, 1.1)), 'kamares': ((.45, -.6, .32), (-.6, .25, .5)), 'agia-kyriaki': ((-.75, -.8, .3), (.8, .7, .3)), 'archbishops-palace': ((.9, -.5), (-.6, .8)), 'agia-napa-cathedral': ((-.9, -.3), (.6, .8)), 'faneromeni': ((-.8, -.6), (.9, .2)),
@@ -865,8 +1085,13 @@ VIEWS = {  # where Blender's two pictures are taken from, if south-west and nort
     'paphos-gate': ((-.9, .1, 1.4), (.95, -.25, 1.4)), 'hadjigeorgakis-mansion': ((-.35, .95), (.3, -.95)), 'agios-ioannis-theologos': ((-.8, -.6), (.75, -.65)), 'apostle-barnabas-cathedral': ((-.95, -.3), (.6, .8)), 'axiothea-mansion': ((-.95, -.3), (.9, .35)), 'trypiotis-church': ((-.45, -.9), (.9, .3)),
     'chrysaliniotissa': ((-.75, -.75), (.8, .6)), 'agios-kassianos': ((-.6, -.85), (.75, .7)), 'agios-antonios-nicosia': ((-.7, .75), (.8, -.6)),
     'omeriye-mosque': ((-.5, .9), (.7, -.75)), 'tahtakale-mosque': ((.5, .9), (-.75, -.7)), 'bayraktar-mosque': ((-.9, .45), (.85, -.5)), 'araplar-mosque': ((-.7, .75), (.8, -.6)), 'omeriye-hamam': ((-.4, -.9), (.6, .8)), 'agios-savvas': ((.3, -.95), (-.6, .8)),
+    'kyrenia-gate': ((-.6, -.85, 1.6), (.7, .75, 1.6)), 'arabahmet-mosque': ((-.6, .85), (.8, -.6)), 'turunclu-mosque': ((-.7, .75), (.8, .6)), 'laleli-mosque': ((-.6, .85), (.8, -.6)), 'sarayonu-mosque': ((-.75, .7), (.6, -.8)),
+    'akkavuk-mosque': ((-.6, .85), (.8, -.6)), 'yeni-cami': ((-.6, .85), (.8, -.6)), 'old-yeni-cami': ((-.7, -.75, 1.5), (.8, .6, 1.5)), 'dukkanlar-onu-mosque': ((-.75, .7), (.2, -.98)),
+    'mevlevi-tekke': ((-.9, -.4), (.8, .6)), 'panagia-tyrou': ((-.5, .9), (.7, -.75)), 'bedesten': ((-.3, .95), (.6, -.8)),
 }
-HIDE = {'gsp-stadium': [[(-150, -64), (-150, 24), (-60, 24), (-52, -64)]], 'omeriye-mosque': OSM['omeriye-mosque']['o'][1:]}               # more buildings that a model stands for, besides its own outline
+HIDE = {'gsp-stadium': [[(-150, -64), (-150, 24), (-60, 24), (-52, -64)]], 'omeriye-mosque': OSM['omeriye-mosque']['o'][1:],
+        'sarayonu-mosque': [[(x + (OSM['sarayonu-yard']['at'][0] - OSM['sarayonu-mosque']['at'][0]) * 111319.49 * math.cos(math.radians(35.1776)), y + (OSM['sarayonu-yard']['at'][1] - OSM['sarayonu-mosque']['at'][1]) * 111319.49) for x, y in OSM['sarayonu-yard']['o'][0]]]}   # the yard before its porch, which OpenStreetMap maps as the mosque (way/399320051) and the map draws as a house               # more buildings that a model stands for, besides its own outline
+GROUND = {'aziziye-tekke': [tuple(round(c, 1) for c in AZIZIYE(u, v)[:2]) for u, v in ((-6.4, -3.2), (4.2, -3.2), (4.2, 6.6), (-6.4, 6.6))]}   # the ground of a model that is a point in OpenStreetMap: our own estimate, a plain rectangle
 WALLS = {  # the ring, how high it is drawn, how thick, the places where a street passes (metres from the anchor, half its width), and the texts
     'nicosia-walls': (7.0, 15, [(-664, -205, 11), (-655, -224, 5), (-528, 424, 22), (-459, -519, 24), (-197, 649, 7), (-181, 655, 7), (55, -696, 11), (188, 652, 9), (405, -569, 8), (526, 435, 7), (700, -12, 12), (418, -562, 5), (-430, -540, 3), (329, 618, 3), (692, 60, 3)],
                       ('City walls of Nicosia', 'Ενετικά τείχη Λευκωσίας', 'Lefkoşa Surları', 'Venetian walls with eleven bastions', 'Height 12 m from the bottom of the moat', 'the thickness. The ground of the map has no moat, so only the upper 7 m are drawn', WIKI + 'Venetian_walls_of_Nicosia')),
@@ -902,6 +1127,7 @@ def walls(name):
 def footprint(name):
     """The ground that a model stands on: its outline, or 2 m to both sides of a line, or 2.5 m around a single point. A click finds the model there, and Mapbox's building leaves."""
     if OSM[name]['o']: return OSM[name]['o'][0]
+    if name in GROUND: return GROUND[name]
     if OSM[name]['l']:
         from shapely.geometry import LineString
         return [(round(x, 1), round(y, 1)) for x, y in LineString(OSM[name]['l'][0]).buffer(2, cap_style='flat', join_style='mitre').exterior.coords[:-1]]
@@ -925,14 +1151,16 @@ def index():
 
 def main():
     if '--index' in sys.argv: return index()
-    wanted = [a for a in sys.argv[1:] if a in LANDMARKS] or list(LANDMARKS)
+    asked = [a for a in sys.argv[1:] if not a.startswith('--') and sys.argv[sys.argv.index(a) - 1] != '--pictures']; unknown = [a for a in asked if a not in LANDMARKS]
+    if unknown: sys.exit('No such landmark: ' + ', '.join(unknown) + '. Nothing was built.')          # a misspelt name must not build all of them again
+    wanted = asked or list(LANDMARKS)
     pictures = Path(sys.argv[sys.argv.index('--pictures') + 1]) if '--pictures' in sys.argv else None
     out = ROOT / '3d/models'; out.mkdir(parents=True, exist_ok=True)
     for name in wanted:
         fresh(); shape = LANDMARKS[name](); o = mesh(shape, name)
         picture = bake(o, int(os.environ.get('BAKE', getattr(shape, 'skin', 1024))))                       # a building from kinds.py asks for a skin of 512 pixels
         size, count = write(out / f'{name}.glb', o, picture, shape)                                       # kinds.py: a building of a kind stays under 100 KB
-        print(f'{name:16} {count:6,} triangles {size / 1024:6.0f} KB', flush=True)
+        print(f'{name:16} {count:6,} triangles {size / 1024:6.0f} KB, {max(p[2] for p in shape.points):.1f} m high', flush=True)
         if pictures:
             pictures.mkdir(parents=True, exist_ok=True); from PIL import Image
             Image.fromarray(picture).save(pictures / f'{name}-skin.jpg', quality=85)
