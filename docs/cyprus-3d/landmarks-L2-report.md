@@ -98,6 +98,25 @@ The sources say "North Nicosia, Northern Cyprus", "Green Line", "Kıbrıs Harek�
   each model stands, no dark block is inside one, and windows are lit.
 - **A second photo** of Akkavuk Mosque (none found), of the ruin of the old Yeni Cami, of the rebuilt Dükkânlar Önü Mosque and of Agios Loukas (one each).
 
+## Checks
+| Command | What it printed |
+|---|---|
+| `bash tests/cyprus-3d/run.sh` | `11 of 11 kinds passed`, then `140 of 141 passed`: one test failed, see below. Run again by itself after the fix: `1 of 1 passed`. The collector's test, which that run did not reach: `test_cyprus3d: ok` |
+| `node --check` for every script in `3d/` | nothing, as it should |
+| `node tests/cyprus-3d/test.js landmark` | `22 of 22 passed` |
+| `python3 tools/landmarks/places.py --offline` | `74 landmarks, 3 tours, 0 stops that are not landmarks, 48 landmarks with a model` |
+| `python3 tools/landmarks/places.py` (asks OpenStreetMap and Wikidata) | no error. Every pin of this task is within 25 m of the middle of its object; Wikidata is 4 to 38 m away (38 m: Aziziye Tekke) |
+| `python3 tools/landmarks/owner.py L2` | `L2: 16 of 16 stand`, `nothing is missing` |
+
+The whole suite was not run a second time in one go after the fix.
+
+**One test was changed, and not weakened.** "search: … a town comes before a ship of the same name" asks the search for "kyrenia" and expected exactly two lines: the
+weather of the town and Kyrenia Castle, the only real model with that word. Kyrenia Gate is a model now, so the search rightly gives three lines. The expected list
+has the gate in it now; the town must still come first, and the list must still match exactly.
+
+`kinds.py` got new measures for the mosque (`dome`, `corner_domes`, `depth`, `arch`, `outside`, `porch_roof`, `upper`, `windows`) and a roof of tiles for the Gothic
+church. Each has a default that leaves the buildings of L0 and L1 as they are; none of those files was built again.
+
 ## The three that the owner should look at first
 1. **Sarayönü Mosque**: is the building with the tiled roof (way/400056651) the mosque, and the small outline north-west of it its yard? If not, model and pin must move 15 m, and the yard must come back.
 2. **Aziziye Tekke**: does the small room with the dome beside it stand where the point is, and is it about as large as drawn?
