@@ -2082,7 +2082,12 @@ T('the daily layers on a laptop and a tablet: the credits of all five stand on t
 });
 
 (async () => {
-  let bad = 0; const list = results.filter(r => !only || r[0].includes(only)); const queue = [...list];
-  await Promise.all([0, 1].map(async () => { for (let r; (r = queue.shift());) { const [name, options, body] = r; let b; try { b = await open(options); await body(b.page, b.log); const e = quiet(b.log.errors); if (e.length) throw Error('page errors: ' + e.join(' | ')); console.log('ok   ' + name); } catch (e) { bad++; console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n').slice(0, 60).join('\n     ')); } finally { await b?.browser.close(); } } }));
+  let bad = 0; const list = results.filter(r => !only || r[0].includes(only));
+  // A second software renderer can starve the accelerated forecast's frame sampler.
+  // Run that wall-clock measurement alone, with the same assertions and timeouts.
+  const queue = [...list], timed = queue.findIndex(([name]) => name.startsWith('forecast: play runs'));
+  const run = async r => { const [name, options, body] = r; let b; try { b = await open(options); await body(b.page, b.log); const e = quiet(b.log.errors); if (e.length) throw Error('page errors: ' + e.join(' | ')); console.log('ok   ' + name); } catch (e) { bad++; console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n').slice(0, 60).join('\n     ')); } finally { await b?.browser.close(); } };
+  if (timed >= 0) await run(queue.splice(timed, 1)[0]);
+  await Promise.all([0, 1].map(async () => { while (queue.length) await run(queue.shift()); }));
   console.log(`${list.length - bad} of ${list.length} passed`); process.exit(bad ? 1 : 0);
 })();
