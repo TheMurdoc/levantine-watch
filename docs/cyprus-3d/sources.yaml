@@ -136,6 +136,9 @@ sources:
       buildings round five of them, to tell a mosque from its neighbour: about ten requests to Overpass (docs/cyprus-3d/landmarks-L2-report.md).
       Task L3 (31 December 2026): the tags of the objects of its list, the three entrances of the municipal market, the two marks at the crossing of Ledra Street
       and the piece of the street between them (way/1245272964): about ten requests to Overpass (docs/cyprus-3d/landmarks-L3-report.md).
+      Task L5 (31 December 2026): what OpenStreetMap maps inside and round the nine landmarks of its list (walls, buildings, entrances): one request to Overpass.
+      The walls of the lower ward of Saint Hilarion (ways 204181145, 204181148, 204181158, 204181161, 204181167), two of its buildings, a building and a guest
+      house of Apostolos Andreas and the wings of Saint Barnabas are drawn from it (tools/landmarks/outlines.txt and build.py; docs/cyprus-3d/landmarks-L5-report.md).
     note: the address forwards to europe/cyprus/cyprus-latest.osm.pbf. The extract covers the whole island. No key, 38 MB
     read: 2026-12-26
     seen: 2026-12-26  # extract of 25 December 2026: 1,920 places, 560 of them north of 35.23 N
@@ -186,7 +189,13 @@ sources:
       (visitcyprus.com), the architect, developer or builder of a tower, the Skyscraper Center of the Council on Vertical Urbanism, Forbes Cyprus as printed by
       in-cyprus.philenews.com, Cyprus Business News and DOM. Each is the `source` of its pin. The heights are numbers from these pages and from Wikipedia's list of the
       tallest buildings in Cyprus; docs/cyprus-3d/landmarks-L4-report.md names the source of each. Photos and developers' pictures found by a web search and on
-      Wikimedia Commons were looked at beside the models and thrown away: none is in the repository or on the page
+      Wikimedia Commons were looked at beside the models and thrown away: none is in the repository or on the page.
+      Task L5 (31 December 2026): the texts and cards of nine landmarks in the north. Seven state what the English page says (the castles of Saint Hilarion,
+      Buffavento and Kantara, Bellapais Abbey, Agios Panteleimon in Myrtou, Apostolos Andreas, Saint Barnabas). Panagia Kanakaria has no English page and states what
+      the Greek page says (https://el.wikipedia.org, the same licence). Agios Mamas in Morphou has no Wikipedia page and states what the Department of Antiquities
+      says in one paragraph of https://www.mcw.gov.cy/dmculture/DA/DA.nsf/All/5C63072411078AB9C22572750055D67D?OpenDocument&print (read once; facts only, no sentence
+      copied; no terms are stated there). About 15 requests to the APIs of Wikipedia and Wikidata. Some 40 thumbnails on Wikimedia Commons (about 20 requests to
+      its API) were looked at beside the models and thrown away: none is in the repository or on the page
     note: >-
       Some of these pages use words for places and events that one community does not accept. The texts on the map do not repeat them:
       see "Words" in the report. One rule for the whole island: the English page, whoever looks after the place.

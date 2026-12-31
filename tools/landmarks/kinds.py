@@ -11,6 +11,7 @@
     tower       tower block: floors as slabs, balconies in a pattern, glass between them, a lower building at its foot, plant room or garden on top; any outline, also curved
     stack       the floors of a tower that is no straight box: each floor has its own outline and its own balconies (with `podium`, `rounded`, `out`, `moved`)
     watchtower  sloping foot, corbels, parapet or battlements, a door high up
+    ruins       rooms (`room`) and round towers (`round_tower`) of a castle on a rock, whole or broken, as a group that stands at a place of its own
 
 How an outline is laid out (`Lay`): its frame comes from its longest side. `u` runs along that side and `v` to the left of it; length and width are the box round the outline in
 that frame, and the middle of the box is the origin. Sides and corners are named by the compass ('n', 'se', ...): the nearest side or corner of the box is taken.
@@ -192,12 +193,13 @@ def porch(s, side, n, depth, high, box, at, wall, roof, kind='round', ends=True)
 
 
 # ---------- the kinds ----------
-def church(ring, name, aisles=1, roof='vault', domes=1, apse='e', porch_at=None, arches=5, belfry='front', high=None, bays=None, wall=None, cap='tiles', buttresses=0, rise=None, stages=None, cover='terrace', depth=None, tower_at=None, lean='tiles', porch_roof='tiles', lantern=False):
+def church(ring, name, aisles=1, roof='vault', domes=1, apse='e', porch_at=None, arches=5, belfry='front', high=None, bays=None, wall=None, cap='tiles', buttresses=0, rise=None, stages=None, cover='terrace', depth=None, tower_at=None, lean='tiles', porch_roof='tiles', lantern=False, drum=None, dome=.85, arch='round'):
     """An Orthodox church. roof: 'vault', 'gable', or 'domes' (how many: `domes`) on drums. apse: the compass side it looks to. porch_at: 'n', 's' or 'w' side by the compass, with
     `arches` (`depth`: how deep it is). belfry: 'front' (an open gable with bells over the door), a compass corner such as 'nw' (a tower), or None. stages: the heights of the open storeys of a
     taller tower at that corner, such as (3.2, 2.8), with an eight-sided `lantern` on top or without; tower_at: its place (u, v) in the church's own frame, if it stands beside the church and not in its corner.
     buttresses: how many stand along each long side, inside the outline (the walls move in). rise: the height of the roof as a share of its half width, for a low one.
     cover: what a vault is covered with ('terrace', 'tiles', 'lead'). lean: what covers the aisles of a church with three ('tiles', or 'terrace' for a flat pale roof).
+    arch: the arches of the porch, 'round' or 'pointed'. drum: the height of the drum under a dome, for a high one; dome: the height of a dome as a share of its radius (.85; .5 for a flat one).
 
         church(OSM['agios-x']['o'][0], 'agios-x', aisles=3, roof='domes', domes=2, porch_at='s', belfry='sw')"""
     lay = Lay(ring, u=apse, along=True); at0, L, W = lay.at, lay.long, lay.wide; s, look = start(name); wall = wall or look.pick('stone', 'stone', 'rubble', 'lime')
@@ -230,11 +232,11 @@ def church(ring, name, aisles=1, roof='vault', domes=1, apse='e', porch_at=None,
     if roof == 'vault': s.vault(w, e, -n, n, h, rise, (cover if cover != 'terrace' or wall != 'rubble' else 'tiles'), wall, at); top = h + rise
     elif roof == 'gable': s.gable(w, e, -n, n, h, rise * .9, 'tiles', wall, at); top = h + rise * .9
     else:                                                                                    # domes on drums, in a row along the church
-        r = min(n * .78, (e - w) / domes * .4); drum = look.near(r * .75)
+        r = min(n * .78, (e - w) / domes * .4); d0 = look.near(r * .75); drum = drum or d0
         for u in row(w, e, domes):
-            s.turned([(r, h - .05), (r, h + drum), (r + .2, h + drum), (r + .2, h + drum + .2)], u, 0, wall, 10, at); s.dome(u, 0, r + .05, h + drum + .2, r * .85, cap, 10, 3, at)
+            s.turned([(r, h - .05), (r, h + drum), (r + .2, h + drum), (r + .2, h + drum + .2)], u, 0, wall, 10, at); s.dome(u, 0, r + .05, h + drum + .2, r * dome, cap, 10, 3, at)
             for k in range(0, 10, 2): p = Frame(*at(u, 0)[:2], lay.turn + 36 * k + 18); s.filled(opening(0, h + drum * .2, r * .3, drum * .62, 'round', 2), [], lambda x, y, p=p, r=r: p(r * math.cos(math.radians(18)) + .04, x, y), 'window')
-            s.cross(u, 0, h + drum + .2 + r * .85, .9, 'white', at)
+            s.cross(u, 0, h + drum + .2 + r * dome, .9, 'white', at)
     # the apse, with a half dome
     ha = (h if aisles == 1 else h * .66) * .8
     s.turned([(ra, FOOT), (ra, ha)], e, 0, wall, 5, at, start=-90, sweep=180); s.turned([(ra + .15, ha), (ra * .66, ha + ra * .4), (0, ha + ra * .52)], e, 0, cap if roof == 'domes' else 'terrace', 5, at, start=-90, sweep=180)
@@ -252,7 +254,7 @@ def church(ring, name, aisles=1, roof='vault', domes=1, apse='e', porch_at=None,
             s.box(x - half, x + half, y - half, y + half, FOOT, z, wall, at=at); s.belfry(x, y, half - .15, z, z + 2.9, wall, at, wide=half * .9, thick=.4, sill=.6, roof='terrace')
             s.turned([(half * 1.1, z + 2.9), (0, z + 2.9 + half * 1.2)], x, y, 'tiles', 4, at, start=45); s.cross(x, y, z + 2.9 + half * 1.2, .8, 'white', at)
     elif roof != 'domes': s.cross(w + .3, 0, top, .9, 'white', at)
-    if where: porch(s, where, arches, depth, min(h * .62, look.near(4.3)), (w, e, -b, b) if where != 'w' else (w, e, -n, n), at, wall, porch_roof)
+    if where: porch(s, where, arches, depth, min(h * .62, look.near(4.3)), (w, e, -b, b) if where != 'w' else (w, e, -n, n), at, wall, porch_roof, arch)
     return s
 
 
@@ -771,3 +773,64 @@ def watchtower(ring, name, high, top='parapet', door='s', door_high=None, floors
 
 
 KINDS = {'civic': civic, 'mansion': mansion, 'church': church, 'gothic': gothic, 'mosque': mosque, 'yard': yard, 'house': house, 'office': office, 'tower': tower, 'watchtower': watchtower}
+
+
+# ---------- castles on a rock (task L5): rooms and towers, each in a frame of its own, to be put together into a few files that each stand at their own place ----------
+def room(s, look, at, long, wide, high, roof=None, broken=.35, holes=None, wall='old', thick=.8, teeth=False, foot=-8.0, kind='pointed'):
+    """One room of a castle or an abbey, in its own frame `at`: u along its length, the origin in its middle. Its walls start `foot` below, because a rock is steep.
+    roof=None: a ruin. The walls break off between high * (1 - broken) and `high`, and earth lies inside. roof='terrace' (teeth=True: battlements round it), 'vault' or 'tiles': a room that kept its roof.
+    holes: for a side of the frame ('s' is v = -wide / 2, then 'e', 'n', 'w') a list of (place along the wall from 0 to 1, seen from outside; sill; width; height), and as a fifth the kind
+    ('pointed', 'round', 'flat') if it is not `kind`. A hole higher than the broken wall beside it is left out.
+
+        room(s, look, Frame(12, -4, 30), 14, 7, 6, holes={'s': [(.5, 0, 1.6, 2.8)]})"""
+    u0, u1, v0, v1 = -long / 2, long / 2, -wide / 2, wide / 2; holes = holes or {}
+    cut = lambda side, n: [(o[0] * n, o[1], o[2], o[3], o[4] if len(o) > 4 else kind) for o in holes.get(side, ())]
+    if roof:
+        s.hall(u0, u1, v0, v1, foot, high, wall, 'terrace', at, south=cut('s', long), east=cut('e', wide), north=cut('n', long), west=cut('w', wide), deep=.5, inside='shade', parapet=.6 if roof == 'terrace' and not teeth else 0)
+        if roof == 'vault': s.vault(u0 + .02, u1 - .02, v0 + .02, v1 - .02, high + .02, wide * .28, 'terrace', wall, at)
+        if roof == 'tiles': s.gable(u0, u1, v0, v1, high, wide * .3, 'tiles', wall, at)
+        if teeth: s.merlons([(u0, v0), (u1, v0), (u1, v1), (u0, v1)], high, wall, 1.2, 1.0, .5, 1.1, at)
+        return
+    top = lambda: high * (1 - broken * look.r.random()); corner = {c: top() for c in ('sw', 'se', 'ne', 'nw')}
+    for side, ends in (('s', ('sw', 'se')), ('e', ('se', 'ne')), ('n', ('ne', 'nw')), ('w', ('nw', 'sw'))):
+        p, q = edge(side, u0, u1, v0, v1); n = math.dist(p, q); m = max(2, round(n / 3.2)); gap = .02 if side in 'sn' else 0      # two walls must not end in the same place
+        line = [(gap, corner[ends[0]])] + [(n * i / m, top()) for i in range(1, m)] + [(n - gap, corner[ends[1]])]
+        under = lambda x: min(z for a, z in line if abs(a - x) < n / m + 1)
+        fit = [opening(*o) for o in cut(side, n) if o[1] + o[3] < under(o[0]) - .4]
+        s.slab(p, q, [(gap, foot), (n - gap, foot)] + line[::-1], wall, thick, fit, at=at)
+    s.filled([(u0 + thick, v0 + thick), (u1 - thick, v0 + thick), (u1 - thick, v1 - thick), (u0 + thick, v1 - thick)], [], lambda x, y: at(x, y, .05), 'earth')
+
+
+def round_tower(s, x, y, r, high, at=HERE, wall='old', teeth=True, foot=-8.0, corners=12, start=0.0, sweep=360.0):
+    """A round tower of a castle on (x, y), or with sweep=180 the half of one that stands out of a wall: a foot that widens, a walk on top, battlements."""
+    s.turned([(r * 1.12, foot), (r * 1.05, 1.2), (r, 3.0), (r, high), (r - .7, high), (r - .7, high - .8), (0, high - .8)], x, y, wall, corners, at, start, sweep)
+    if abs(sweep) < 360:                                                                      # the flat back of half a tower
+        a, b = math.radians(start), math.radians(start + sweep)
+        s.face([at(x + r * 1.12 * math.cos(b), y + r * 1.12 * math.sin(b), foot), at(x + r * 1.12 * math.cos(a), y + r * 1.12 * math.sin(a), foot), at(x + r * math.cos(a), y + r * math.sin(a), high), at(x + r * math.cos(b), y + r * math.sin(b), high)], wall)
+    side = 2 * r * math.sin(math.radians(abs(sweep) / corners / 2))                          # one tooth on each side of the many-sided tower
+    if teeth: s.merlons(arc(x, y, r, start, start + sweep, corners)[:-1 if abs(sweep) >= 360 else None], high, wall, min(1.2, side * .55), 1.0, .5, side * .4, at, closed=abs(sweep) >= 360)
+
+
+def ruins(name, origin, rooms=(), towers=(), skin=512, foot=-8.0):
+    """A group of rooms and towers of a castle as one file, which stands at `origin` (metres east and north of the landmark's anchor). rooms: (east, north, turn in degrees, length,
+    width, height) and, as a seventh, what `room` takes besides. towers: (east, north, radius, height) and, as a fifth, what `round_tower` takes besides.
+    Few groups, each on ground that is nearly level: a castle on a rock is several of them, because one stiff model cannot follow the ground."""
+    s, look = start(name, skin); ox, oy = origin
+    for x, y, turn, long, wide, high, *more in rooms: room(s, look, Frame(x - ox, y - oy, turn), long, wide, high, **{'foot': foot, **(more[0] if more else {})})
+    for x, y, r, high, *more in towers: round_tower(s, x - ox, y - oy, r, high, **{'foot': foot, **(more[0] if more else {})})
+    return s
+
+
+def wing(s, look, at, long, wide, high, arches=0, walk=3.2, roof='terrace', wall='stone', kind='round', lit=.5, doors=True, foot=FOOT):
+    """One wing of a monastery or a guest house, in its own frame `at` (u along it, the origin in the middle of its rooms): a row of rooms on one floor, and along its side
+    v = -wide / 2 a walk behind `arches` arches, under the same roof ('terrace', or 'tiles' with a ridge along the wing). Windows look out on the other side; a door and a window
+    look into the walk for every two arches. arches=0: no walk."""
+    u0, u1, v0, v1 = -long / 2, long / 2, -wide / 2, wide / 2; front = v0 - (walk if arches else 0)
+    s.box(u0, u1, v0, v1, foot, high, wall, 'terrace', at); n = max(2, round(long / 4.2))
+    panes(s, *edge('n', u0, u1, v0, v1), [opening(m, 1.1, .95, 1.6, 'flat') for m in row(0, long, n)], at, [look.lit(lit) for _ in range(n)])
+    if doors: k = max(1, (arches or n) // 2); panes(s, *edge('s', u0, u1, v0, v1), [opening(m, 0, 1.1, 2.3, 'flat') for m in row(0, long, k)], at, 'door')
+    if arches:
+        arcade(s, (u0, front), (u1, front), 0, high, arches, at, wall, kind, thick=.55); s.prism([(u0, front), (u1, front), (u1, v0), (u0, v0)], foot, .1, 'old', at=at)
+        for u, turn in ((u0, True), (u1, False)): p, q = ((u, v0), (u, front)) if turn else ((u, front), (u, v0)); arcade(s, p, q, 0, high, 1, at, wall, kind, thick=.5)
+    if roof == 'tiles': s.gable(u0, u1, front, v1, high + .04, (v1 - front) * .22, 'tiles', wall, at, over=.4)
+    elif arches: s.face([at(u0, front, high + .04), at(u1, front, high + .04), at(u1, v0, high + .04), at(u0, v0, high + .04)], 'terrace')

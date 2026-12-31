@@ -728,6 +728,21 @@ T('landmarks: a model is loaded only when the map comes near, stands in its plac
   await page.click(MODELS); await there(wide); assert.deepEqual(await standing(page), wide);
   await jump(page, {center: [33.36, 35.1], zoom: 9}); await until(page, () => !Object.keys(window.sent.models).length); assert.equal(await page.evaluate(() => Object.keys(sent.models).length), 0, 'from afar there is none');
 });
+T('landmarks: a castle on a rock stands in pieces, each at its own place, and its walls lie on the ground', {}, async page => {
+  // rules for any landmark in pieces: its own file at `stand`, each piece at its own place and loaded with it, and no piece counted as a landmark
+  const many = REAL.filter(m => m.pieces); assert(many.length >= 3, 'landmarks in pieces: ' + many.length);
+  for (const m of many) { assert(m.pieces.length >= 2 && m.pieces.length <= 6, m.id + ': few pieces, well placed'); let all = fs.statSync(__dirname + `/../../3d/models/${m.id}.glb`).size;
+    for (const p of m.pieces) { assert(/^[a-z-]+-\d$/.test(p.id) && p.id.startsWith(m.id), p.id); all += fs.statSync(__dirname + `/../../3d/models/${p.id}.glb`).size; assert(away({at: p.at}, m.at) < 260, p.id + ' is not at its landmark'); }
+    assert(all < 4e5, `${m.id} and its pieces have ${Math.round(all / 1024)} KB: at most 400 together`); }
+  await spy(page); const m = REAL.find(m => m.id === 'saint-hilarion-castle'); assert(m.stand && m.walls.length >= 5 && m.walls.every(w => w.high > 2 && w.rings[0].length >= 4), 'walls and towers of the lower ward');
+  await jump(page, {center: m.at, zoom: 16.5}); await page.waitForFunction(() => LAYERS.models.standing().includes('saint-hilarion-castle') && window.sent?.models, null, {timeout: 30000}).catch(() => {});
+  const got = await page.evaluate(() => Object.fromEntries(Object.entries(sent.models).filter(([k]) => k.startsWith('saint-hilarion')).map(([k, v]) => [k, [v.uri.split('/').pop(), v.position]])));
+  assert.deepEqual(got['saint-hilarion-castle'], ['saint-hilarion-castle.glb', m.stand], 'the file that carries the name stands where its rooms are, not at the pin');
+  for (const p of m.pieces) assert.deepEqual(got[m.id + '+' + p.id], [p.id + '.glb', p.at], p.id);
+  assert.equal(Object.keys(got).length, 1 + m.pieces.length); assert.deepEqual(await standing(page), around(m.at, 16.5), 'a piece is not a landmark of its own');
+  assert.equal(await page.evaluate(() => LAYERS.models.items.filter(x => x.id.startsWith('saint-hilarion')).length), 1, 'one card, one name, one line in the search');
+  await page.click(MODELS); await until(page, () => !Object.keys(window.sent.models).length); assert.equal(await page.evaluate(() => Object.keys(sent.models).length), 0, 'the pieces leave with the switch');
+});
 T('landmarks: Mapbox\'s building under a model stays out, its neighbours stay in, and it comes back with the switch', {}, async page => {
   await page.evaluate(([x, y]) => { const box = (id, lon, lat, r = .0001) => ({id, properties: {extrude: 'true', height: 12}, geometry: {type: 'Polygon', coordinates: [[[lon - r, lat - r], [lon + r, lat - r], [lon + r, lat + r], [lon - r, lat + r], [lon - r, lat - r]]]}});
     const all = [box(71, x, y), box(72, x + .0008, y + .0008), box(73, x - .002, y)]; map.querySourceFeatures = (s, o) => all.filter(f => !JSON.stringify(o.filter).includes('"literal",[' + f.id)); }, PLACE.selimiye);
