@@ -17,6 +17,10 @@ def bent(a, b, turn=0):                              # the same with a corner cu
     r = box(a, b, turn); p, q = r[0], r[1]; mid = ((p[0] + q[0]) / 2 + .4, (p[1] + q[1]) / 2 - .3)
     return [p, mid, q, *r[2:]]
 
+def manor(name):                                     # two blocks of different heights side by side, as the wings of a manor are built (task L9). block() takes its heights from whoever calls it: here the name gives them
+    s, look = kinds.start(name); kinds.block(s, look, bent(30, 12, 8), look.near(7.5), rows=((1.8, .7, .9, 6.0), (4.9, .8, 1.0, 3.6)), doors=(('s', .5, 1.3, 2.4, 'pointed'),))
+    kinds.block(s, look, [(x + 21, y + 3) for x, y in box(9, 9, 8)], look.near(10.6), rows=((2.2, .7, .9, 4.0), (5.4, .8, 1.0, 4.0), (8.2, .8, 1.0, 4.0)), sides='es'); return s
+
 # kind -> (what it must be at least: metres high, metres wide), and how to build it for a name
 MADE = {
     'church': ((7, 18), lambda name: kinds.church(bent(22, 11, 8), name, aisles=3, roof='domes', domes=2, porch_at='s', belfry='front')),
@@ -33,6 +37,7 @@ MADE = {
     'watchtower': ((11, 5), lambda name: kinds.watchtower(box(7, 6, 10), name, 12, top='battlements')),
     'theatre': ((7, 50), lambda name: kinds.theatre(name, (0, 0), 30, 9, 5, 28, stairs=(7, 15, 22), stage=(5, 12, .8), rough=1)[0]),
     'shelter': ((5, 30), lambda name: kinds.shelter(bent(40, 24, 12), name, 5.0, posts=6.0)[0]),
+    'manor': ((9, 28), lambda name: manor(name)),
     'castle': ((8, 20), lambda name: kinds.ruins(name, (0, 0), [(0, 0, 10, 16, 8, 6.5, {'holes': {'s': [(.5, 0, 1.5, 2.6)]}}), (12, 7, 10, 7, 7, 9, {'roof': 'terrace', 'teeth': True})], towers=[(-11, 2, 3.5, 9)])),
 }
 EYE = {'house': (.55, -.85), 'office': (.3, -.95)}                              # where the picture is taken from, if the south-west does not show the front

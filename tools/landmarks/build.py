@@ -2792,7 +2792,7 @@ INFO.update({
     'kouklia-manor': ('Lusignan Manor House, Kouklia', 'Έπαυλη των Λουζινιανών, Κούκλια', 'Lüzinyan Konağı, Kukla', 'Four wings round a yard, with a gate tower; today the museum of Palaipafos', 10.9,
                       'Outline 62 by 55 m, yard 46 by 41 m (OpenStreetMap). Four wings round an open court; parts of the gate tower and of the east and south wings are medieval (Department of Antiquities). The Gothic hall in the east wing is 27.3 by 6.8 m and 5.7 m high inside (Visit Cyprus)',
                       'all heights outside (east wing 7.6 m, its south block 10.4 m, gate tower 9.4 m, the other wings 4 to 5 m); the place and size of the gate tower (6.6 by 9 m), read from above, where it stands 5 m in front of the outline; eight arches in the south wing, where five show on photos; windows and doors; the ground is drawn level, while the east side really stands on a slope. ' + BY_EYE, 'https://www.culture.gov.cy/dmculture/DA/DA.nsf/All/C855DCAB4B3DD03BC225719B00359F05?OpenDocument'),
-    'potamia-manor': ('Royal Manor, Potamia', 'Βασιλική Έπαυλη, Ποταμιά', 'Kraliyet Konağı, Bodamya', 'A restored farm of the Ottoman time round a garden, and east of it the ruin of the medieval manor', 10.9,
+    'potamia-manor': ('Royal Manor, Potamia', 'Μεσαιωνική Αγρέπαυλη, Ποταμιά', 'Kraliyet Konağı, Bodamya', 'A restored farm of the Ottoman time round a garden, and east of it the ruin of the medieval manor', 10.9,
                       'Outlines 35 by 35 m with a yard of 15 m, and 39 by 9 m (OpenStreetMap): the west part, added in the Ottoman time and restored. The medieval east part is mainly one storey high, of the 14th to 16th century, and in ruins (Illampas and others 2021)',
                       'the whole east part: OpenStreetMap does not draw it, so its two blocks (15 by 11 m without a roof, 13.5 by 9 m with one) were placed by eye from above, and what else lies in ruins there is left out, as are the sheet roofs south of it; all heights (west part 4 m to the eaves, the building that kept its roof 8.2 m, from the look of photos); arches all round the garden, where the paper names one open walk and a portico; seven arches along the south building. ' + BY_EYE, 'https://www.scipedia.com/wd/images/d/db/Draft_Content_802849018p696.pdf'),
 })
@@ -2802,22 +2802,23 @@ HIDE.update({'kouklia-manor': [KOUKLIA_TOWER]})
 
 
 
-# Panagia Stazousa. Counted on eleven photos from all sides and from above: one tall plain nave of pale dressed stone, no aisles, no tower, no dome over the nave; a flat
-# east wall with a round window high up, and below it a low apse of three sides that show, under a half dome; the west front plain, one door under a pointed arch with a
-# hood; three buttresses on each long side, none at the west corners; a pointed window high in each of the two eastern bays, a small one low in the west bay; a door in the
-# south side. One floor. The roof has two low slopes behind the wall tops. Of the rooms of the abbey north of the church only low walls are left: they are not drawn.
+# Panagia Stazousa. Counted on eleven photos from all sides and from above, and read in Jeffery (1918), who gives Enlart's account: a nave of two bays of pale dressed stone,
+# no aisles, no tower, no dome over the nave; in the west a narthex and in the east an apse, both lower than the nave, each with a round window in the wall above it; the
+# apse shows three sides under a half dome; the west front is plain, one door under a pointed arch with a hood; three buttresses on each long side, none at the west
+# corners; a pointed window high in each bay of the nave, a small one low in the narthex; a door in the south side. One floor. The roofs have two low slopes behind the wall
+# tops. Of the rooms of the monastery round the church only low walls are left north of it: they are not drawn.
 def stazousa_abbey():
     lay = Lay(OSM['stazousa-abbey']['o'][0], u='e', along=True); at, L, W = lay.at, lay.long, lay.wide; s, look = start('stazousa-abbey')
-    r = 2.7; w, e, b, H = -L / 2, L / 2 - r, W / 2, 9.0; n = e - w; base(s, lay.ring, at)
-    bays = [n * .19, n * .53, n * .83]                                                              # the middle of each bay, from the west
-    s.hall(w, e, -b, b, 0, H, 'stone', 'terrace', at, deep=.5, inside='door', west=[(b, 0, 1.6, 2.9, 'pointed')], south=[(bays[1], 0, 1.3, 2.6, 'pointed')])
-    s.gable(w + .02, e - .02, -b + .02, b - .02, H, .75, 'terrace', 'stone', at, over=0)
+    r = 2.7; w, e, b, H, low = -L / 2, L / 2 - r, W / 2, 9.2, 7.3; n = e - w; m = w + n * .31; base(s, lay.ring, at)            # the narthex ends at m
+    s.hall(w, m, -b, b, 0, low, 'stone', 'terrace', at, deep=.5, inside='door', west=[(b, 0, 1.6, 2.9, 'pointed')]); s.gable(w + .02, m, -b + .02, b - .02, low, .6, 'terrace', 'stone', at, over=0)
+    s.hall(m, e, -b, b, 0, H, 'stone', 'terrace', at, deep=.5, inside='door', south=[((e - m) * .27, 0, 1.3, 2.6, 'pointed')]); s.gable(m + .02, e - .02, -b + .02, b - .02, H, .75, 'terrace', 'stone', at, over=0)
     for side in 'sn':
-        p, q = edge(side, w, e, -b, b); m = (lambda x: x) if side == 's' else (lambda x: n - x)
-        panes(s, p, q, [opening(m(bays[k]), 4.6 if side == 's' or k else 4.9, .95, 2.5) for k in (1, 2)] + [opening(m(bays[0]), 1.5, .6, 1.3)], at, ['window', 'window', 'pane'])
-    panes(s, *edge('w', w, e, -b, b), [opening(b, 2.95, 2.3, 1.5, 'pointed', 3)], at, 'pale', out=.05)                    # the field under the arch over the west door
-    panes(s, *edge('e', w, e, -b, b), [oval(b, 7.3, 1.1, 1.1, 10)], at, 'window')
-    for u in (w + n * .36, w + n * .69, e - .55):                                                    # buttresses: a foot, and a narrower upper part
+        p, q = edge(side, m, e, -b, b); f = (lambda x: x) if side == 's' else (lambda x: e - m - x)
+        panes(s, p, q, [opening(f((e - m) * k), 4.7 if side == 's' and k < .5 else 4.4, .95, 2.6) for k in (.27, .73)], at, 'window')
+        p, q = edge(side, w, m, -b, b); panes(s, p, q, [opening((m - w) / 2, 1.5, .6, 1.3)], at, 'pane')
+    panes(s, *edge('w', w, m, -b, b), [opening(b, 2.95, 2.3, 1.5, 'pointed', 3)], at, 'pale', out=.05)                     # the field under the arch over the west door
+    panes(s, *edge('e', m, e, -b, b), [oval(b, 7.4, 1.1, 1.1, 10)], at, 'window'); panes(s, *edge('w', m, e, -b, b), [oval(b, 8.45, .8, .8, 10)], at, 'window')
+    for u in (m, w + n * .66, e - .55):                                                              # buttresses: a foot, and a narrower upper part
         for sign in (-1, 1):
             a0, a1 = sorted((sign * (b - .03), sign * (b + 1.15))); c0, c1 = sorted((sign * (b - .03), sign * (b + .7)))
             s.box(u - .55, u + .55, a0, a1, FOOT, H * .55, 'stone', at=at); s.box(u - .5, u + .5, c0, c1, H * .55, H * .9, 'stone', at=at)
@@ -2864,14 +2865,14 @@ def paphos_medieval_baths():
 
 LANDMARKS.update({'stazousa-abbey': stazousa_abbey, 'agia-aikaterini-potamia': agia_aikaterini_potamia, 'paphos-medieval-baths': paphos_medieval_baths})
 INFO.update({
-    'stazousa-abbey': ('Panagia Stazousa', 'Παναγία Σταζούσα', 'Panaya Stazusa Manastırı', 'Gothic church of a Latin abbey: one tall nave with buttresses and a low apse', 10.5,
-                       'Outline 20 by 8 m (OpenStreetMap)', 'all heights (walls 9 m, apse 4.7 m), judged from photos against the doors; three buttresses on each long side, the windows and the two doors, counted on photos; the low roof with two slopes, seen from above. The low walls of the rooms north of the church are left out', 'https://larnakaregion.com/directory/product/panagia-stazousa'),
+    'stazousa-abbey': ('Panagia Stazousa', 'Παναγία Σταζούσα', 'Panaya Stazusa Manastırı', 'Gothic church of a Latin monastery: a tall nave with buttresses between a lower narthex and a low apse', 10.7,
+                       'Outline 20 by 8 m (OpenStreetMap). A nave of two bays, a round apse and a small narthex, both much lower than the nave, with a round window in the wall above each (Jeffery 1918, after Enlart)', 'all heights (nave 9.2 m, narthex 7.3 m, apse 4.7 m), judged from photos against the doors; how long the narthex is; three buttresses on each long side, the windows and the two doors, counted on photos; the low roofs with two slopes, seen from above. The low walls of the rooms north of the church are left out', 'https://larnakaregion.com/directory/product/panagia-stazousa'),
     'agia-aikaterini-potamia': ('Old Church of Agia Aikaterini, Potamia', 'Παλαιός Ναός Αγίας Αικατερίνης, Ποταμιά', 'Azize Katerina Kilisesi, Bodamya', 'Ruin of a church near the manor of Potamia: only the feet of its walls', 2.6,
                                 'Outline 23 by 14 m (OpenStreetMap), which names it a ruined church',
-                                'everything else: no photo of it was found. From above only lines of walls and heaps of stone show under trees, and nothing that throws a shadow. The walls are drawn 0.5 to 2.6 m high inside the outline, with an apse in the east, a door in the west and one in the south, and the feet of buttresses: all of that is assumed', 'https://www.visitcyprus.com/wp-content/uploads/files/11000%20YEARS/11000_YEARS_ENG_WEB_15.01.20.pdf'),
-    'paphos-medieval-baths': ('Medieval Baths, Paphos', 'Μεσαιωνικά Λουτρά, Πάφος', 'Orta Çağ Hamamı, Baf', 'Small bath house under low domes, with the feet of more walls beside it', 5.9,
+                                'everything else: no photo of it was found. From above only lines of walls and heaps of stone show under trees, and nothing that throws a shadow. The walls are drawn 0.5 to 2.6 m high inside the outline, with an apse in the east, a door in the west and one in the south, and the feet of buttresses: all of that is assumed', 'https://archive.org/stream/cu31924028551319/cu31924028551319_djvu.txt'),
+    'paphos-medieval-baths': ('Medieval Baths (Frankish Baths), Paphos', 'Φράγκικα Λουτρά, Πάφος', 'Ebubekir Hamamı, Baf', 'Small bath house under low domes, with the feet of more walls beside it', 5.9,
                               'Outline 17 by 15 m (OpenStreetMap), of which the block that stands takes 12 by 12 m',
-                              'all heights (walls 4 m, domes 1.4 m more), judged from photos against the door; the places and sizes of the four domes, read from above; the door and five openings of the north wall and the door of the east wall, from photos; which part of the outline is the standing block. The small glass lights in the domes are left out', 'https://www.wikidata.org/wiki/Q106859520'),
+                              'all heights (walls 4 m, domes 1.4 m more), judged from photos against the door; the places and sizes of the four domes, read from above; the door and five openings of the north wall and the door of the east wall, from photos; which part of the outline is the standing block. The small glass lights in the domes are left out', 'https://www.explorepafos.org/place/frankish-baths/?lang=en'),
 })
 VIEWS.update({'stazousa-abbey': ((-.8, -.65), (.85, .55)), 'paphos-medieval-baths': ((-.3, .95), (-.8, -.6)), 'agia-aikaterini-potamia': ((-.75, -.8, 1.2), (.8, .7, 1.2))})
 
