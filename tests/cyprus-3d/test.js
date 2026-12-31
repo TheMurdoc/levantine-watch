@@ -1461,6 +1461,18 @@ T('many landmarks: Mapbox\'s plain building stays until the model stands; a file
   await page.click(MODELS); await stand(page, 0); assert.deepEqual(await out(), ['', ''], 'switched off, the plain buildings are back at once'); await page.click(MODELS); await stand(page, 6); await until(page, () => LAYERS.models.items[1].failed); assert.equal(asked(), 2, 'the switch asks for the missing file once more');
   const other = log.errors.filter(e => !/copy-1|404/.test(e)); log.errors.length = 0; log.errors.push(...other);       // that the file is missing is what this test is about
 });
+T('many landmarks: a model that stands is looked under as soon as the tiles are there, also while more models are on their way and the map does not rest', {files: crowd(9).files}, async page => {
+  const c = crowd(9), box = (id, m) => ({id, properties: {height: 12, extrude: 'true'}, geometry: {type: 'Polygon', coordinates: [[...m.hide[0], m.hide[0][0]]]}});
+  // the tiles with Mapbox's buildings are not there when the move ends and when the map first rests, as in a town where the visitor has just arrived
+  await page.evaluate(found => { window.TILES = false; map.querySourceFeatures = id => id === 'streets' ? found : []; map.isSourceLoaded = () => window.TILES; }, c.models.map((m, i) => box(100 + i, m)));
+  let go; const gate = new Promise(done => { go = done; }); await page.route('**/3d/models/copy-8.glb', async r => { await gate; await r.fallback(); });       // the last one is on its way all the time
+  await jump(page, {center: OLD_TOWN, zoom: 16.5, pitch: 0, bearing: 0}); await page.waitForFunction(() => LAYERS.models.standing().length === 8, null, {timeout: 30000});
+  await page.waitForTimeout(1000); assert.equal(await page.evaluate(() => HOUSES.filter || null), null, 'without the tiles nothing can be known');
+  await page.evaluate(() => { window.RESTS = 0; map.on('idle', () => RESTS++); map.on('moveend', () => RESTS++); window.TILES = true; });
+  await page.waitForFunction(() => HOUSES.filter, null, {timeout: 7000}).catch(() => {});       // found at the next step, and the houses change four seconds later at most
+  assert.deepEqual(await page.evaluate(() => [RESTS, ((HOUSES.filter || [])[2]?.[1]?.[2]?.[1] || []).join()]), [0, '100,101,102,103,104,105,106,107'], 'the map did not rest and no move ended, yet the plain buildings under the eight that stand are out');
+  go(); await stand(page, 9);
+});
 T('many landmarks: a stalled download in the previous town cannot block the new town', {files: (() => {
   const c = crowd(2), m = c.models[1]; m.at[0] += .5; for (const p of m.hide[0]) p[0] += .5; return c.files;
 })()}, async page => {
