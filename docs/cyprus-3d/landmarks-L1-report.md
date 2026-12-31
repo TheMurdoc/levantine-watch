@@ -53,8 +53,9 @@ ended. While handfuls of models keep coming the map does not rest, and the list 
 yet. Then a model stood inside its plain building until the map rested: in two of nine measured runs on a busy computer for 10.3 and 16.7 seconds after the move
 began, and in the second of them 13.2 seconds after the test `landmarks: Mapbox's building under a model stays out ...` began to wait, which waits 8. The test
 was right. `3d/models.js` now looks under a model that stands as soon as the tiles are there: 4.7 to 5.8 seconds after the move began in nine of nine runs, of
-which 4 are the page's own pause between two changes of the houses. A new test holds one model back and checks this while the map does not rest; it fails on
-the page as it was.
+which 4 are the page's own pause between two changes of the houses. A new test (`a model that stands is looked under without waiting for the map to rest`)
+lets the tiles come only when the first model stands and never at the moment when the map rests; it fails on the page as it was. Its first form held one
+model back and counted on the map not resting meanwhile: that failed once in a full run, so it was written again without a clock in it.
 
 ## Names and places I am not sure of
 - **Kasteliotissa**: the Turkish name "Kastelyotissa" is a transliteration of mine. Wikidata (Q79247546) has no Turkish label.
