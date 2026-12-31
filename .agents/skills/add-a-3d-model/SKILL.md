@@ -47,12 +47,15 @@ Most landmarks are one of a few kinds of building. Do not write a function with 
    def an_inn():        return yard(OSM['an-inn']['o'][0], OSM['an-inn']['i'][0], 'an-inn', upper='posts', top='tiles', gate='s')   # gate=(1.3, -16.8): where OpenStreetMap marks the entrance
    def a_house():       return house(OSM['a-house']['o'][0], 'a-house', street='n', yard=.4)
    def post_office():   return office(OSM['post-office']['o'][0], 'post-office', front='e', flags=2)
+   def a_court():       return civic(OSM['a-court']['o'][0], 'a-court', hole=OSM['a-court']['i'][0], floors=2, arcade=('s', 'e'), gallery='posts')   # no yard: leave `hole` out; ridge= less than half the narrowest wing
    def a_tower():       return tower(OSM['a-tower']['o'][0], 'a-tower', 39, 170, pattern='stagger', top='garden')   # curved=2, belly=, slant=, glass=, slabs= for one that is no box
    def a_watchtower():  return watchtower(OSM['a-watchtower']['o'][0], 'a-watchtower', 8, top='parapet', door='s')
    ```
    Read the docstring of the kind for the rest. What a kind cannot say, add to the `Shape` it gives back (`s = church(...); s.box(...); return s`) or give the kind a new
    measure with a default that leaves the buildings that exist as they are. The parts are there to use: `minaret`, `bell_tower`, `oval`, `arcade`, `porch`, `face`, `panes`.
    Then `LANDMARKS`, `INFO` and, if the front is not in the south, `VIEWS`, as above. What you counted on a photo goes under "estimated".
+   Does the outline in OpenStreetMap take in more than the building (a park, a neighbour that is a model of its own)? Then give the model its own ground in `GROUND`:
+   `footprint()` takes that before the outline, and `places.py` fails as long as another pin lies inside the ground of a model.
 4. **Sizes.** A building of a kind: under 1,500 triangles and under 100 KB, with a skin of 512 pixels (the kind asks for it; `write()` saves the picture a little coarser until the
    file fits). `owner.py` allows 130 KB for a landmark that is not `big`. A `big` one inside the walls of Nicosia: at most 200 KB, better 150. The reason is one sum: a visitor who
    looks at old Nicosia only loads every model round it, and that must stay under 8 MB for some 58 landmarks. The test of the model files adds it up and fails above 8 MB.

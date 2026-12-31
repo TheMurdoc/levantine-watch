@@ -7,6 +7,7 @@
     mansion     mansion of the Ottoman time on any outline: stone to the street, a closed wooden balcony over the door, arches and plaster towards the yard
     house       town house: two floors, stone below and plaster above, shutters, a closed wooden balcony on brackets over the street, tiles with wide eaves, a yard wall
     office      office of the British time: dressed stone, arcade, cornice, flags of no country
+    civic       office, court or school of the British time on any outline, also round a yard: arcades with a verandah above on chosen sides, tiles over wide eaves
     tower       tower block: floors as slabs, balconies in a pattern, glass between them, a lower building at its foot, plant room or garden on top; any outline, also curved
     watchtower  sloping foot, corbels, parapet or battlements, a door high up
 
@@ -547,6 +548,64 @@ def office(ring, name, front='s', floors=2, arcade=True, flags=2, bays=None, roo
     return s
 
 
+def civic(ring, name, hole=None, floors=2, high=None, arcade=(), gallery='posts', inner=None, wall='ochre', top='tiles', bay=3.4, lit=.5, eaves=.7, ridge=3.6, rise=None, doors=(), shutters=False, ground='grass', smooth=4.0, skin=512, **own):
+    """An office, a court or a school of the British time on any outline, also round a yard (`hole`): dressed yellow stone or plaster, a band between the floors, a cornice,
+    tiles that slope to all sides over wide eaves (top='flat': a terrace behind a parapet). arcade: the compass sides whose walls open in round arches on the ground floor,
+    such as ('s', 'e'). gallery: what stands over such an arcade: 'posts' (a verandah with a white rail between posts), 'arches', or None (windows). inner: 'arcade' gives
+    the walls round the yard the same. doors: (compass side, where along the longest wall that looks that way from 0 to 1, 'round' or 'pointed'). shutters: wooden shutters
+    beside every window. ridge: how far the ridge of the roof lies inside the walls (less than half the narrowest wing); rise: how high the roof is (left out, the name chooses about 1.8 m); smooth: steps of the outline smaller than this
+    many square metres do not show in the roof.
+
+        civic(OSM['law-courts']['o'][0], 'law-courts', arcade=('s', 'e'), gallery='posts')
+        civic(OSM['a-court']['o'][0], 'a-court', hole=OSM['a-court']['i'][0], arcade=('s',), inner='arcade', ridge=4.5)"""
+    ring = anticlockwise(ring); hole = anticlockwise(hole) if hole else None; s, look = start(name, skin, **own); base(s, ring, holes=[hole] if hole else ())
+    h = high or floors * look.near(4.3, .03); fh = h / floors; ww = look.near(1.1, .05); n = len(ring)
+    way = lambda p, q: math.degrees(math.atan2(-(q[0] - p[0]), q[1] - p[1]))                 # the direction that a wall looks to
+    to = lambda p, q, sides: any(math.cos(math.radians(way(p, q) - COMPASS[c])) > .72 for c in sides)
+    sides = [(ring[i], ring[(i + 1) % n]) for i in range(n)]
+    door = {max(range(n), key=lambda i: math.dist(*sides[i]) * to(*sides[i], c)): (share, kind) for c, share, kind in doors}
+
+    def side(p, q, opened, style, d=None):
+        L = math.dist(p, q); k = max(1, round(L / bay)); places = row(0, L, k); w = L / k
+        if opened and L > 4.5:
+            holes = [opening(m, 0, w * .72, fh - .7, 'round', 2) for m in places]; ups = [(fh * z, m) for z in range(1, floors) for m in places]
+            if style == 'posts': holes += [opening(m, z + .12, w - .34, fh - .95, 'flat') for z, m in ups]
+            elif style == 'arches': holes += [opening(m, z + .3, w * .66, fh - 1.3, 'round', 2) for z, m in ups]
+            face(s, p, q, [(0, 0), (L, 0), (L, h), (0, h)], holes, HERE, wall, 2.0, 'shade')
+            if style == 'posts': panes(s, p, q, [[(m - w / 2 + .17, z + .12), (m + w / 2 - .17, z + .12), (m + w / 2 - .17, z + 1.0), (m - w / 2 + .17, z + 1.0)] for z, m in ups], HERE, 'white')
+            elif not style: panes(s, p, q, [opening(m, z + 1.05, ww, fh - 2.0, 'flat') for z, m in ups], HERE, [look.lit(lit) for _ in ups])
+        else:
+            s.face([(*p, 0), (*q, 0), (*q, h), (*p, h)], wall)
+            if L < 2.2: return
+            at_door = lambda m, z: d is not None and z == 0 and abs(m - L * d[0]) < 1.9
+            spots = [(m, z) for z in range(floors) for m in places if not at_door(m, z)]
+            panes(s, p, q, [opening(m, fh * z + 1.05, ww, fh - 2.0, 'flat') for m, z in spots], HERE, [look.lit(lit) for _ in spots])
+            if shutters: panes(s, p, q, [opening(m + e * ww * .78, fh * z + 1.05, ww * .46, fh - 2.0, 'flat') for m, z in spots for e in (-1, 1)], HERE, 'shutter')
+            if d is not None: panes(s, p, q, [opening(L * d[0], 0, 2.3, 3.5, d[1], 3)], HERE, 'stone', out=.05); panes(s, p, q, [opening(L * d[0], 0, 1.6, 3.0, d[1], 3)], HERE, 'door', out=.09)
+        if L > 2.2: panes(s, p, q, [[(0, z0), (L, z0), (L, z1), (0, z1)] for z0, z1 in ([(fh * z - .1, fh * z + .1) for z in range(1, floors)] + [(h - .32, h - .04)])], HERE, 'white', out=.06)
+
+    for i, (p, q) in enumerate(sides): side(p, q, to(p, q, arcade), gallery, door.get(i))
+    for i in range(len(hole)) if hole else (): side(hole[(i + 1) % len(hole)], hole[i], inner == 'arcade', gallery)
+    if hole: s.filled(hole, [], lambda x, y: (x, y, .03), ground)
+    rr = list(ring)                                                                         # the roof passes over the small steps of the outline
+    while len(rr) > 4:
+        i = min(range(len(rr)), key=lambda i: abs(area([rr[i - 1], rr[i], rr[(i + 1) % len(rr)]])))
+        if abs(area([rr[i - 1], rr[i], rr[(i + 1) % len(rr)]])) > smooth: break
+        rr.pop(i)
+    if top == 'tiles':
+        eave, crest, zr = grow(rr, eaves), inset(rr, ridge), h + (rise or look.near(1.8, .12)); m = len(rr)
+        for i in range(m): j = (i + 1) % m; s.face([(*eave[i], h - .12), (*eave[j], h - .12), (*crest[j], zr), (*crest[i], zr)], 'tiles'); s.face([(*rr[j], h - .02), (*rr[i], h - .02), (*eave[i], h - .12), (*eave[j], h - .12)], 'wood')
+        if hole:
+            low, up = inset(hole, eaves), grow(hole, ridge)
+            for i in range(len(hole)): j = (i + 1) % len(hole); s.face([(*low[j], h - .12), (*low[i], h - .12), (*up[i], zr), (*up[j], zr)], 'tiles'); s.face([(*hole[i], h - .02), (*hole[j], h - .02), (*low[j], h - .12), (*low[i], h - .12)], 'wood')
+        s.filled(crest, [up] if hole else [], lambda x, y: (x, y, zr), 'tiles')
+        if rr != ring: s.filled(ring, [hole] if hole else [], lambda x, y: (x, y, h - .03), 'terrace')        # under the eaves, where a step of the outline was passed over
+    else:
+        lip = inset(ring, .4); s.filled(ring, [hole] if hole else [], lambda x, y: (x, y, h), 'terrace')
+        for i in range(n): j = (i + 1) % n; z = h + .7; s.face([(*ring[i], h), (*ring[j], h), (*ring[j], z), (*ring[i], z)], wall); s.face([(*ring[i], z), (*ring[j], z), (*lip[j], z), (*lip[i], z)], wall); s.face([(*lip[j], h), (*lip[i], h), (*lip[i], z), (*lip[j], z)], wall)
+    return s
+
+
 def tower(ring, name, floors, high, foot=(2, 3.0), top='plant', pattern='bands', depth=1.1, lit=.45, belly=None, curved=0, slant=0.0, corners=12, most=1380, glass=None, slabs=None):
     """A tower block: every floor is a slab with a white edge, glass between the slabs, balconies in a pattern, a lower building at its foot and something on the roof.
     floors, high: with the lower building. foot: (its floors, how far it stands out), or None. top: 'plant' (a plant room), 'garden', or None.
@@ -628,4 +687,4 @@ def watchtower(ring, name, high, top='parapet', door='s', door_high=None, floors
     return s
 
 
-KINDS = {'mansion': mansion, 'church': church, 'gothic': gothic, 'mosque': mosque, 'yard': yard, 'house': house, 'office': office, 'tower': tower, 'watchtower': watchtower}
+KINDS = {'civic': civic, 'mansion': mansion, 'church': church, 'gothic': gothic, 'mosque': mosque, 'yard': yard, 'house': house, 'office': office, 'tower': tower, 'watchtower': watchtower}
