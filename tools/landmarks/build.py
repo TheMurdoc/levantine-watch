@@ -2467,25 +2467,26 @@ def salamis_amphitheatre():
 
 # The agora of Salamis and the temple of Zeus. From above: a long field of scrub with a line of stone along each long side, where the columns stood; stumps show along the
 # west side. One photo shows the temple: a high platform of large blocks with wide steps. Drawn: the two lines, stumps of columns (not counted: one place in two is left
-# empty), and the platform as a second file that stands at the south end.
+# empty), and the platform at the south end, in the same file (its outline in OpenStreetMap is `salamis-agora-2`).
 def salamis_agora():
     lay = Lay(OSM['salamis-agora']['o'][0]); s, look = start('salamis-agora', stone='salamis'); at, L, W = lay.at, lay.long / 2, lay.wide / 2
     for sign in (-1, 1):
         v = sign * (W - 4.5); footings(s, look, [((-L + 2, v), (L - 2, v), .35)], thick=1.5, wall='pale', at=at); pillars(s, look, (-L + 4, v), (L - 4, v), 44, .6, 8, 0, 'old', at, gone=.5, low=(.4, 2.4), corners=7)
         footings(s, look, [((-L + 2, sign * W), (-L / 3, sign * W)), ((L / 4, sign * W), (L - 2, sign * W))], (.4, .9), 1.0, 'rubble', at)             # pieces of the back walls of the two walks
     footings(s, look, [((-L, -W), (-L, W), .6)], thick=1.2, wall='rubble', at=at)
+    salamis_temple(s, look)
     return s
 
 
-def salamis_temple():
-    lay = Lay(OSM['salamis-agora-2']['o'][0]); s, look = start('salamis-agora-2', stone='salamis'); at = Frame(2.5, 1.5, lay.turn + 90)             # u runs from the steps in the north to the back
+def salamis_temple(s, look):
+    """The platform of the temple of Zeus, into the file of the agora: it stands at the south end, 125 m from the anchor, on ground that is level."""
+    e, n = apart('salamis-agora-2', 'salamis-agora'); lay = Lay(OSM['salamis-agora-2']['o'][0]); at = Frame(e + 2.5, n + 1.5, lay.turn + 90)        # u runs from the steps in the north to the back
     s.box(-14, 14, -11, 11, FOOT, 2.4, 'pale', 'terrace', at); steps(s, (-18, 8), (-18, -8), 3.98, 2.4, 6, 'pale', at)                                # 28 by 22 m: the measure of the source
     footings(s, look, [((-1, -8), (12.5, -8)), ((12.5, -8), (12.5, 8)), ((12.5, 8), (-1, 8)), ((-1, -8), (-1, 8), 2.8)], (2.9, 3.6), 1.1, 'pale', at, foot=2.3)   # the foot of the room of the god
     for z_, v in ((2.4, -9.5), (2.4, 9.5)): s.turned([(.55, 2.3), (.55, 2.4 + look.r.uniform(.4, 1.0))], -11, v, 'old', 7, at)
-    return s
 
 
-LANDMARKS.update({'salamis-gymnasium': salamis_gymnasium, 'salamis-theatre': salamis_theatre, 'salamis-amphitheatre': salamis_amphitheatre, 'salamis-agora': salamis_agora, 'salamis-agora-2': salamis_temple})
+LANDMARKS.update({'salamis-gymnasium': salamis_gymnasium, 'salamis-theatre': salamis_theatre, 'salamis-amphitheatre': salamis_amphitheatre, 'salamis-agora': salamis_agora})
 SALAMIS_TOPOS = 'https://topostext.org/place/352339PSal'                                                # the text of the Princeton Encyclopedia of Classical Sites
 SALAMIS_QUAKE = 'https://deadseaquake.info/EarthquakeCatalogOfTheDeadSea/Sites/Archaeo/Salamis.html'
 SALAMIS_VISIT = 'https://www.visitncy.com/discover/salamis-ruins/'
@@ -2498,11 +2499,10 @@ INFO.update({
                         'The outline is a half circle of 34 m radius round an orchestra of 14 m (OpenStreetMap)', 'the height (9.8 m) and the height of the walls at both ends; how far up the seats were laid again; the stairways; the foot of the stage. Every third row of seats is drawn, the others are painted on', SALAMIS_TOPOS),
     'salamis-amphitheatre': ('Stadium and Amphitheatre of Salamis', 'Στάδιο και Αμφιθέατρο Σαλαμίνας', 'Salamis Stadyumu ve Amfitiyatrosu', 'A long hollow between the gymnasium and the theatre, overgrown: two low banks and a few rows of stone', 2.1,
                              'Outline 162 by 34 m (OpenStreetMap)', 'nearly all of it: the two banks and their height (1 to 2 m), and the three steps of seats, about 40 m long, where stone shows from above on the north side (the source speaks of eight rows there). No photo of it was found', SALAMIS_QUAKE),
-    'salamis-agora': ('Agora of Salamis', 'Αγορά Σαλαμίνας', 'Salamis Agorası', 'The long market place of the Roman city: two lines of column stumps, and the platform of the temple of Zeus at its south end', 2.4,
-                      'Outline of the market place 200 by 44 m, of the temple 44 by 47 m (OpenStreetMap)', 'the stumps of the columns: their number, their places and their heights (0.4 to 2.4 m); the platform of the temple, drawn 28 by 22 m as the source gives it and 2.4 m high (from above it looks smaller, about 22 by 16 m), and its steps, from one photo. A column that may stand in the market place was not found from above and is left out', SALAMIS_TOPOS),
+    'salamis-agora': ('Agora of Salamis', 'Αγορά Σαλαμίνας', 'Salamis Agorası', 'The long market place of the Roman city: two lines of column stumps, and the platform of the temple of Zeus at its south end', 3.4,
+                      'Outline of the market place 200 by 44 m, of the temple 44 by 47 m (OpenStreetMap)', 'the stumps of the columns: their number, their places and their heights (0.4 to 2.4 m, on the platform up to 3.4 m); the platform of the temple, drawn 28 by 22 m as the source gives it and 2.4 m high (from above it looks smaller, about 22 by 16 m), and its steps, from one photo. A column that may stand in the market place was not found from above and is left out', SALAMIS_TOPOS),
 })
-VIEWS.update({'salamis-gymnasium': ((-.6, -.85, .6), (.75, .7, .6)), 'salamis-theatre': ((-.8, .7, .8), (.9, -.5, .8)), 'salamis-amphitheatre': ((.3, -.95, .35), (-.5, .9, .35)), 'salamis-agora': ((-.9, -.45, .3), (.9, .4, .3)), 'salamis-agora-2': ((-.4, .9), (.7, -.7))})
-PIECES.update({'salamis-agora': [('salamis-agora-2', tuple(round(c, 1) for c in apart('salamis-agora-2', 'salamis-agora')))]})
+VIEWS.update({'salamis-gymnasium': ((-.6, -.85, .6), (.75, .7, .6)), 'salamis-theatre': ((-.8, .7, .8), (.9, -.5, .8)), 'salamis-amphitheatre': ((.3, -.95, .35), (-.5, .9, .35)), 'salamis-agora': ((-.9, -.45, .3), (.9, .4, .3))})
 HIDE.update({'salamis-agora': [part('salamis-agora-2', 'salamis-agora')]})
 
 

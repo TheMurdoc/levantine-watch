@@ -2,8 +2,8 @@
 
 All sixteen of the list stand: each has a model, a pin, a text and three names. Thirteen models are new. `kourion-theatre`, `paphos-lighthouse` and
 `agia-kyriaki` had their model from M6 and stay as they were; they got their pin and text here. The three extras (`salamis-campanopetra`,
-`salamis-epiphanios`, `paphos-odeon`) are built too, each with a pin and a text. The temple of Zeus is a second file of `salamis-agora`
-(`salamis-agora-2`). The pin of `tombs-of-the-kings` moved from the middle of the site to Tomb 3, 76 m away, and its text says that the tomb is drawn raised.
+`salamis-epiphanios`, `paphos-odeon`) are built too, each with a pin and a text. The platform of the temple of Zeus stands in the file of `salamis-agora`
+(its outline is `salamis-agora-2` in `outlines.txt`). The pin of `tombs-of-the-kings` moved from the middle of the site to Tomb 3, 76 m away, and its text says that the tomb is drawn raised.
 
 **No height was measured.** Every height in the models is an estimate from photos and from shadows seen from above, against the widths in
 OpenStreetMap, and each card on the map says so under "Estimated". Three measures come from a written source and are named in the table.
@@ -26,6 +26,8 @@ OpenStreetMap, and each card on the map says so under "Estimated". Three measure
   and `stone=` in `start()`. `tests/cyprus-3d/kinds-test.py` builds a theatre and a shelter and both pass. In `shapes.py` four surfaces are new:
   `roofing`, `rust`, `rock`, `mosaic`. Surfaces that came later draw their numbers from their own generator, so no older building changed.
 - Looked at on the real map with `tests/cyprus-3d/looks.js`: two views of each by day (29 pictures), one of each by night at the view of its pin.
+- The temple of Zeus was first a second file of the agora. The page test wants a landmark in pieces to have at least two pieces, so it went into the
+  file of the agora: the ground between them is level.
 
 ## The models
 
@@ -37,7 +39,7 @@ None of these buildings has a floor above the ground or a dome.
 | `salamis-gymnasium` (big) | 0 floors, 0 domes. Columns that stand, by their shadows: about 17 west, 10 north, 12 south, 8 taller ones east. Round arches in the walls of the baths were seen on photos but not counted; those in the model are placed by eye | 8.5 m (walls of the baths 6 to 8.6 m, columns 4.8 and 7.4 m) | estimate | 4,762 | 180 |
 | `salamis-theatre` (big) | 0 arches. 18 rows laid again (Wikipedia): 4 steps drawn, 3 more for the rubble above | 9.8 m | estimate | 1,387 | 86 |
 | `salamis-amphitheatre` | nothing counted: two banks, 3 steps of seats | 2.1 m | estimate | 130 | 23 |
-| `salamis-agora` (big) + `salamis-agora-2` | 0 arches. Stumps of columns not counted: one place in two is left empty | 2.3 m; the platform of the temple 2.4 m, 3.5 m with a stump | estimate. The platform is 28 by 22 m after Visit North Cyprus; from above it looks about 22 by 16 m | 887 + 148 | 48 + 43 |
+| `salamis-agora` (big), with the temple of Zeus | 0 arches. Stumps of columns not counted: one place in two is left empty | 3.4 m: stumps up to 2.4 m; the platform of the temple 2.4 m, 3.4 m with a stump on it | estimate. The platform is 28 by 22 m after Visit North Cyprus; from above it looks about 22 by 16 m | 1,035 | 67 |
 | `kourion-eustolios` | 1 roof in two bands; no walls | 7.5 m in the middle, 5.2 m at the edge | estimate | 526 | 62 |
 | `kourion-basilica` | 0 floors; 2 columns stand, two rows of feet | 4.2 m | estimate | 448 | 58 |
 | `kourion-agora` (big) | 0 arches; a row of 14 places for columns and a row of 6 | 4.4 m | estimate | 796 | 76 |
