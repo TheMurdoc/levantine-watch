@@ -75,4 +75,21 @@ Most landmarks are one of a few kinds of building. Do not write a function with 
    change a kind, it must still pass, and the landmarks that were built with it must be built again and looked at.
 
 Something wide, such as a wall around a town, does not go into a GLB: it could not follow the ground. See `walls()`.
+
+## A castle on a rock (task L5)
+
+One stiff model cannot follow a rock either: a ward that is 40 m higher than the gate would hang in the air or sink. Build such a landmark in a few pieces:
+
+1. **Pieces.** Each group of rooms on ground that is nearly level is a file of its own: `ruins(name, origin, rooms, towers)` in `kinds.py` takes rooms as (east, north, turn, length, width,
+   height, more) and round towers as (east, north, radius, height, more), in metres from the anchor of the landmark, and builds them round `origin`. A room is a ruin with broken walls, or
+   has `roof='terrace'`, `'vault'` or `'tiles'`; `teeth=True` gives battlements. Walls start 8 m below the ground. The first file has the `id` of the landmark; the others end in `-2`, `-3`.
+2. **Where they stand.** `PIECES[id]` in `build.py` lists the other files with their `origin`; `STAND[id]` is the origin of the first one if nothing stands at the pin. The pin stays at the
+   anchor of the OpenStreetMap object. `build.py id` builds all pieces of a landmark; the index gives the page `stand` and `pieces`.
+3. **Walls.** Curtain walls and wall towers go into `CASTLE[id]` as lines with a height and a thickness, and as points with a radius: the page draws them on the ground as it is at each
+   corner, like the town walls. Take the lines from OpenStreetMap (`barrier=city_wall`) where it has them.
+4. **The outline of a castle in OpenStreetMap is its site,** not its walls, and may be too small (Kantara): then give the landmark its own `GROUND`. Say on the card (`guessed`) that the
+   rooms were placed by eye from above.
+5. **Looking at it.** `looks.js` jumps twice to each view, because on a mountain the first jump lands off the mark. A view from too near looks into the hillside: start at zoom 17.
+
+`wing()` is one wing of a monastery or a guest house: rooms on one floor behind a walk of arches. `room()` and `round_tower()` are the parts of `ruins()`, for an abbey that is half a ruin.
 A vehicle: a function in `tools/vehicles/build.py`, looking north, in its real size. `paint` is the part that takes a colour on the page.

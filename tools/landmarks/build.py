@@ -1830,7 +1830,7 @@ def saint_hilarion():                                # the middle ward: the file
     hall = [(94.5, 31.4), (93.4, 23.5), (74.4, 26.1), (75.4, 33.9)]                                    # way/204181131: the hall with its new roof
     return ruins('saint-hilarion-castle', STAND['saint-hilarion-castle'], [
         (84.4, 28.7, -7.8, 19.2, 7.9, 6.4, {'roof': 'tiles', 'wall': 'stone', 'kind': 'round', 'holes': {'s': [(m, 3.4, 1.0, 1.9) for m in (.14, .38, .62, .86)] + [(m, 0, 1.3, 2.4) for m in (.26, .74)], 'n': [(m, 3.4, 1.0, 1.9) for m in (.2, .5, .8)]}}),
-        (68.0, 33.8, -26, 9.4, 5.5, 4.6, {'roof': 'vault', 'kind': 'round', 'holes': {'s': [(.3, 0, 2.2, 3.4), (.72, 0, 2.2, 3.4)], 'n': [(.5, 0, 2.2, 3.4)]}}),      # way/204181137: the vaulted passage beside the hall
+        (68.0, 33.8, -26, 9.4, 5.5, 5.4, {'roof': 'tiles', 'wall': 'stone', 'kind': 'round', 'holes': {'s': [(.3, 0, 2.2, 3.4), (.72, 0, 2.2, 3.4)], 'n': [(.5, 0, 2.2, 3.4)]}}),      # way/204181137: the passage beside the hall, under tiles like it
         (88.0, 12.5, -7.8, 12.0, 11.0, 9.0, {'broken': .4, 'thick': 1.0, 'kind': 'round', 'holes': {'s': [(.5, 0, 5.2, 6.6)], 'n': [(.5, 0, 5.2, 6.6)], 'w': [(.5, 0, 4.6, 6.2)]}}),      # the church of the tenth century, without its dome
         (70.5, 16.0, -7.8, 6.2, 6.2, 10.0, {'roof': 'terrace', 'teeth': True, 'holes': {'s': [(.5, 0, 2.0, 3.4)], 'n': [(.5, 0, 2.0, 3.4)], 'w': [(.5, 6.2, .8, 1.6, 'flat')]}}),            # the gate of the middle ward
         (103.0, 37.0, 80, 12.0, 6.4, 11.5, {'broken': .3, 'kind': 'flat', 'holes': {'s': [(m, z, .9, 1.5) for m in (.25, .75) for z in (2.0, 5.2, 8.2)], 'n': [(m, z, .9, 1.5) for m in (.3, .7) for z in (2.0, 5.2)]}}),      # rooms on four floors on the north-east edge
@@ -1846,77 +1846,70 @@ def saint_hilarion_gate():                           # the gate of the lower war
     return s
 
 
-def saint_hilarion_upper():                          # the upper ward: the royal rooms on two floors (four Gothic windows to the west, counted on photos), the kitchen across the court, the gate below
-    lights = [(m, 5.0, 1.9, 3.2) for m in (.14, .38, .62, .86)]
+def saint_hilarion_upper():                          # the upper ward: the royal rooms, 25 by 6 m on two floors (Wikipedia), with four Gothic windows to the west (counted on photos), and the ruined kitchen north-east of them
+    lights = [(m, 7.6, 1.9, 3.2) for m in (.14, .38, .62, .86)]                                      # the ground floor is 7 m high (Wikipedia), the windows are in the floor above it
     return ruins('saint-hilarion-castle-3', PIECES['saint-hilarion-castle'][1][1], [
-        (-102.0, 76.0, 70, 26.0, 8.0, 9.6, {'broken': .22, 'holes': {'n': lights + [(m, 1.2, .5, 1.6, 'flat') for m in (.26, .5, .74)], 's': [(m, 0, 1.6, 2.9) for m in (.2, .5, .8)] + [(m, 5.2, 1.2, 2.2) for m in (.35, .65)], 'e': [(.5, 5.0, 1.9, 3.2)]}}),
-        (-88.5, 81.0, 70, 9.0, 6.0, 4.4, {'broken': .45, 'holes': {'n': [(.5, 0, 1.4, 2.6)]}}),
-        (-91.0, 59.0, 160, 6.5, 3.4, 6.6, {'roof': 'terrace', 'teeth': True, 'holes': {'s': [(.5, 0, 2.4, 3.8)], 'n': [(.5, 0, 2.4, 3.8)]}})])
+        (-101.0, 76.0, 60, 25.0, 6.0, 12.4, {'broken': .06, 'holes': {'n': lights + [(m, 2.4, .5, 1.6, 'flat') for m in (.26, .5, .74)], 's': [(m, 0, 1.6, 2.9) for m in (.2, .5, .8)] + [(m, 7.6, 1.2, 2.2) for m in (.35, .65)], 'e': [(.5, 7.6, 1.9, 3.2)]}}),
+        (-88.0, 82.0, 60, 9.0, 6.0, 4.4, {'broken': .5, 'holes': {'n': [(.5, 0, 1.4, 2.6)]}})])
 
 
 def saint_hilarion_tower():                          # Prince John's tower, alone on its crag
     return ruins('saint-hilarion-castle-4', PIECES['saint-hilarion-castle'][2][1], [(-76.0, 38.0, 20, 6.6, 6.6, 12.0, {'broken': .2, 'kind': 'flat', 'holes': {'s': [(.5, 7.0, .9, 1.7)], 'e': [(.5, 3.2, .8, 1.5)], 'n': [(.5, 0, 1.3, 2.4, 'pointed')]}})], foot=-10.0)
 
 
-# Buffavento. Seen from above and on photos: a lower group on the south slope (four or five square rooms of one and two floors and a gatehouse below them, reached by steps) and an
-# upper group along the crest (a row of rooms some 60 m long, one larger building with a flat roof at the north-east, one more room at the east end). Walls with battlements; no tower, no dome.
-BUFFA = lambda px, py: (round((px - 450) * .3215, 1), round((450 - py) * .3215 - 6, 1))             # a place read from above, 6 m south so that the rooms lie inside the outline of OpenStreetMap
-def buffavento():                                    # the lower group
+# Buffavento. Seen from above and on photos, and read on the page of its source: a lower ward on the south slope (a building of two floors in the west, a room that kept its flat roof,
+# two or three ruined rooms behind the gate) with the gate below it in a tower of two floors with a pointed arch; an upper ward along the crest (a row of ruined rooms some 50 m long,
+# one room with a flat roof) and, at its east end, a short tower. No dome. The satellite picture lies some 6 m north of the outline of OpenStreetMap here (a mountain is shown
+# from the side): every place read from it was moved 6 m south, to where the outline is.
+def buffavento():                                    # the lower ward
     return ruins('buffavento-castle', STAND['buffavento-castle'], [
-        (*BUFFA(328, 455), 84, 12.5, 10.0, 5.6, {'broken': .4, 'holes': {'s': [(.5, 0, 1.4, 2.6)], 'e': [(.5, 2.4, .8, 1.5, 'flat')]}}),
-        (*BUFFA(380, 460), -6, 9.4, 9.0, 7.4, {'roof': 'terrace', 'teeth': True, 'holes': {'s': [(.5, 0, 1.5, 2.7), (.25, 4.4, .8, 1.5, 'flat'), (.75, 4.4, .8, 1.5, 'flat')], 'w': [(.5, 4.4, .8, 1.5, 'flat')]}}),
-        (*BUFFA(432, 482), -20, 8.0, 10.5, 5.4, {'broken': .35, 'holes': {'s': [(.5, 0, 1.4, 2.5)]}}),
-        (*BUFFA(463, 490), -12, 10.5, 9.0, 4.8, {'broken': .5, 'holes': {'s': [(.3, 1.6, .8, 1.5, 'flat')]}})])
+        (-36.0, -9.0, 20, 11.0, 10.0, 7.8, {'broken': .25, 'kind': 'flat', 'holes': {'s': [(.5, 0, 1.4, 2.6, 'pointed')] + [(m, 4.6, .8, 1.5) for m in (.25, .75)], 'e': [(.5, 4.6, .8, 1.5)], 'w': [(.5, 1.6, .8, 1.5)]}}),
+        (-22.5, -8.5, -5, 9.0, 11.0, 5.6, {'roof': 'terrace', 'holes': {'s': [(.5, 0, 1.5, 2.7)], 'w': [(.5, 2.4, .8, 1.5, 'flat')]}}),
+        (-16.5, -16.0, -5, 6.0, 8.0, 4.4, {'broken': .4, 'holes': {'s': [(.5, 0, 1.3, 2.4)]}}),
+        (-1.0, -18.0, -10, 13.0, 9.0, 4.8, {'broken': .5, 'holes': {'s': [(.3, 1.6, .8, 1.5, 'flat')]}})])
 
 
-def buffavento_gate():
-    return ruins('buffavento-castle-2', PIECES['buffavento-castle'][0][1], [(*BUFFA(402, 545), -8, 10.5, 8.0, 5.6, {'roof': 'vault', 'holes': {'s': [(.5, 0, 2.0, 3.3)], 'n': [(.5, 0, 2.0, 3.3)]}})])
+def buffavento_gate():                               # the gate tower: two floors, a pointed arch
+    return ruins('buffavento-castle-2', PIECES['buffavento-castle'][0][1], [(-14.0, -38.0, -8, 8.0, 7.0, 8.0, {'broken': .25, 'holes': {'s': [(.5, 0, 2.0, 3.4), (.25, 5.0, .7, 1.4, 'flat'), (.75, 5.0, .7, 1.4, 'flat')], 'n': [(.5, 0, 2.0, 3.4)]}})])
 
 
 def buffavento_upper():                              # the row of rooms along the crest
     return ruins('buffavento-castle-3', PIECES['buffavento-castle'][1][1], [
-        (*BUFFA(340, 365), 4, 12.0, 9.0, 5.0, {'broken': .45, 'holes': {'s': [(.5, 0, 1.4, 2.5)]}}),
-        (*BUFFA(415, 360), 2, 34.0, 6.2, 5.6, {'broken': .35, 'holes': {'s': [(m, 0, 1.4, 2.5) for m in (.15, .5, .85)] + [(m, 2.6, .7, 1.4, 'flat') for m in (.32, .68)]}}),
-        (*BUFFA(485, 358), 2, 9.0, 8.0, 6.6, {'roof': 'terrace', 'teeth': True, 'holes': {'s': [(.5, 0, 1.4, 2.6)], 'e': [(.5, 3.6, .8, 1.5, 'flat')]}})])
+        (-31.0, 22.0, 2, 18.0, 8.0, 5.0, {'broken': .45, 'holes': {'s': [(m, 0, 1.4, 2.5) for m in (.3, .7)]}}),
+        (-3.0, 23.0, 2, 18.0, 6.0, 5.2, {'broken': .35, 'holes': {'s': [(m, 0, 1.4, 2.5) for m in (.2, .8)] + [(.5, 2.6, .7, 1.4, 'flat')]}}),
+        (11.0, 23.0, 2, 8.0, 8.0, 6.0, {'roof': 'terrace', 'holes': {'s': [(.5, 0, 1.4, 2.6)], 'e': [(.5, 3.2, .8, 1.5, 'flat')]}})])
 
 
-def buffavento_top():                                # the highest building and the room at the east end
+def buffavento_top():                                # the east end of the upper ward: ruined rooms and the short tower
     return ruins('buffavento-castle-4', PIECES['buffavento-castle'][2][1], [
-        (*BUFFA(517, 328), 28, 13.0, 10.5, 7.0, {'roof': 'terrace', 'teeth': True, 'holes': {'s': [(.3, 0, 1.5, 2.7), (.7, 3.8, .9, 1.6, 'flat')], 'e': [(.5, 3.8, .9, 1.6, 'flat')], 'n': [(.5, 3.8, .9, 1.6, 'flat')]}}),
-        (*BUFFA(588, 380), 0, 17.0, 6.0, 4.4, {'broken': .5, 'holes': {'s': [(.3, 0, 1.3, 2.4)]}})])
+        (28.0, 25.0, -30, 10.0, 12.0, 5.0, {'broken': .5, 'holes': {'s': [(.5, 0, 1.4, 2.5)]}}),
+        (46.0, 16.5, 4, 12.0, 6.0, 5.6, {'roof': 'terrace', 'teeth': True, 'holes': {'s': [(.3, 0, 1.4, 2.6)], 'e': [(.5, 2.6, .8, 1.5, 'flat')]}})])
 
 
-# Kantara. Seen from above and on photos: the gate in the north-east between two towers; a tall horseshoe tower at the south-east (some 12 m, the tallest part), a long straight
-# range with battlements along the south (the vaulted barracks, about 28 m), rooms along the north, a walled yard at the north-west, a square building at the far south-west end, and
-# one small room with a Gothic window on the summit. No dome.
-KANT = lambda px, py: (round((px - 450) * .3215, 1), round((450 - py) * .3215, 1))
-def kantara():                                       # the south-east tower and the rooms behind it
-    s = ruins('kantara-castle', (0, 0), [
-        (*KANT(462, 458), 0, 9.0, 12.0, 9.6, {'roof': 'terrace', 'teeth': True, 'kind': 'flat', 'holes': {'w': [(.5, 0, 1.4, 2.6, 'pointed')], 'n': [(.5, 5.6, .8, 1.5)]}}),
-        (*KANT(440, 490), 20, 9.0, 9.5, 6.0, {'roof': 'terrace', 'holes': {'n': [(.5, 0, 1.4, 2.6)], 'w': [(.5, 2.8, .8, 1.5, 'flat')]}})],
-        towers=[(KANT(476, 458)[0] + 2.2, KANT(476, 458)[1], 6.0, 12.0, {'start': -90, 'sweep': 180, 'corners': 10})])
+# Kantara. Seen from above and on photos, and read on the page of its source: the way in from the east through a barbican with two towers of its own; north of the gate a tall
+# horseshoe tower, the tallest part (drawn 12 m); south of the gate a rectangular keep with a vault and a window in the middle of its north wall; a long range with battlements along
+# the south-east (the barracks, about 24 m); rooms along the north wall; a walled yard at the north-west; one small room on the summit. No dome. A large flat roof 60 m south-west
+# of all this is left out: the page of the source says that the largest cistern stood outside the walls, and it may be that.
+def kantara():                                       # the horseshoe tower, the barbican and the rooms along the north wall: the file that carries the name
+    o = STAND['kantara-castle']; a, b = (16.0, 24.0), (20.0, 31.0)
+    s = ruins('kantara-castle', o, [(26.0, 45.0, 0, 6.0, 11.0, 10.0, {'roof': 'terrace', 'teeth': True, 'kind': 'flat', 'holes': {'w': [(.5, 0, 1.4, 2.6, 'pointed')], 's': [(.5, 6.0, .8, 1.5)]}}),
+                                     (5.0, 35.0, 31, 22.0, 6.0, 5.2, {'broken': .4, 'holes': {'s': [(m, 0, 1.4, 2.5) for m in (.2, .5, .8)]}})],
+              towers=[(29.0, 45.0, 5.5, 12.0, {'start': -90, 'sweep': 180, 'corners': 10}), (*a, 3.2, 8.0, {'corners': 10}), (*b, 3.2, 8.0, {'corners': 10})])
+    p, q = (b[0] - o[0], b[1] - o[1]), (a[0] - o[0], a[1] - o[1]); n = math.dist(p, q)                # the gate between the two towers looks east
+    s.slab(p, q, [(0, -8), (n, -8), (n, 6.0), (0, 6.0)], 'old', 1.4, [opening(n / 2, 0, 2.2, 3.6)]); s.merlons([p, q], 6.0, 'old', 1.0, 1.0, .5, .9, closed=False, inside=.1)
     return s
 
 
-def kantara_gate():                                  # the gate between its two towers, and the rooms along the north wall
-    o = PIECES['kantara-castle'][0][1]; a, b = KANT(522, 300), KANT(556, 326)
-    s = ruins('kantara-castle-2', o, [(*KANT(478, 362), 20, 26.0, 7.0, 5.4, {'broken': .4, 'holes': {'s': [(m, 0, 1.4, 2.5) for m in (.2, .5, .8)]}})],
-              towers=[(*a, 4.2, 9.0), (*b, 4.2, 9.0)])
-    p, q = (a[0] - o[0], a[1] - o[1]), (b[0] - o[0], b[1] - o[1]); n = math.dist(p, q)
-    s.slab(p, q, [(0, -8), (n, -8), (n, 6.6), (0, 6.6)], 'old', 1.4, [opening(n / 2, 0, 2.4, 3.8)]); s.merlons([p, q], 6.6, 'old', 1.2, 1.0, .5, 1.1, closed=False, inside=.1)
-    return s
+def kantara_keep():
+    return ruins('kantara-castle-2', PIECES['kantara-castle'][0][1], [(8.0, -6.0, 0, 12.0, 8.0, 9.6, {'roof': 'terrace', 'teeth': True, 'holes': {'n': [(.5, 4.0, 1.4, 2.4)], 'w': [(.5, 0, 1.4, 2.6)], 's': [(m, 5.0, .5, 1.6, 'flat') for m in (.25, .75)]}})])
 
 
-def kantara_barracks():                              # the long range along the south: slits to the outside, doors to the yard
-    return ruins('kantara-castle-3', PIECES['kantara-castle'][1][1], [(*KANT(443, 567), 53.7, 28.0, 8.0, 6.6, {'roof': 'terrace', 'teeth': True, 'holes': {'s': [(m, 2.4, .5, 1.6, 'flat') for m in row(0, 1, 6)], 'n': [(m, 0, 1.4, 2.6) for m in row(0, 1, 4)]}})])
+def kantara_barracks():                              # the long range along the south-east: slits to the outside, doors to the yard
+    return ruins('kantara-castle-3', PIECES['kantara-castle'][1][1], [(-7.0, -29.0, 68, 24.0, 7.0, 6.6, {'roof': 'terrace', 'teeth': True, 'holes': {'s': [(m, 2.4, .5, 1.6, 'flat') for m in row(0, 1, 6)], 'n': [(m, 0, 1.4, 2.6) for m in row(0, 1, 4)]}})])
 
 
-def kantara_west():                                  # the building at the south-west end, and the room on the summit
-    return ruins('kantara-castle-4', PIECES['kantara-castle'][2][1], [(*KANT(163, 670), 112, 25.0, 15.0, 5.6, {'broken': .35, 'holes': {'s': [(m, 0, 1.4, 2.6) for m in (.3, .7)], 'n': [(m, 2.4, .7, 1.5, 'flat') for m in (.25, .5, .75)]}})])
-
-
-def kantara_summit():
-    return ruins('kantara-castle-5', PIECES['kantara-castle'][3][1], [(*KANT(365, 540), 30, 6.5, 5.0, 5.2, {'broken': .3, 'holes': {'n': [(.5, 1.4, 1.5, 2.6)], 's': [(.5, 0, 1.2, 2.4)]}})])
+def kantara_summit():                                # the room on the summit
+    return ruins('kantara-castle-4', PIECES['kantara-castle'][2][1], [(-27.0, -25.0, 30, 6.5, 5.0, 5.2, {'broken': .3, 'holes': {'n': [(.5, 1.4, 1.5, 2.6)], 's': [(.5, 0, 1.2, 2.4)]}})])
 
 
 # Bellapais Abbey. Counted on photos, from above and on the plan of 1918: a cloister with arcades on all four sides (18 pointed arches: 5 north, 5 south, 4 east, 4 west) and four
@@ -2030,37 +2023,38 @@ def look_of(s):
     return L()
 
 
-STAND = {'saint-hilarion-castle': (84.0, 26.0), 'buffavento-castle': BUFFA(398, 470)}               # where the file that carries the name stands, if not at the pin
+STAND = {'saint-hilarion-castle': (84.0, 26.0), 'buffavento-castle': (-22.0, -12.0), 'kantara-castle': (20.0, 36.0)}               # where the file that carries the name stands, if not at the pin
 PIECES = {'saint-hilarion-castle': [('saint-hilarion-castle-2', (75.0, -72.0)), ('saint-hilarion-castle-3', (-98.0, 74.0)), ('saint-hilarion-castle-4', (-76.0, 38.0))],
-          'buffavento-castle': [('buffavento-castle-2', BUFFA(402, 545)), ('buffavento-castle-3', BUFFA(410, 362)), ('buffavento-castle-4', BUFFA(535, 345))],
-          'kantara-castle': [('kantara-castle-2', KANT(520, 335)), ('kantara-castle-3', KANT(443, 567)), ('kantara-castle-4', KANT(163, 670)), ('kantara-castle-5', KANT(365, 540))]}
+          'buffavento-castle': [('buffavento-castle-2', (-14.0, -38.0)), ('buffavento-castle-3', (-8.0, 23.0)), ('buffavento-castle-4', (37.0, 21.0))],
+          'kantara-castle': [('kantara-castle-2', (8.0, -6.0)), ('kantara-castle-3', (-7.0, -29.0)), ('kantara-castle-4', (-27.0, -25.0))]}
 CASTLE = {  # walls that follow the ground: (what, height, thickness, line) and towers on them: (what, height, radius, place)
-    'saint-hilarion-castle': [('wall', 5.5, 1.7, HILARION_WALLS[k]) for k in ('south', 'west', 'gate', 'east')] + [('ruin', 3.6, 1.4, HILARION_WALLS['upper'])]
+    'saint-hilarion-castle': [('wall', 5.5, 1.7, HILARION_WALLS[k]) for k in ('south', 'west', 'gate', 'east')] + [('ruin', 3.6, 1.4, HILARION_WALLS['upper'])]       # the wall of the upper ward is 1.4 m thick (Wikipedia)
                              + [('tower', 8.0, 3.6, p) for p in ((-9.3, -84.1), (-15.2, -51.5), (-21.1, -19.0), (-25.0, 6.4), (-37.1, 15.9), (23.3, -93.1), (45.5, -82.2), (106.5, -48.0), (114.4, -2.8))],
-    'kantara-castle': [('wall', 5.0, 1.5, [KANT(556, 326), KANT(520, 400), KANT(490, 440)]), ('wall', 5.0, 1.5, [KANT(476, 480), KANT(470, 528)]),
-                       ('wall', 4.4, 1.5, [KANT(415, 605), KANT(350, 600), KANT(300, 615), KANT(200, 650)]), ('ruin', 3.2, 1.3, [KANT(330, 425), KANT(210, 440), KANT(215, 500), KANT(325, 520)]),
-                       ('wall', 4.4, 1.5, [KANT(522, 300), KANT(440, 335), KANT(400, 370), KANT(330, 425)])],
+    'kantara-castle': [('wall', 5.0, 1.5, [(26.5, 40.0), (20.0, 31.0)]), ('wall', 5.0, 1.5, [(16.0, 24.0), (14.0, 10.0), (13.0, -2.0)]), ('wall', 5.0, 1.5, [(6.0, -10.0), (0.0, -18.0)]),
+                       ('wall', 4.4, 1.5, [(-12.0, -40.0), (-27.0, -43.0), (-48.0, -48.0)]), ('ruin', 3.2, 1.3, [(-40.0, 8.0), (-78.0, 2.0), (-76.0, -15.0), (-45.0, -20.0)]),
+                       ('wall', 4.4, 1.5, [(16.0, 40.0), (-5.0, 30.0), (-16.0, 25.0), (-40.0, 8.0)])],
 }
 
 
 # ---------- task L5: what the lists above need to know ----------
 LANDMARKS.update({'saint-hilarion-castle': saint_hilarion, 'saint-hilarion-castle-2': saint_hilarion_gate, 'saint-hilarion-castle-3': saint_hilarion_upper, 'saint-hilarion-castle-4': saint_hilarion_tower,
                   'buffavento-castle': buffavento, 'buffavento-castle-2': buffavento_gate, 'buffavento-castle-3': buffavento_upper, 'buffavento-castle-4': buffavento_top,
-                  'kantara-castle': kantara, 'kantara-castle-2': kantara_gate, 'kantara-castle-3': kantara_barracks, 'kantara-castle-4': kantara_west, 'kantara-castle-5': kantara_summit})
+                  'kantara-castle': kantara, 'kantara-castle-2': kantara_keep, 'kantara-castle-3': kantara_barracks, 'kantara-castle-4': kantara_summit})
 BY_EYE = 'Lit windows are made up'
 INFO.update({
     'saint-hilarion-castle': ('Saint Hilarion Castle', 'Κάστρο του Αγίου Ιλαρίωνα', 'Saint Hilarion Kalesi', 'Castle in three wards on a rock of the Kyrenia mountains', 11.5,
-                              'Site 211 by 220 m, the walls of the lower ward, the hall and the gatehouse (OpenStreetMap). The summit is 732 m above the sea (Wikipedia)',
-                              'all heights of walls and rooms (the tallest is drawn 11.5 m high); the nine wall towers and where they stand; the place of the church, of the royal rooms, of the kitchen and of Prince John\'s tower, by eye from above; windows and doors, from photos. The model is in four pieces, so that each stands on the rock where it is', WIKI + 'Saint_Hilarion_Castle'),
-    'buffavento-castle': ('Buffavento Castle', 'Κάστρο Βουφαβέντο', 'Bufavento Kalesi', 'Ruined castle on a peak of the Kyrenia mountains, in a lower and an upper group of rooms', 8.4,
-                          'Site 110 by 97 m (OpenStreetMap), about 950 m above the sea (Wikipedia)',
-                          'everything but the site: the place and size of each room, by eye from above; all heights (5 to 8 m); which rooms kept a roof; doors and windows. The model is in four pieces, so that each stands on the rock where it is', WIKI + 'Buffavento_Castle'),
+                              'Site 211 by 220 m, the walls of the lower ward, the hall and the gatehouse (OpenStreetMap). The royal rooms are 25 m long and 6 m wide, their ground floor is 7 m high, and the wall of the upper ward is 1.4 m thick (Wikipedia)',
+                              'all other heights of walls and rooms (the royal rooms are drawn 12.4 m high, the walls of the lower ward 5.5 m); the nine wall towers and where they stand; the place of the church, of the royal rooms, of the kitchen and of Prince John\'s tower, by eye from above; windows and doors, from photos. The model is in four pieces, so that each stands on the rock where it is', WIKI + 'Saint_Hilarion_Castle'),
+    'buffavento-castle': ('Buffavento Castle', 'Κάστρο Βουφαβέντο', 'Bufavento Kalesi', 'Ruined castle on a peak of the Kyrenia mountains, in a lower and an upper ward', 7.8,
+                          'Site 110 by 97 m (OpenStreetMap), 960 m above the sea. The gate is in a rectangular tower of two floors with a pointed arch, and a building of two floors stands west of it (Wikipedia)',
+                          'the place and size of each room, by eye from above, moved 6 m south to fit the outline; all heights (4 to 8 m); which rooms kept a roof; doors and windows. The model is in four pieces, so that each stands on the rock where it is', WIKI + 'Buffavento_Castle'),
     'kantara-castle': ('Kantara Castle', 'Κάστρο της Καντάρας', 'Kantara Kalesi', 'Castle on a rock at the eastern end of the Kyrenia mountains', 13,
-                       'Site 99 by 49 m in OpenStreetMap, which draws only its eastern part. The castle stands about 630 m above the sea (Wikipedia)',
-                       'everything but the place: walls, towers and rooms were placed by eye from above, over some 150 m from the gate to the south-west end; all heights (the south-east tower 13 m); doors, windows and battlements. The model is in five pieces, so that each stands on the rock where it is', WIKI + 'Kantara_Castle'),
+                       'Its wall encloses 120 by 70 m. A horseshoe tower stands north of the main gate, a rectangular keep south of it (Wikipedia). OpenStreetMap draws a site of 78 by 83 m',
+                       'walls, towers and rooms were placed by eye from above; all heights (the horseshoe tower 13 m with its battlements, the keep 10 m); doors, windows and battlements; the room on the summit, whose place is a guess. The model is in four pieces, so that each stands on the rock where it is', WIKI + 'Kantara_Castle'),
 })
-VIEWS.update({'saint-hilarion-castle': ((.2, -1.0, .8), (-.8, .6, .8)), 'saint-hilarion-castle-3': ((-.9, .45), (.9, -.4)), 'kantara-castle': ((.8, -.6), (-.7, .7))})
-GROUND.update({'kantara-castle': [(-110, -86), (-70, -92), (16, -56), (46, 34), (40, 56), (14, 58), (-46, 16), (-86, 12), (-112, -50)]})   # OpenStreetMap draws the eastern part only: this is the ground of all its pieces, by eye
+VIEWS.update({'saint-hilarion-castle': ((.2, -1.0, .8), (-.8, .6, .8)), 'saint-hilarion-castle-3': ((-.9, .45), (.9, -.4)), 'kantara-castle': ((.9, -.3), (-.7, .7))})
+GROUND.update({'kantara-castle': [(-82, -18), (-52, -54), (-8, -52), (16, -28), (22, -8), (42, 40), (36, 54), (18, 52), (-12, 36), (-44, 14), (-82, 8)],   # OpenStreetMap draws the eastern part only: this is the ground of all its pieces, by eye
+               'buffavento-castle': [(round(x, 1), round(y, 1)) for x, y in grow(anticlockwise(OSM['buffavento-castle']['o'][0]), 6)]})                  # the rooms on the crest stand on the edge of the outline
 
 
 LANDMARKS.update({'bellapais-abbey': bellapais, 'agios-mamas-morphou': agios_mamas_morphou, 'agios-panteleimon-myrtou': agios_panteleimon, 'kanakaria': kanakaria,
@@ -2069,16 +2063,16 @@ INFO.update({
     'bellapais-abbey': ('Bellapais Abbey', 'Αββαείο Μπελαπάις', 'Bellapais Manastırı', 'Ruin of a Gothic monastery above Kyrenia: church, cloister and refectory', 18,
                         'Outline 65 by 55 m, yard 25 by 22 m (OpenStreetMap). The refectory is 30 m long and 10 m wide inside, with six windows to the north and a round one in the east wall (Wikipedia)',
                         'all heights (refectory 11.4 m, church 9.6 m, belfry 18 m, cloister 6.2 m); how deep the walks of the cloister are; the arches, counted on photos and on a plan of 1918; how much of the east and west ranges stands. The forecourt and its gate are left out', WIKI + 'Bellapais_Abbey'),
-    'agios-mamas-morphou': ('Agios Mamas, Morphou', 'Άγιος Μάμας, Μόρφου', 'Aziz Mamas Kilisesi, Güzelyurt', 'Church of the monastery of Saint Mamas in Morphou, with a dome on a high drum', 19,
-                            'Outline 25 by 19 m (OpenStreetMap)', 'all heights (walls 9 m, dome 17 m, bell tower 19 m); that the porch runs along the north and the west, with six and four arches, and that the bell tower stands at the north-east corner, from two photos and from above; windows and doors. ' + BY_EYE, 'https://www.mcw.gov.cy/dmculture/DA/DA.nsf/All/5C63072411078AB9C22572750055D67D?OpenDocument&print'),
-    'agios-panteleimon-myrtou': ('Agios Panteleimon, Myrtou', 'Άγιος Παντελεήμονας, Μύρτου', 'Aziz Panteleimon Manastırı, Çamlıbel', 'Church of the former monastery of Saint Panteleimon', 12,
+    'agios-mamas-morphou': ('Agios Mamas, Morphou', 'Άγιος Μάμας, Μόρφου', 'Aziz Mamas Kilisesi, Güzelyurt', 'Church of the monastery of Saint Mamas in Morphou, with a dome on a high drum', 20.6,
+                            'Outline 25 by 19 m (OpenStreetMap)', 'all heights (walls 9 m, dome 17 m, bell tower 20.6 m); that the porch runs along the north and the west, with six and four arches, and that the bell tower stands at the north-east corner, from two photos and from above; windows and doors. ' + BY_EYE, 'https://www.mcw.gov.cy/dmculture/DA/DA.nsf/All/5C63072411078AB9C22572750055D67D?OpenDocument&print'),
+    'agios-panteleimon-myrtou': ('Agios Panteleimon, Myrtou', 'Άγιος Παντελεήμονας, Μύρτου', 'Aziz Panteleimon Manastırı, Çamlıbel', 'Church of the former monastery of Saint Panteleimon', 13.7,
                                  'Outline 25 by 13 m (OpenStreetMap). A covered walk of pointed arches runs along the south side (Wikipedia)', 'all heights; the number of arches; the place of the belfry, from above; windows and doors. No photo was looked at: it is drawn from the picture from above and from the description. The buildings of the monastery round it are not part of the model. ' + BY_EYE, WIKI + 'St._Panteleimon_Monastery,_Myrtou'),
-    'kanakaria': ('Panagia Kanakaria', 'Παναγία Κανακαριά', 'Kanakarya Kilisesi, Boltaşlı', 'Church with several domes in Lythrangomi', 14,
-                  'Outline 21 by 16 m (OpenStreetMap)', 'all heights (walls 7.6 m, the high dome 14 m); the size and place of the three domes, the narthex and the south porch, from two photos and from above; windows. ' + BY_EYE, 'https://el.wikipedia.org/wiki/%CE%A0%CE%B1%CE%BD%CE%B1%CE%B3%CE%AF%CE%B1_%CE%9A%CE%B1%CE%BD%CE%B1%CE%BA%CE%B1%CF%81%CE%B9%CE%AC'),
-    'apostolos-andreas-monastery': ('Apostolos Andreas Monastery', 'Μονή Αποστόλου Ανδρέα', 'Apostolos Andreas Manastırı', 'Monastery at the tip of the Karpas peninsula: church, belfry, the old chapel towards the sea, a guest house', 16,
-                                    'Outlines of the church with its west block (28 by 42 m), of the building east of it and of one guest house (OpenStreetMap)', 'all heights (church 11 m, belfry 16 m); the arches of the walk and of the guest house, counted on photos; the wooden gallery over the south walk is left out; windows and doors. The other guest houses are not part of the model. ' + BY_EYE, WIKI + 'Apostolos_Andreas_Monastery'),
-    'saint-barnabas-monastery': ('Monastery of Saint Barnabas', 'Μονή Αποστόλου Βαρνάβα', 'St. Barnabas Manastırı ve İkon Müzesi', 'Church with two domes, a bell tower and a yard with rooms on three sides', 16,
-                                 'Outlines of the church (31 by 19 m) and of the west and north wings (OpenStreetMap)', 'all heights (church walls 9.4 m, domes 14 m, bell tower 16 m); the place of the bell tower, from photos; the south wing, which is not in OpenStreetMap: its place and length are from above; the arches of the walks. ' + BY_EYE, WIKI + 'Monastery_of_Saint_Barnabas'),
+    'kanakaria': ('Panagia Kanakaria', 'Παναγία Κανακαριά', 'Kanakarya Kilisesi, Boltaşlı', 'Church with several domes in Lythrangomi', 13.3,
+                  'Outline 21 by 16 m (OpenStreetMap)', 'all heights (walls 7.6 m, the high dome 13.3 m); the size and place of the three domes, the narthex and the south porch, from two photos and from above; windows. ' + BY_EYE, 'https://el.wikipedia.org/wiki/%CE%A0%CE%B1%CE%BD%CE%B1%CE%B3%CE%AF%CE%B1_%CE%9A%CE%B1%CE%BD%CE%B1%CE%BA%CE%B1%CF%81%CE%B9%CE%AC'),
+    'apostolos-andreas-monastery': ('Apostolos Andreas Monastery', 'Μονή Αποστόλου Ανδρέα', 'Apostolos Andreas Manastırı', 'Monastery at the tip of the Karpas peninsula: church, belfry, the old chapel towards the sea, a guest house', 16.3,
+                                    'Outlines of the church with its west block (28 by 42 m), of the building east of it and of one guest house (OpenStreetMap)', 'all heights (church 11 m, belfry 16.3 m); the arches of the walk and of the guest house, counted on photos; the wooden gallery over the south walk is left out; windows and doors. The other guest houses are not part of the model. ' + BY_EYE, WIKI + 'Apostolos_Andreas_Monastery'),
+    'saint-barnabas-monastery': ('Monastery of Saint Barnabas', 'Μονή Αποστόλου Βαρνάβα', 'St. Barnabas Manastırı ve İkon Müzesi', 'Church with two domes, a bell tower and a yard with rooms on three sides', 16.9,
+                                 'Outlines of the church (31 by 19 m) and of the west and north wings (OpenStreetMap)', 'all heights (church walls 9.4 m, domes 14 m, bell tower 16.9 m); the place of the bell tower, from photos; the south wing, which is not in OpenStreetMap: its place and length are from above; the arches of the walks. ' + BY_EYE, WIKI + 'Monastery_of_Saint_Barnabas'),
 })
 VIEWS.update({'bellapais-abbey': ((-.6, -.85), (.5, .9)), 'agios-mamas-morphou': ((-.8, .65), (.7, -.75)), 'saint-barnabas-monastery': ((-.9, -.4, .8), (.6, .8, .8)), 'apostolos-andreas-monastery': ((-.7, -.75, .8), (.9, .3, .8)), 'kanakaria': ((.1, -1.0), (-.8, .6))})
 HIDE.update({'apostolos-andreas-monastery': [part('apostolos-andreas-monastery-2', 'apostolos-andreas-monastery'), part('apostolos-andreas-monastery-3', 'apostolos-andreas-monastery')],
