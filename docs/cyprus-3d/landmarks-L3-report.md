@@ -39,7 +39,12 @@ Together the sixteen new files are 1.2 MB. The Venetian Column (124 KB, from M6)
 
 ## Looked at
 - **In Blender:** each model from two sides, and again after each change.
-- **On the real map** (`tests/cyprus-3d/looks.js`): LOOKS
+- **On the real map** (`tests/cyprus-3d/looks.js`): each of the fifteen, the two small extras and the square with the column by day from two opposite sides (seen
+  from the south-south-west and from the north-north-east), and at night from one. The market by day from three sides, with Aziziye Tekke beside it. On these
+  pictures every model stands on its outline and on the ground, turned the right way (the columns of the post office look north to the courts, the arcades of the
+  two court buildings look south, the eaves of the Eaved House hang over the street). No plain house of the map stands inside a model, and no neighbour is gone:
+  the trees of the park at Samanbahçe stay, the yard of the Law Office is open, Aziziye Tekke stands in its notch outside the market. At night windows are lit and
+  no model is a dark block.
 - **Beside photos:** the pictures of the models were laid next to thumbnails from Wikimedia Commons (looked at and thrown away) and to the satellite
   picture. The worst differences that were mended: the eaves of the Eaved House stood on the wrong wall; the front of the post office with its columns was on the
   south wall and faces north now; the roof of the Law Office covered its yard; the roof of the Evkaf building had a step; the outline of the market took in Aziziye Tekke.
@@ -105,7 +110,8 @@ northern part of Nicosia", "UN buffer zone", "the Turkish Cypriot post" and "the
   market, the yard of the Law Office.
 - **The page of the post** and the page of the Law Office: closed to robots, or not reachable from here.
 - **A reader of Greek and of Turkish** for the names.
-NIGHT
+- **The night from the second side**, and the market at night: by day every model was looked at from two sides, at night from one, and the market by day only.
+- **One picture** of the second round lacked something that the map had not sent in time (the browser said "connection timed out" once); the models stood on it.
 
 ## The three that the owner should look at first
 1. **Law Courts and Law Office** on Sarayönü: is the tower on the right pin, and which wing is the Law Office?
@@ -113,4 +119,19 @@ NIGHT
 3. **Samanbahçe:** sixteen rows read from above. Do the rows, the lanes and the fountain lie where they are?
 
 ## Checks
-CHECKS
+| Command | What it printed |
+|---|---|
+| `for f in $(find 3d -name '*.js'); do node --check "$f"; done` | nothing, exit 0 |
+| `node tests/cyprus-3d/test.js landmark` | `22 of 22 passed` |
+| `python3 tools/landmarks/places.py --offline` | `91 landmarks, 4 tours, 1 stops that are not landmarks, 65 landmarks with a model`, exit 0 |
+| `python3 tools/landmarks/places.py` (with the network, once) | the table of all pins, no line "WRONG", exit 0. Farthest from Wikidata among the new ones: Law Courts 49 m (see "not sure", 1), Evkaf building 27 m |
+| `python3 tools/landmarks/owner.py L3` | `L3: 15 of 15 stand`, `nothing is missing` |
+| `blender/bin/python tests/cyprus-3d/kinds-test.py` | first `11 of 12 kinds passed`: two made-up buildings of the new kind `civic` had the same proportions. The kind now lets the name choose the height of the roof where none is given (the models that stand all give one, so none changed). Then `12 of 12 kinds passed` |
+| `bash tests/cyprus-3d/run.sh` | twice. First, while two other browsers took pictures: `139 of 141 passed`. Second, alone: `12 of 12 kinds passed`, `140 of 141 passed`. See below. The collector's test, which the run did not reach: `test_cyprus3d: ok` |
+
+Two tests failed in those runs:
+- `search: a line is found before the layer is on …` failed in the first run, and rightly: the word "plateia" now finds the bus stop of the test and also the new pin
+  "Sarayönü Square and the Venetian Column", whose Greek name begins with "Πλατεία". The exact list in the test got that second line, as task L2 did for Kyrenia Gate.
+  Nothing was loosened. It passed in the second run.
+- `cars: many on busy roads and few on a quiet one …` failed in both full runs at "the row counts them" and passed three of three times alone. Task L1 met the same
+  (`landmarks-L1-report.md`): the test reads the number of cars in two steps. It was not touched, and nothing of this task touches the cars. **It is still open.**
