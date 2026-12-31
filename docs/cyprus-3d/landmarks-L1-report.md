@@ -60,8 +60,8 @@ model back and counted on the map not resting meanwhile: that failed once in a f
 The whole suite (`bash tests/cyprus-3d/run.sh`) ran three times on 31 December: 140 of 140 before this fault was known; then 140 of 141, where the first form
 of the new test failed; then 140 of 141 with the new test passing, where `cars: many on busy roads ...` failed once at "the row counts them". That test reads
 the number of cars in two steps, was not touched, and passed three of three times alone afterwards. With two runs of the landmark tests at the same time (four
-browsers) `a landmark with a model ...` failed once at "without the models the pin stands on the ground", a wait of 8 seconds for a picture; alone and in the
-task's check it passed every time.
+browsers) `a landmark with a model ...` failed once at "without the models the pin stands on the ground", a wait of 8 seconds for a picture; in the
+task's check, run alone, it passed four of four times after the fix.
 
 ## Names and places I am not sure of
 - **Kasteliotissa**: the Turkish name "Kastelyotissa" is a transliteration of mine. Wikidata (Q79247546) has no Turkish label.
