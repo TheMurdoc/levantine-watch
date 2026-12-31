@@ -27,6 +27,7 @@ MADE = {
     'house': ((6, 12), lambda name: kinds.house(box(13, 17, 15), name, street='s')),
     'mansion': ((6, 18), lambda name: kinds.mansion([(-11, -8), (11, -8), (11, 8), (5, 8), (5, -2), (-5, -2.4), (-5, 8), (-11, 8)], name, street='s', yard=(0, 4), door=.4)),
     'office': ((8, 25), lambda name: kinds.office(bent(30, 18, -4), name, front='s')),
+    'civic': ((8, 30), lambda name: kinds.civic(bent(36, 30, 5), name, hole=box(18, 12, 5), arcade=('s',), inner='arcade', ridge=4.0, doors=(('n', .5, 'round'),))),
     'tower': ((160, 20), lambda name: kinds.tower(box(25, 21, 30), name, 37, 170, curved=2, belly=lambda t: .82 + .5 * t - .78 * t * t, slant=6, top=None)),
     'block': ((95, 30), lambda name: kinds.tower(bent(34, 20, -12), name, 24, 100, pattern='stagger', top='garden')),
     'watchtower': ((11, 5), lambda name: kinds.watchtower(box(7, 6, 10), name, 12, top='battlements')),
