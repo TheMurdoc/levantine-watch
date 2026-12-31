@@ -147,7 +147,10 @@ sources:
     urls: [https://api.open-meteo.com/v1/forecast, https://marine-api.open-meteo.com/v1/marine, https://air-quality-api.open-meteo.com/v1/air-quality]
     terms: https://open-meteo.com/en/terms
     limits: no key; not for commercial use; under 10,000 calls a day, 5,000 an hour, 600 a minute. Each place in a request counts as one call
-    credit: "Weather: Open-Meteo, CC BY 4.0, with a link"
+    credit: >-
+      Weather: Open-Meteo, CC BY 4.0, with a link. Air: CAMS ENSEMBLE (https://open-meteo.com/en/docs/air-quality-api).
+      Marine forecast providers: Météo-France, E.U. Copernicus Marine Service, ECMWF, NOAA NCEP and DWD
+      (https://open-meteo.com/en/docs/marine-weather-api). The provider list credits the API's forecast sources, not a model identification for each cell.
     where: >-
       cyprus-3d.html (`loadWeather`): the model's value for now, for the places without a fresh reading, with the dashboard data every five minutes.
       3d/forecast.js (task M4): hourly values for the next 28 hours, asked only after somebody opens the slider "+24 h", then at most once in 30 minutes and never while the

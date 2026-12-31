@@ -44,4 +44,9 @@ Nobody has seen it on a laptop's graphics chip or on a phone yet.
 - The forecast of PM10 is in the line only; the air quality layer keeps its measured values, and its row says how old they are.
 - No arrow for the direction of the waves on the map: the card and the line say it.
 - An answer is not kept over a reload of the page: a visitor who reloads and opens the slider again asks again.
-- With reduced motion no rain falls on an hour of the slider. The page's own `wet()` for the rain of now does not ask about reduced motion; that was so before and is unchanged.
+
+## Review, 31 December 2026
+- Reduced motion suppresses rain at "Now" too. When neither a fresh station nor a current model is available, the old reading is no longer drawn as a model.
+- Empty or expired replies count as failures. If the last weather answer has no usable hours left, play stops and the clock returns to the present.
+- The search results name the forecast hour. A label fading out cannot open a different place at its old index. Without a wind direction there is no forecast arrow.
+- The map credits include CAMS ENSEMBLE and marine providers; see the links in `sources.yaml`.

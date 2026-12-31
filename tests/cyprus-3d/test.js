@@ -1583,7 +1583,7 @@ T('forecast: a dry night. The labels, the row, the cards and the line say "forec
   await hourOf(page, 4); t = await cardText(page); assert.match(t, /forecast for Fri 23:00/, 'an open card goes with the slider'); assert.match(t, /\b11 °C/);
   await page.evaluate(() => CARDS.weather(LAYERS.weather.items.find(x => x.name === 'Sea off Kyrenia'))); t = await cardText(page);
   assert.match(t, /Sea: forecast for Fri 23:00, from a wave model/); assert.match(t, /0\.8 m from north\b/); assert.match(t, /5\.1 s/); assert.match(t, /18\.3 °C/); assert.match(t, /35\.38° N, 33\.32° E/); assert.match(t, /Not for navigation/);
-  assert.deepEqual(await page.evaluate(() => LAYERS.weather.items.filter(x => /Athalassa|Sea off Kyrenia/.test(x.name)).map(x => FINDS.weather.kind(x))), ['Weather, forecast from a model', 'Sea, forecast from a wave model']);
+  assert.deepEqual(await page.evaluate(() => LAYERS.weather.items.filter(x => /Athalassa|Sea off Kyrenia/.test(x.name)).map(x => FINDS.weather.kind(x))), ['Weather, forecast from a model, Fri 23:00', 'Sea, forecast from a wave model, Fri 23:00']);
   assert.deepEqual(await page.evaluate(() => [LAYERS.cars.now(), LAYERS.buses.now()]), Array(2).fill(Date.parse('2027-01-15T21:00:00Z')), 'the cars and the buses follow the hour');
   await page.click('#card .close'); await jump(page, KYRENIA); await page.waitForFunction(() => /near Kyrenia$/.test(LAYERS.weather.forecast.text), null, {timeout: 5000});
   assert.equal((await sky(page)).text, 'Forecast Fri 23:00: 11 °C · wind 12 kn (Beaufort 4) from north-west · no rain · cloud 20 % · PM10 22 µg/m³ · waves 0.8 m from north · near Kyrenia');
@@ -1613,10 +1613,60 @@ T('forecast: a dust day is a warm haze, stronger with more PM10, and "Now" gives
   await hourOf(page, 11); await page.evaluate(() => { const real = lightNow; lightNow = () => 'day'; window.realLight = real; LAYERS.weather.forecast.set(10); LAYERS.weather.forecast.set(11); }); s = await sky(page); assert.equal(s.haze, 1); assert.notEqual(s.fog.color, night, 'dust by day has the colour of dust by night');
   await page.evaluate(() => { lightNow = window.realLight; }); await page.click('#forecast .now'); s = await sky(page); assert.equal(s.hour, 0); assert.equal(s.haze, 0); assert.deepEqual([s.fog.color, s.fog.range], ['#ffffff', [2, 12]], 'the sky of before is back');
 });
+const expired = {};
+T('forecast review: a failed refresh after the last usable hour restores the present', weatherOf({}, expired), async page => {
+  await sliderOpen(page); await hourOf(page, 5);
+  expired.down = ['weather', 'air', 'sea']; await later(page, expired, 29 * 60); await tab(page, false);
+  await page.waitForFunction(() => /could not be loaded/.test(LAYERS.weather.forecast.text), null, {timeout: 5000});
+  const s = await sky(page); assert.deepEqual([s.hour, s.shown], [0, null]);
+});
+T('forecast review: empty hours are not a working forecast', {...weatherOf(), forecast: (_, q) => sample.forecast(q, EVENING).map(() => ({hourly: {time: []}}))}, async page => {
+  await page.click('#forecast-open'); await page.waitForFunction(() => !/Loading/.test(LAYERS.weather.forecast.text));
+  assert.match((await sky(page)).text, /could not be loaded/); assert(await page.isDisabled('#forecast input'));
+});
+T('forecast review: a stale station without a model must not become a model on return', weatherOf({}, {}, {noMeteo: true}), async page => {
+  await sliderOpen(page); await hourOf(page, 1); await later(page, {}, 60);
+  await page.evaluate(() => LAYERS.weather.forecast.set(0));
+  await page.waitForFunction(() => !LAYERS.weather.items.some(s => s.forecast));
+  assert.deepEqual(await page.evaluate(() => LAYERS.weather.items.map(s => s.name)), []);
+});
+T('forecast review: reduced motion also stops rain when returning to Now', weatherOf({}, {}, {calm: true}), async page => {
+  await jump(page, NICOSIA); await page.evaluate(() => { live.weather.stations[0].rain = 1; light('now'); });
+  await sliderOpen(page); await hourOf(page, 2); await hourOf(page, 0);
+  assert.equal((await sky(page)).falls, false);
+});
+T('forecast review: credit the air and marine providers and distinguish current estimates', weatherOf(), async page => {
+  await sliderOpen(page); const now = (await sky(page)).text;
+  await hourOf(page, 5); const credit = await page.innerText('.mapboxgl-ctrl-attrib-inner');
+  assert.match(credit, /CAMS ENSEMBLE/); assert.match(credit, /Copernicus Marine/);
+  assert.match(now, /model/i);
+});
+T('forecast review: a fading sea label cannot open the wrong card after Now', weatherOf(), async page => {
+  await sliderOpen(page); await hourOf(page, 5);
+  await page.evaluate(() => { window.oldWave = map.getSource('forecast-sea').serialize().data.features[0].properties; });
+  await hourOf(page, 0);
+  await page.evaluate(() => {
+    const query = map.queryRenderedFeatures;
+    map.queryRenderedFeatures = () => [{layer: {id: 'forecast-sea'}, properties: window.oldWave}];
+    try { map.fire('click', {point: {x: 600, y: 300}, lngLat: map.getCenter()}); } finally { map.queryRenderedFeatures = query; }
+  });
+  assert(await page.isHidden('#card'));
+});
+T('forecast review: missing wind direction is not an arrow from the north', weatherOf({wind_direction_10m: () => null}), async page => {
+  await sliderOpen(page); await hourOf(page, 5); assert((await page.evaluate(drawnLabels)).every(x => !x.windy));
+});
+T('forecast review: a long Greek and Turkish place name is literal and stays inside the line', weatherOf(), async page => {
+  await jump(page, NICOSIA);
+  await page.evaluate(() => { live.weather.stations[0].name = '<b>Λευκωσία Lefkoşa</b>' + 'ş'.repeat(2000); });
+  await sliderOpen(page); await hourOf(page, 5);
+  assert.match((await sky(page)).text, /<b>Λευκωσία Lefkoşa<\/b>/);
+  assert.equal(await page.locator('#forecast .line b').count(), 0);
+  assert(await page.evaluate(() => $('#forecast').scrollWidth <= $('#forecast').clientWidth));
+});
 const DOWN = {down: ['weather', 'sea', 'air']};
 T('forecast: when Open-Meteo does not answer the page says so, keeps what is measured, and asks again only after 30 minutes', weatherOf({}, DOWN), async page => {
   await jump(page, KYRENIA); await page.click('#forecast-open'); await page.waitForFunction(() => /could not be loaded/.test(LAYERS.weather.forecast.text), null, {timeout: 10000});
-  let s = await sky(page); assert.equal(s.text, 'The forecast could not be loaded. The page asks again after 20:00. The map shows what is measured now.'); assert.equal(await page.isDisabled('#forecast input'), true); assert.equal(await page.isDisabled('#forecast .play'), true);
+  let s = await sky(page); assert.equal(s.text, 'The forecast could not be loaded. The page asks again after 20:00. Current weather: readings where available, model estimates in grey.'); assert.equal(await page.isDisabled('#forecast input'), true); assert.equal(await page.isDisabled('#forecast .play'), true);
   await page.evaluate(() => LAYERS.weather.forecast.set(5)); s = await sky(page); assert.deepEqual([s.hour, s.shown], [0, null]); assert.equal(s.row, 'Weather | 35 min ago | 10'); assert((await page.evaluate(drawnLabels)).every(f => !f.fc));
   await page.click('#forecast .shut'); await page.click('#forecast-open'); await later(page, DOWN, 20); await tab(page, false); await page.waitForTimeout(400); assert.equal(DOWN.asked.length, 3, 'asked again before 30 minutes had passed');
   DOWN.down = ['air', 'sea']; await later(page, DOWN, 11); await tab(page, false); await page.waitForFunction(() => !document.querySelector('#forecast input').disabled, null, {timeout: 10000}); assert.equal(DOWN.asked.length, 6);

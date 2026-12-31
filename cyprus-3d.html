@@ -266,7 +266,7 @@ const MAIN = /^(Nicosia|Limassol|Larnaca Airport|Paphos Airport|Troodos|Polis|Fr
 let model = {};
 const weatherPlaces = () => { const s = live?.weather?.stations || []; return [...s, ...TOWNS.filter(t => t.north || !s.length)]; };
 function weatherData() {
-  const list = weatherPlaces().map(s => { const own = s.t != null && Date.now() - Date.parse(s.at) < 90 * 60000; return {...s, own, now: own || !model[s.name] ? s : model[s.name]}; }).filter(s => s.now.t != null), own = list.filter(s => s.own);
+  const list = weatherPlaces().map(s => { const own = s.t != null && Date.now() - Date.parse(s.at) < 90 * 60000; return {...s, own, now: own ? s : model[s.name]}; }).filter(s => s.now?.t != null), own = list.filter(s => s.own);
   Object.assign(LAYERS.weather, {items: list, at: own.length ? Math.max(...own.map(s => Date.parse(s.at))) : null, note: own.length || !list.length ? undefined : 'model values for now'});
   return [spots('weather', s => ({text: Math.round(s.now.t) + '°', own: s.own, windy: s.now.wind >= 3, rank: s.north || MAIN.test(s.name) ? 0 : 1, way: ((s.now.dir || 0) + 180) % 360}))];
 }
@@ -517,7 +517,7 @@ async function loadWeather() {
 const RAIN = {density: ['interpolate', ['linear'], ['zoom'], 11, 0, 13, .5], intensity: 1, color: '#a8b4c4', opacity: .6, vignette: ['interpolate', ['linear'], ['zoom'], 11, 0, 13, .4], direction: [0, 80], 'droplet-size': [2.2, 16], 'distortion-strength': .5, 'center-thinning': .5};
 let raining = false;
 function wet() {
-  if (shown != null) return;                      // the slider stands on an hour: 3d/forecast.js lets the rain of that hour fall
+  if (calm || shown != null) return;              // the slider stands on an hour: 3d/forecast.js lets the rain of that hour fall
   const c = map.getCenter(), away = s => Math.hypot((s.lon - c.lng) * .82, s.lat - c.lat), s = [...(LAYERS.weather.items || [])].sort((a, b) => away(a) - away(b))[0], now = !!s && LAYERS.weather.on && chosenLight === 'now' && s.now.rain > .1 && away(s) < .25;
   if (ready && now !== raining) { raining = now; try { map.setRain?.(now ? RAIN : null); } catch { /* rain is experimental in Mapbox: the page does without */ } }
 }
@@ -630,7 +630,11 @@ function clicks() {
     const order = [...Object.keys(CARDS).filter(k => !areas.includes(k)), ...areas];         // small things first, areas last
     const box = [[p.x - 6, p.y - 6], [p.x + 6, p.y + 6]], ids = order.flatMap(k => LAYERS[k].on ? LAYERS[k].ids : []).filter(id => map.getLayer(id));
     const found = ids.length ? map.queryRenderedFeatures(box, {layers: ids}) : [];
-    for (const k of order) { const f = found.find(f => LAYERS[k].ids.includes(f.layer.id)); if (f) return [k, f.properties.i]; }
+    for (const k of order) { const f = found.find(f => LAYERS[k].ids.includes(f.layer.id)); if (f) {
+      // While labels fade, the old index can already refer to another station or no item at all.
+      if (k === 'weather' && LAYERS.weather.items[f.properties.i]?.name !== f.properties.name) return;
+      return [k, f.properties.i];
+    } }
   };
   map.on('click', e => { const h = hit(e.point); if (h) CARDS[h[0]](LAYERS[h[0]].items[h[1]]); else $('#card').hidden = true; });
   let due = 0;
@@ -657,7 +661,7 @@ function begin(token) {
   mapboxgl.accessToken = token;
   const {padding, ...first} = camera(PLACES[0]);
   map = new mapboxgl.Map({container: 'map', style: LOOKS[chosenLook][0], config: settings(), ...first, maxBounds: BOUNDS, minZoom: 6, maxPitch: 80,
-    projection: 'mercator', hash: true, antialias: SPARE.smooth, ...(SMALL ? {maxTileCacheSize: SPARE.tiles} : {}), customAttribution: 'Aircraft: adsb.lol. GNSS: Wingbits. Notices: FAA. Sea warnings: SeaLagom. Cameras and roads: <a href="https://www.traffic4cyprus.org.cy/en/" target="_blank" rel="noopener">CyNAP</a>, Waze. Weather: Department of Meteorology, <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Air: <a href="https://www.airquality.dli.mlsi.gov.cy/" target="_blank" rel="noopener">Department of Labour Inspection</a>'});
+    projection: 'mercator', hash: true, antialias: SPARE.smooth, ...(SMALL ? {maxTileCacheSize: SPARE.tiles} : {}), customAttribution: 'Aircraft: adsb.lol. GNSS: Wingbits. Notices: FAA. Sea warnings: SeaLagom. Cameras and roads: <a href="https://www.traffic4cyprus.org.cy/en/" target="_blank" rel="noopener">CyNAP</a>, Waze. Weather: Department of Meteorology, <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Forecast air: <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener">CAMS ENSEMBLE</a>. Marine: <a href="https://open-meteo.com/en/docs/marine-weather-api" target="_blank" rel="noopener">Météo-France, E.U. Copernicus Marine Service, ECMWF, NOAA NCEP, DWD</a>. Air: <a href="https://www.airquality.dli.mlsi.gov.cy/" target="_blank" rel="noopener">Department of Labour Inspection</a>'});
   map.setPadding(padding);
   map.addControl(new mapboxgl.NavigationControl({visualizePitch: true}), 'top-right');
   new ResizeObserver(([e]) => { document.body.style.setProperty('--card-height', e.target.offsetHeight + 'px'); }).observe($('#card'));

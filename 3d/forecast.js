@@ -65,10 +65,16 @@
     if (asking || !F.open || document.hidden || Date.now() - F.asked < ROUND) return;
     asking = true; F.asked = Date.now(); F.rounds++; draw();
     const places = {weather: weatherPlaces().map(({name, lon, lat, north}) => ({name, lon, lat, north})), sea: SEA, air: TOWNS}, kinds = Object.keys(ASK);
-    const answers = await Promise.allSettled(kinds.map(async k => read(await get(`${ASK[k][0]}&latitude=${places[k].map(p => p.lat.toFixed(3))}&longitude=${places[k].map(p => p.lon.toFixed(3))}${TAIL}`), places[k])));
+    const usable = (k, list) => list.some(e => Array.from(e.k.keys()).some(t => t >= timeOf(1) && t <= timeOf(HOURS) && val(e, ASK[k][1], t) != null));
+    const answers = await Promise.allSettled(kinds.map(async k => {
+      const list = read(await get(`${ASK[k][0]}&latitude=${places[k].map(p => p.lat.toFixed(3))}&longitude=${places[k].map(p => p.lon.toFixed(3))}${TAIL}`), places[k]);
+      if (!usable(k, list)) throw Error('no usable hours');
+      return list;
+    }));
     failed = new Set(kinds.filter((k, i) => answers[i].status !== 'fulfilled'));
-    kinds.forEach((k, i) => { if (answers[i].status === 'fulfilled') got[k] = {at: Date.now(), list: answers[i].value}; else if (got[k] && !got[k].list.some(e => val(e, ASK[k][1], timeOf(1)) != null)) got[k] = null; });      // an old answer stays for as long as it has hours ahead
+    kinds.forEach((k, i) => { if (answers[i].status === 'fulfilled') got[k] = {at: Date.now(), list: answers[i].value}; else if (got[k] && !usable(k, got[k].list)) got[k] = null; });
     asking = false;
+    if (!got.weather) { stop(); F.hour = 0; }
     apply(true);
   };
 
@@ -90,7 +96,7 @@
     #forecast .shut{font-size:20px;line-height:1}
     #forecast input{flex:1 1 140px;min-width:0;height:36px;margin:0 4px;accent-color:var(--accent);cursor:pointer}
     #forecast output{flex:none;min-width:12.5em;font:500 13px var(--mono);text-align:center}
-    #forecast .line{order:9;flex:1 1 100%;margin:0;padding:2px 9px 6px;font-size:13px}
+    #forecast .line{order:9;flex:1 1 100%;margin:0;padding:2px 9px 6px;font-size:13px;overflow-wrap:anywhere;max-height:5em;overflow:auto}
     #forecast .line a{white-space:nowrap}
     #places #forecast-open[aria-expanded=true]{background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--accent)}
     @media (min-width:721px){
@@ -114,8 +120,8 @@
 
   const words = () => {
     const t = at(), again = `The page asks again after ${clock(F.asked + ROUND)}.`;
-    if (!got.weather) return asking ? 'Loading the forecast from Open-Meteo' : failed.size ? `The forecast could not be loaded. ${again} The map shows what is measured now.` : '';
-    if (t == null) return 'Now: the map shows what is measured. Move the slider or press play for the forecast of the next 24 hours.';
+    if (!got.weather) return asking ? 'Loading the forecast from Open-Meteo' : failed.size ? `The forecast could not be loaded. ${again} Current weather: readings where available, model estimates in grey.` : '';
+    if (t == null) return 'Now: the map shows what is measured where available, and model estimates in grey. Move the slider or press play for the forecast of the next 24 hours.';
     if (!covered(t)) return `No forecast for ${when(t)}: the last answer does not reach that far. ${again}`;
     const c = map.getCenter(), w = nearest('weather', t, c, REACH), a = nearest('air', t, c, AIRY), s = nearest('sea', t, c, COAST), v = k => val(w, k, t), head = `Forecast ${when(t)}: `;
     if (!w) return head + `no weather place within ${REACH} km of the middle of the map`;
@@ -176,7 +182,7 @@
     const sea = (got.sea?.list || []).filter(e => v(e, 'wave_height') != null).map(e => ({name: e.name, lon: e.lon, lat: e.lat, sea: true, own: false, forecast: t, cell: e.cell,
       now: {high: v(e, 'wave_height'), dir: v(e, 'wave_direction'), period: v(e, 'wave_period'), water: v(e, 'sea_surface_temperature'), at: t}}));
     Object.assign(LAYERS.weather, {items: [...land, ...sea], at: null, note: land.length ? `forecast for ${when(t)}, from Open-Meteo` : `no forecast for ${when(t)}`});
-    return [collection(land.map((s, i) => feature('Point', [s.lon, s.lat], {i, name: s.name, text: Math.round(s.now.t) + '°', fc, own: false, windy: s.now.wind >= 3, rank: s.north || MAIN.test(s.name) ? 0 : 1, way: ((s.now.dir || 0) + 180) % 360}))),
+    return [collection(land.map((s, i) => feature('Point', [s.lon, s.lat], {i, name: s.name, text: Math.round(s.now.t) + '°', fc, own: false, windy: s.now.wind >= 3 && s.now.dir != null, rank: s.north || MAIN.test(s.name) ? 0 : 1, way: ((s.now.dir || 0) + 180) % 360}))),
       collection(sea.map((s, i) => feature('Point', [s.lon, s.lat], {i: land.length + i, name: s.name, text: `waves ${s.now.high.toFixed(1)} m`, fc})))];
   };
   SOURCES.weather.push('forecast-sea'); LAYERS.weather.ids.push('forecast-sea');
@@ -191,7 +197,7 @@
     else present(s);
     carded = [s.name, $('#card .kind')?.textContent];
   };
-  if (FINDS.weather) { const kind = FINDS.weather.kind; FINDS.weather.kind = s => s.sea ? 'Sea, forecast from a wave model' : s.forecast ? 'Weather, forecast from a model' : typeof kind === 'function' ? kind(s) : kind; }
+  if (FINDS.weather) { const kind = FINDS.weather.kind; FINDS.weather.kind = s => s.forecast ? (s.sea ? 'Sea, forecast from a wave model, ' : 'Weather, forecast from a model, ') + when(s.forecast) : typeof kind === 'function' ? kind(s) : kind; }
   /* An open weather card goes with the slider: the same place at the new hour. */
   const follow = () => {
     if (!carded || $('#card').hidden || $('#card h2')?.textContent !== carded[0] || $('#card .kind')?.textContent !== carded[1]) { carded = null; return; }
