@@ -160,6 +160,9 @@ const METRE = 1 / 111320;                         // one metre in degrees of lat
 const SMALL = innerWidth < 720 || Math.min(innerWidth, innerHeight) < 720 && matchMedia('(pointer: coarse)').matches;      // a phone, upright or on its side
 const kept = {get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* storage is blocked: forgotten with the page */ } }};
 let map, ready = false, fresh = !location.hash, live = null, ships = null, chosenLight = 'day', chosenLook = 'miniature', touring = 0;
+/* The hour that the map shows, in milliseconds, or null for the present. The slider of 3d/forecast.js sets it. While it is set, the light is the sun's of that hour whatever
+   was chosen under "Time of day", and that feature, not wet(), says where rain falls. */
+let shown = null;
 
 /* ---------- shapes ---------- */
 const collection = features => ({type: 'FeatureCollection', features});
@@ -401,6 +404,7 @@ function addLayers() {
   const image = (id, data, more) => map.hasImage(id) || map.addImage(id, data, {pixelRatio: 2, ...more});
   image('plane', plane(css('--aircraft'))); image('plane-mil', plane('#c9d65a')); image('ship', boat(css('--ships'), true)); image('ship-still', boat(css('--ships'), false)); image('wind', wind(css('--weather')));
   image('pill', pill(css('--weather')), {stretchX: [[18, 46]], stretchY: [[16, 24]], content: [10, 3, 54, 37]});
+  image('pill-forecast', pill(css('--accent')), {stretchX: [[18, 46]], stretchY: [[16, 24]], content: [10, 3, 54, 37]});      // a forecast never wears the frame of a reading
   image('speed-camera', sign(css('--cameras'), MARKS.camera)); image('cctv', sign('#e6d6ff', MARKS.camera)); image('road-jam', sign('#ff8a3c', MARKS.jam)); image('road-accident', sign('#ff5a5a', MARKS.warning));
   image('road-road_closed', sign('#d8262f', MARKS.closed, '#fff')); image('road-hazard', sign(css('--roads'), MARKS.warning));
   for (const [, ...ids] of Object.values(SOURCES)) ids.forEach(id => map.getSource(id) || map.addSource(id, {type: 'geojson', data: empty}));
@@ -430,8 +434,10 @@ function addLayers() {
     'circle-stroke-color': css('--bg'), 'circle-stroke-width': 1.5, 'circle-emissive-strength': 1}});
   add({id: 'air-text', type: 'symbol', source: 'air', minzoom: 9.5, layout: {'text-field': ['get', 'text'], 'text-size': ['interpolate', ['linear'], ['zoom'], 10, 10, 13, 13], 'text-allow-overlap': true, 'text-ignore-placement': true}, paint: {'text-color': '#14100a', 'text-emissive-strength': 1}});
   add({id: 'weather-wind', type: 'symbol', source: 'weather', minzoom: 9.5, filter: ['get', 'windy'], layout: {'icon-image': 'wind', 'icon-size': .42, 'icon-rotate': ['get', 'way'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true}, paint: {'icon-emissive-strength': 1}});
-  add({id: 'weather', slot: null, type: 'symbol', source: 'weather', filter: ['any', ['==', ['get', 'rank'], 0], ['>=', ['zoom'], 9.3]], layout: {'symbol-sort-key': ['get', 'rank'], 'icon-image': 'pill', 'icon-text-fit': 'both', 'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'], 'text-field': ['step', ['zoom'], ['get', 'text'], 11, ['concat', ['get', 'name'], ' ', ['get', 'text']]], 'text-size': 12.5, 'text-offset': [0, -2.3]},
-    paint: {'text-color': ['case', ['get', 'own'], css('--ink'), css('--dim')], 'text-emissive-strength': 1, 'icon-emissive-strength': 1}});
+  const said = value => ['format', value, {}, ['case', ['has', 'fc'], ['concat', '\n', ['get', 'fc']], ''], {'font-scale': .82}];      // `fc`: the words "forecast 14:00" under a value of 3d/forecast.js
+  add({id: 'weather', slot: null, type: 'symbol', source: 'weather', filter: ['any', ['==', ['get', 'rank'], 0], ['>=', ['zoom'], 9.3]], layout: {'symbol-sort-key': ['get', 'rank'], 'icon-image': ['case', ['has', 'fc'], 'pill-forecast', 'pill'], 'icon-text-fit': 'both', 'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'],
+    'text-field': ['step', ['zoom'], said(['get', 'text']), 11, said(['concat', ['get', 'name'], ' ', ['get', 'text']])], 'text-size': 12.5, 'text-offset': [0, -2.3]},
+    paint: {'text-color': ['case', ['has', 'fc'], css('--accent'), ['get', 'own'], css('--ink'), css('--dim')], 'text-emissive-strength': 1, 'icon-emissive-strength': 1}});
   add({id: 'cameras-dot', type: 'circle', source: 'cameras', maxzoom: 11, paint: {'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 1.6, 11, 4], 'circle-color': css('--cameras'), 'circle-stroke-color': css('--bg'), 'circle-stroke-width': .8, 'circle-emissive-strength': 1}});
   add({id: 'cameras-pole', type: 'fill-extrusion', source: 'cameras-pole', minzoom: 15, paint: {'fill-extrusion-color': css('--cameras'), 'fill-extrusion-height': 8, 'fill-extrusion-emissive-strength': .6}});
   add({id: 'cameras', type: 'symbol', source: 'cameras', minzoom: 11, layout: {'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, .4, 15, .8], 'icon-allow-overlap': true, 'icon-ignore-placement': true, ...label(15.5)},
@@ -511,8 +517,9 @@ async function loadWeather() {
 const RAIN = {density: ['interpolate', ['linear'], ['zoom'], 11, 0, 13, .5], intensity: 1, color: '#a8b4c4', opacity: .6, vignette: ['interpolate', ['linear'], ['zoom'], 11, 0, 13, .4], direction: [0, 80], 'droplet-size': [2.2, 16], 'distortion-strength': .5, 'center-thinning': .5};
 let raining = false;
 function wet() {
+  if (shown != null) return;                      // the slider stands on an hour: 3d/forecast.js lets the rain of that hour fall
   const c = map.getCenter(), away = s => Math.hypot((s.lon - c.lng) * .82, s.lat - c.lat), s = [...(LAYERS.weather.items || [])].sort((a, b) => away(a) - away(b))[0], now = !!s && LAYERS.weather.on && chosenLight === 'now' && s.now.rain > .1 && away(s) < .25;
-  if (ready && now !== raining) { raining = now; map.setRain(now ? RAIN : null); }
+  if (ready && now !== raining) { raining = now; try { map.setRain?.(now ? RAIN : null); } catch { /* rain is experimental in Mapbox: the page does without */ } }
 }
 
 /* ---------- controls ---------- */
@@ -540,16 +547,16 @@ function sunHeight(date = new Date()) {
   const ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)), dec = Math.asin(Math.sin(e) * Math.sin(l)), h = ((18.697374558 + 24.06570982441908 * d) * 15 + 33.2) * r - ra;
   return Math.asin(Math.sin(35 * r) * Math.sin(dec) + Math.cos(35 * r) * Math.cos(dec) * Math.cos(h)) / r;
 }
-function lightNow() {
-  const h = sunHeight(), later = sunHeight(new Date(Date.now() + 6e5));
+function lightNow(at = shown ?? Date.now()) {
+  const h = sunHeight(new Date(at)), later = sunHeight(new Date(at + 6e5));
   return h > 8 ? 'day' : h < -6 ? 'night' : later > h ? 'dawn' : 'dusk';
 }
-const preset = () => chosenLight === 'now' ? lightNow() : chosenLight;
+const preset = () => shown != null || chosenLight === 'now' ? lightNow() : chosenLight;
 const options = (box, keys, chosen, choose) => $(box).replaceChildren(...keys.map(k => { const b = el('button', {textContent: k[0].toUpperCase() + k.slice(1), onclick: () => choose(k)}); b.ariaPressed = String(k === chosen); return b; }));
 const refocus = (box, draw) => { const held = [...$(box).children].indexOf(document.activeElement); draw(); if (held >= 0) $(box).children[held].focus(); };
 function light(which = chosenLight) {
   chosenLight = which;
-  refocus('#light', () => options('#light', ['now', 'dawn', 'day', 'dusk', 'night'], which, light));
+  refocus('#light', () => options('#light', ['now', 'dawn', 'day', 'dusk', 'night'], shown == null ? which : '', light));      // on an hour of the slider none of them is the light
   if (ready) { map.setConfigProperty('basemap', 'lightPreset', preset()); glow(); wet(); }
 }
 function look(which = chosenLook) {
@@ -705,5 +712,6 @@ else ask();
 <script src="3d/landmarks.js"></script>
 <script src="3d/tours.js"></script>
 <script src="3d/cars.js"></script>
+<script src="3d/forecast.js"></script>
 </body>
 </html>
