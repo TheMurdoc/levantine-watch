@@ -1476,6 +1476,98 @@ def arc_ship():
     return s
 
 
+# Neocleous Tower. Seen (the developer's pictures in two newspapers and at its engineer's, satellite from the time of building): a thin slab, about three times as
+# long as thick, with a roof that slopes from one end to the other; a grid of light frames and glass on the long sides, a lower building under it. The outline in
+# OpenStreetMap is the whole wedge of the plot, 57 m long: the tower is drawn 35 m long and 13 m thick along its straight side, at its wide end. 26 floors.
+def neocleous():
+    lay = Lay(OSM['neocleous-tower']['o'][0]); L, W, at = lay.long, lay.wide, lay.at; s, look = start('neocleous-tower', slabs='#eceae4'); s.glass = {'window': '#7d92a5', 'pane': '#687d90'}
+    r = lay.ring; i = max(range(len(r)), key=lambda i: math.dist(r[i - 1], r[i])); side = 1 if r[i][1] > 0 else -1          # the straight side, and the corner farthest from it: the wide end
+    wide = 1 if max(r, key=lambda q: abs(q[1] - side * W / 2))[0] > 0 else -1
+    u0, u1 = sorted((wide * (L / 2 - 4), wide * (L / 2 - 39))); v0, v1 = sorted((side * (W / 2 - 1), side * (W / 2 - 14)))
+    ring = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]; F, ph, crown = 23, 13.0, 9.0; fh = (120 - ph - crown - .5) / F
+    podium(s, look, at, r, ph)
+    top, last = stack(s, look, at, lambda k: ring, F, ph, fh, chunk=2, rail=.45, roof=None, lit=.6)
+    lid = lambda u, v: top + crown * (u - u0) / (u1 - u0) if wide > 0 else top + crown * (u1 - u) / (u1 - u0)
+    for a in range(4): b = (a + 1) % 4; s.face([at(*last[a], top - .5), at(*last[b], top - .5), at(*last[b], lid(*last[b])), at(*last[a], lid(*last[a]))], 'slabs')
+    s.filled(last, [], lambda u, v: at(u, v, lid(u, v)), 'terrace')
+    for u in row(u0, u1, 6):
+        for v in (v0 - .35, v1 + .1): s.box(u - .2, u + .2, v, v + .25, ph, top, 'slabs', at=at)
+    return s
+
+
+# Ararat Grand Residences. Seen (one photo from the garden, the architect's pictures): a square tower in the manner of the 1930s, clad in pale travertine, with upright
+# piers and dark strips of windows between them; the top steps back three times and ends in a small block. A wider foot of three floors. 24 floors.
+def ararat():
+    lay = Lay(OSM['ararat-grand']['o'][0]); L, W, at = lay.long, lay.wide, lay.at; s, look = start('ararat-grand', slabs='#e6d8ba', cream='#dfcfab'); s.glass = {'window': '#55606a', 'pane': '#434d56'}
+    F, ph, crown = 21, 12.0, 6.0; fh = (94 - ph - crown - .5) / F; a, b = L / 2 * .76, W / 2 * .76
+    size = lambda k: 1 if k < F - 7 else .84 if k < F - 4 else .68
+    def plan(k):
+        x, y = a * size(k), b * size(k); p, q = x * .34, y * .34
+        return [(-x, -y), (-x + p, -y), (x - p, -y), (x, -y), (x, -y + q), (x, y - q), (x, y), (x - p, y), (-x + p, y), (-x, y), (-x, y - q), (-x, -y + q)]
+    podium(s, look, at, lay.ring, ph, slab='cream', lit=.6)
+    top, last = stack(s, look, at, plan, F, ph, fh, edge=lambda k: grow(plan(k), .2), solid=lambda k, i: 'cream' if i % 3 != 1 else None, open=(F - 7, F - 4), chunk=2, rail=.5, lit=.45)
+    for u, v in ((0, -b), (0, b), (-a, 0), (a, 0)): s.box(u - 1.1, u + 1.1, v - 1.1, v + 1.1, ph, ph + (F - 7) * fh + 1.5, 'cream', at=at)      # the pier in the middle of each side
+    s.box(-a * .36, a * .36, -b * .36, b * .36, top - .1, top + crown - 1.5, 'cream', at=at); s.box(-a * .2, a * .2, -b * .2, b * .2, top + crown - 1.6, top + crown, 'slabs', at=at)
+    return s
+
+
+# Portgate Tower. Seen (the architect's picture, an aerial photo, two photos from below): offices in a slender tower with round corners; white balconies run round
+# every floor and are deepest towards the sea, their glass is blue-green; an upright white screen with a wavy pattern stands on the land side. 15 floors.
+def portgate():
+    lay = Lay(OSM['portgate-tower']['o'][0]); L, W, at = lay.long, lay.wide, lay.at; s, look = start('portgate-tower', slabs='#f2f1ec'); s.glass = {'window': '#5f979d', 'pane': '#4c8187'}
+    F, z0 = 14, 5.0; fh = (60 - z0 - 1.5) / F; core = rounded(L * .8, W * .8, 12, 4.0)
+    sx, sy = math.cos(math.radians(-90 - lay.turn)), math.sin(math.radians(-90 - lay.turn))    # where the sea is, in the frame of the tower
+    def edge(k):
+        g = grow(core, 1.0)
+        return [(x + (gx - x) * d, y + (gy - y) * d) for (x, y), (gx, gy) in zip(core, g) for d in [.25 + 2.0 * max(0, ((x * sx + y * sy) / math.hypot(x, y) + .5) / 1.5)]]
+    base(s, grow(core, .3), at); s.prism(core, 0, z0 - .2, look.lit(.8), at=at)
+    top, last = stack(s, look, at, lambda k: core, F, z0, fh, edge=edge, lit=.6)
+    s.prism(grow(last, .4), top - .1, top + 1.0, 'slabs', 'terrace', at=at)
+    far = max(core, key=lambda q: -(q[0] * sx + q[1] * sy)); m = Frame(*at(far[0] - sx * .5, far[1] - sy * .5)[:2], lay.turn + math.degrees(math.atan2(sy, sx)) + 90)     # the screen: across the land side
+    s.box(-3.2, 3.2, -.3, .3, 0, top + 1.0, 'slabs', at=m)
+    for k in range(10): z = 6 + k * (top - 8) / 10; s.box(-2.6 if k % 2 else .2, -.2 if k % 2 else 2.6, -.42, .42, z, z + (top - 8) / 10 - .6, 'steel', at=m)
+    return s
+
+
+# Cedar Oasis Tower. Seen (two photos from Makarios Avenue, satellite): an oval tower with a white balcony round every floor, 15 of them over a lower building of two
+# floors with shops; a white fin with upright slots runs up the land side, and a white hoop stands over the roof.
+def cedar_oasis():
+    s, look = start('cedar-oasis-tower', slabs='#f4f3ef', concrete='#c9c8c4'); s.glass = {'window': '#6f8fa0', 'pane': '#5a7989'}
+    low = anticlockwise(part('cedar-oasis-tower-2', 'cedar-oasis-tower')); ph = 8.5; podium(s, look, MAP, low, ph, slab='concrete')
+    core = even(OSM['cedar-oasis-tower']['o'][0], 14, soft=0); F = 15; fh = (54 - ph - 2.2 - .5) / F
+    top, last = stack(s, look, MAP, lambda k: core, F, ph, fh, edge=lambda k: grow(core, 1.2 + .7 * math.sin(math.pi * (k + .5) / F)), lit=.5)
+    s.prism(grow(core, 1.6), top + 1.5, top + 2.2, 'slabs', holes=[grow(core, .6)], floor=True)
+    for x, y in grow(core, 1.1)[::4]: s.box(x - .2, x + .2, y - .2, y + .2, top - .1, top + 1.6, 'slabs')
+    north = max(core, key=lambda q: q[1]); s.box(north[0] - 3.0, north[0] + 3.0, north[1] - .5, north[1] + 2.0, ph, top + 1.0, 'slabs')
+    return s
+
+
+# Westminster Residences. It was being built in October 2026. Seen (the architect's three pictures; the satellite picture is older and shows the pit): an oval tower with
+# a white balcony round every floor, a darker double floor with a garden at floors 15 and 16, a dark upright strip in the middle of one long side. It is drawn as
+# OpenStreetMap has it, with 17 floors and without the crown of the plan.
+def westminster():
+    ring = even(OSM['westminster-residences']['o'][0], 14); s, look = start('westminster-residences', slabs='#f1f0eb', granite='#4b4e53'); s.glass = {'window': '#62808f', 'pane': '#4f6c7b'}
+    F, z0 = 16, 6.0; fh = (63.5 - z0 - .5) / F; garden = (13, 14)
+    base(s, ring); s.prism(grow(ring, -.8), 0, z0 - .2, look.lit(.7))
+    stack(s, look, MAP, lambda k: ring, F, z0, fh, edge=lambda k: grow(ring, .3 if k in garden else 1.5), slab=lambda k: 'granite' if k in garden else 'slabs',
+          solid=lambda k, i: 'granite' if i == 3 else None, lit=.35)
+    return s
+
+
+# Limassol Blu Marine, Poseidon Tower. Seen (a photo of the bare frame, the developer's pictures of the plan): an oval tower that grows wider up to about four fifths
+# of its height, a balcony round every floor, the roof slanted. 33 floors. The second tower beside it (Cavalli) was not finished and is left out.
+def blu_marine():
+    lay = Lay(OSM['blu-marine-poseidon']['o'][0]); L, W, at = lay.long, lay.wide, lay.at; s, look = start('blu-marine-poseidon', slabs='#efe9dc'); s.glass = {'window': '#6b8799', 'pane': '#577284'}
+    F, ph, crown = 31, 8.0, 6.0; fh = (132 - ph - crown - .5) / F; size = lambda k: .8 + .2 * math.sin(math.pi / 2 * min(1, k / (F * .8)))
+    plan = lambda k: rounded(L * .92 * size(k), W * .92 * size(k), 12, 2.4)
+    podium(s, look, at, lay.ring, ph)
+    top, last = stack(s, look, at, plan, F, ph, fh, edge=lambda k: grow(plan(k), 1.4), chunk=2, roof=None, lit=.4)
+    lo, hi = min(u for u, _ in last), max(u for u, _ in last); lid = lambda u, v: top + crown * (u - lo) / (hi - lo)
+    for a in range(12): b = (a + 1) % 12; s.face([at(*last[a], top - .5), at(*last[b], top - .5), at(*last[b], lid(*last[b])), at(*last[a], lid(*last[a]))], 'slabs')
+    s.filled(last, [], lambda u, v: at(u, v, lid(u, v)), 'terrace')
+    return s
+
+
 LANDMARKS = {'kolossi': kolossi, 'selimiye': selimiye, 'lala-mustafa': lala_mustafa, 'paphos-castle': paphos_castle, 'lazarus': lazarus, 'tekke': tekke, 'buyuk-han': buyuk_han, 'kyrenia-castle': kyrenia_castle, 'othello': othello, 'gsp-stadium': gsp_stadium,
              'famagusta-gate': famagusta_gate, 'venetian-column': venetian_column, 'paphos-lighthouse': paphos_lighthouse, 'kamares': kamares, 'kourion-theatre': kourion_theatre,
              'larnaca-castle': larnaca_castle, 'limassol-castle': limassol_castle, 'angeloktisti': angeloktisti, 'agia-kyriaki': agia_kyriaki,
@@ -1669,7 +1761,8 @@ WALLS = {  # the ring, how high it is drawn, how thick, the places where a stree
 # ---------- task L4: what the lists above need to know about Limassol ----------
 LANDMARKS.update({'cut-library': cut_library, 'trilogy-west': trilogy_west, 'trilogy-east': trilogy_east, 'limassol-del-mar': limassol_del_mar, 'the-icon': the_icon,
                   'the-oval': the_oval, 'olympic-residence': olympic_residence, 'city-of-dreams': city_of_dreams, 'ritz-carlton-residences': ritz_carlton,
-                  'dream-tower': dream_tower, 'sky-tower-limassol': sky_tower, 'only-tower': only_tower, 'sunmar-residence': sunmar, 'arc-ship': arc_ship})
+                  'dream-tower': dream_tower, 'sky-tower-limassol': sky_tower, 'only-tower': only_tower, 'sunmar-residence': sunmar, 'arc-ship': arc_ship,
+                  'neocleous-tower': neocleous, 'ararat-grand': ararat, 'portgate-tower': portgate, 'cedar-oasis-tower': cedar_oasis, 'westminster-residences': westminster, 'blu-marine-poseidon': blu_marine})
 LIGHTS = 'Which windows are lit at night is made up'
 INFO.update({
     'cut-library': ('Library of the Cyprus University of Technology', 'Βιβλιοθήκη ΤΕΠΑΚ «Βασίλης Μιχαηλίδης»', 'Kıbrıs Teknoloji Üniversitesi Kütüphanesi', 'The court house of Limassol of 1911, a library since 2009', 10, 'Outline 27 by 34 m (OpenStreetMap). Built in 1911 (the library\'s own page)',
@@ -1700,11 +1793,24 @@ INFO.update({
                          'how much narrower the tower is than its outline, the pattern of the balconies, the roof slab. Seen on the architect\'s pictures only, not on a photo of the finished tower. ' + LIGHTS, 'https://www.skyscrapercenter.com/building/sunmar-residence/49223'),
     'arc-ship': ('The Arc-Ship', 'The Arc-Ship', 'The Arc-Ship', 'Tower of flats in Mouttagiaka, Limassol, finished in 2018', 66.5, 'Height 66.5 m, 17 floors (Wikipedia\'s list of tall buildings); Forbes Cyprus gives 62 m and 18 floors. Outline 22 by 20 m (OpenStreetMap)',
                  'the curve of the balconies and of the fin on the roof, drawn by eye; the height of the lower building. ' + LIGHTS, WIKI + 'List_of_tallest_buildings_in_Cyprus'),
+    'neocleous-tower': ('Neocleous Tower', 'Neocleous Tower', 'Neocleous Tower', 'Office tower on Makarios Avenue in Limassol, finished in 2025', 120, 'Height 120 m (Wikipedia\'s list of tall buildings and DOM). 26 floors in Wikipedia, 23 in DOM. An older plan had 84 m and 22 floors (Forbes Cyprus). Outline of the plot, 57 by 21 m (OpenStreetMap)',
+                        'the size and place of the tower inside the outline, which is the whole plot: 35 by 13 m, by eye from pictures. The slope of the roof, the grid of the long sides, the height of the lower building. ' + LIGHTS, 'https://dom.com.cy/en/live/digest/neocleous-tower-limassol-s-new-business-landmark/'),
+    'ararat-grand': ('Ararat Grand Residences', 'Ararat Grand Residences', 'Ararat Grand Residences', 'Tower of flats on the coast road east of Limassol, finished in 2023', 94, 'Height 94 m, 24 floors (Wikipedia\'s list of tall buildings). Its builder Atlas Pantou counts 23 floors, OpenStreetMap 23 floors and 69 m. Outline 29 by 27 m (OpenStreetMap)',
+                     'how much narrower the tower is than its outline, the piers, and where the top steps back. No second source was found for the height. ' + LIGHTS, 'https://www.atlaspantou.com/project/ararat-grand-residences'),
+    'portgate-tower': ('Portgate Tower', 'Portgate Tower', 'Portgate Tower', 'Office tower near the port of Limassol, finished in 2022', 60, 'Height 60 m, 15 floors (Wikipedia\'s list of tall buildings); OpenStreetMap counts 16 floors. Outline 29 by 24 m (OpenStreetMap)',
+                       'the round corners, how deep the balconies are and which way they look, the place of the white screen. No second source was found for the height. ' + LIGHTS, 'https://css-architects.com/big-see-architecture-award-portgate-tower/'),
+    'cedar-oasis-tower': ('Cedar Oasis Tower', 'Cedar Oasis Tower', 'Cedar Oasis Tower', 'Tower with offices and flats on Makarios Avenue in Limassol, finished in 2019', 54, 'Height 54 m (Wikipedia\'s list of tall buildings and Forbes Cyprus); OpenStreetMap gives 70 m. 17 floors in OpenStreetMap, 16 in Wikipedia, 18 in Forbes Cyprus. Outlines from OpenStreetMap',
+                          'the height may be more than 54 m: a photo shows 15 floors over a lower building of two. The swell of the balconies, the fin and the hoop on the roof. ' + LIGHTS, WIKI + 'List_of_tallest_buildings_in_Cyprus'),
+    'westminster-residences': ('Westminster Residences', 'Westminster Residences', 'Westminster Residences', 'Tower of flats in Germasogeia, Limassol, being built in 2026', 63.5, 'Height 63.5 m and 17 floors (OpenStreetMap). The plan of 2023 has 25 floors (Cyprus Business News). Outline 49 by 21 m (OpenStreetMap)',
+                               'how high it stands today: no photo of the site from 2026 was found, so it is drawn as OpenStreetMap has it. The balconies, the dark double floor and the dark strip are from pictures of the plan. ' + LIGHTS, 'https://www.cbn.com.cy/article/112718/westminster-residences-the-new-40-million-residential-tower-in-limassol'),
+    'blu-marine-poseidon': ('Limassol Blu Marine, Poseidon Tower', 'Limassol Blu Marine, Πύργος Poseidon', 'Limassol Blu Marine, Poseidon Kulesi', 'Tower of flats near the old port of Limassol, nearly finished in 2026', 132, 'Height 132 m, 33 floors (Wikipedia\'s list of tall buildings; DOM also counts 33 floors). Outline 40 by 23 m (OpenStreetMap)',
+                            'the oval plan (OpenStreetMap draws a box), how the tower widens, the slant of the roof. No second source was found for the height. The second tower of the project is left out: it was not finished. ' + LIGHTS, WIKI + 'List_of_tallest_buildings_in_Cyprus'),
 })
 VIEWS.update({'cut-library': ((.75, -.75), (-.7, .75)), 'trilogy-west': ((-.6, -.85, .8), (.8, .5, .8)), 'trilogy-east': ((-.6, -.85, .8), (.8, .5, .8)), 'limassol-del-mar': ((-.2, -1.0, .75), (.6, .85, .75)), 'the-icon': ((.2, -1.0, .8), (-.8, .6, .8)),
               'the-oval': ((.1, -1.0, .9), (-.6, .8, .9)), 'olympic-residence': ((.3, -.95, 1.0), (-.7, .7, 1.0)), 'city-of-dreams': ((.5, -.85, .8), (-.6, .8, .8))})
 HIDE.update({'limassol-del-mar': [part('limassol-del-mar-2', 'limassol-del-mar'), part('limassol-del-mar-3', 'limassol-del-mar')],
-             'city-of-dreams': [part(n, 'city-of-dreams') for n in ('city-of-dreams-2', 'city-of-dreams-3', 'city-of-dreams-4')]})
+             'city-of-dreams': [part(n, 'city-of-dreams') for n in ('city-of-dreams-2', 'city-of-dreams-3', 'city-of-dreams-4')],
+             'olympic-residence': [part(n, 'olympic-residence') for n in ('olympic-residence-2', 'olympic-residence-3')], 'cedar-oasis-tower': [part('cedar-oasis-tower-2', 'cedar-oasis-tower')]})
 
 
 def world(name, ring):
