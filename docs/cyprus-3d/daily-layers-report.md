@@ -83,7 +83,9 @@ Nothing is asked while the tab is hidden, and a failed answer waits as long as a
 - The credits with all five on: "Earthquakes: EMSC-CSEM SeismicPortal · Bikes: nextbike Cyprus · Radar: RainViewer · Snow: NASA GIBS, VIIRS on NOAA-20" above the places,
   each with its link, after the ships' credit; "Dams: Water Development Department. Lakes: © OpenStreetMap contributors, ODbL" in the map's own credits at the bottom.
   With that the map's own credits were three lines high at 1280 pixels and the places stood on their first line: seen in the picture, then mended (the dock now stands on
-  top of them from the third line on) and held by the test "the daily layers on a laptop and a tablet". The mended page was not photographed again on the real map.
+  top of them from the third line on) and held by the test "the daily layers on a laptop and a tablet". The mended page was photographed again at 1280 pixels, as a
+  visitor gets it today, without readings: the places end two pixels above the three lines of credits, the list of layers ends above the places, and the line has
+  Mapbox's link "© OpenStreetMap" to OpenStreetMap's copyright page next to the dams' credit. Kouris is then the map's own lake with our outline and the dam's mark.
 - Limassol's old port at `#15.6/34.6725/33.043/0/40`: green plates with one, three, four and eight small bikes (eight in two rows), and a "0" on a dark plate for an
   empty station. The row: "1 min ago", 323 stations.
 - The island from the side at `#8.3/34.95/33.1/0/68` with the earthquakes on: 41 rings on the ground and the sea, a dashed line down from each to a dot at its
