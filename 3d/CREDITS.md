@@ -13,7 +13,7 @@ texts are our own; each states facts from the English Wikipedia page in its `sou
 
 `models.json` and the landmarks in `models/` are built on outlines from OpenStreetMap: © OpenStreetMap contributors, Open Database License 1.0, as above. They were read on
 28 December 2026 through the Overpass API (the twelve of task M6 on 30 December 2026; those of the owner's list were brought in by `tools/landmarks/outline.py` and committed on that day) and are in `tools/landmarks/outlines.txt`. The shapes, the stone and the vehicles are our own, made in Blender by the scripts in `tools/`.
-A size on a model's card names where it is from: "OpenStreetMap" means measured on that outline, "Wikipedia" a number stated on the English Wikipedia page of the place. Photos on Wikimedia Commons were looked at to count
+A size on a model's card names where it is from: "OpenStreetMap" means measured on that outline, "Wikipedia" a number stated on the English Wikipedia page of the place, "Petit Futé" one stated on that guide's page of the place. Photos on Wikimedia Commons were looked at to count
 windows, domes and arches; none of them, and no part of one, is in these files.
 
 The live positions of the buses come from https://cyprusbus.info by Roman Iakimenok, who passes on the operators' GPS feed (National Access Point of Cyprus). The page asks for them while
