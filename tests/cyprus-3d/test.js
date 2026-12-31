@@ -1975,6 +1975,68 @@ T('the daily layers on a phone: five rows that a finger can hit, the radar line 
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#radar button, #radar input')].map(e => e.getBoundingClientRect().height >= 34)), [true, true]);
   await page.focus('#radar .play'); await page.keyboard.press('Enter'); assert.equal(await page.evaluate(() => LAYERS.radar.playing), true, 'Enter does not play'); await page.keyboard.press('Enter'); assert.equal(await page.evaluate(() => LAYERS.radar.playing), false);
 });
+const rolling = {dry: true};
+T('M13 review: two normal radar refreshes do not preload the entire archive; stale radar overrides station rain', {before: CLOCKED, daily: radarOf(rolling)}, async page => {
+  await press(page, 'Rain radar'); await rowIs(page, 'Rain radar', /11:54/);
+  for (const time of [/12:04/, /12:14/]) {
+    await moved(page, rolling, 10); await tab(page, false); await rowIs(page, 'Rain radar', time);
+  }
+  const layers = await page.evaluate(() => LAYERS.radar.ids.length);
+  const falls = await page.evaluate(() => {
+    const c = map.getCenter(); chosenLight = 'now'; LAYERS.weather.on = true;
+    LAYERS.weather.items = [{lon: c.lng, lat: c.lat, now: {rain: 1}}]; window.CLOCK += 31 * 60000; wet(); return !!map.getRain();
+  });
+  assert.deepEqual([layers, falls], [1, false]);
+});
+T('M13 review: midnight in Cyprus, a missing picture is not evidence of cloud', {before: CLOCKED, calm: true,
+  daily: (kind, u) => kind === 'snow' && u.includes('2027-01-19') ? SNOW_DAY.snowy : null}, async page => {
+  await page.evaluate(() => { window.CLOCK = Date.parse('2027-01-19T22:00:00Z'); });
+  await page.locator('#light button', {hasText: 'Night'}).press('Enter');
+  await page.locator('.layer', {hasText: 'Snow on Troodos'}).press('Enter');
+  await rowIs(page, 'Snow on Troodos', /yesterday/);
+  assert.match(await rowOf(page, 'Snow on Troodos'), /1 picture did not come/);
+});
+const mixedBikes = bikesOf({stations: [{...STATIONS[0], name: 'Λεμεσός <b>'}, {...STATIONS[1], name: 'Girne <b>', lat: 35.34}, STATIONS[2]]});
+T('M13 review: old station in a fresh feed, huge and negative counts, multilingual names', {before: CLOCKED, daily: (kind, u) => {
+  const a = mixedBikes(kind, u);
+  if (u.includes('station_status')) {
+    const by = id => a.data.stations.find(s => s.station_id === id);
+    by('115696').last_reported -= 7 * 86400;
+    by('2').num_bikes_available = 1e99; by('3').num_bikes_available = -2;
+  }
+  return a;
+}}, async page => {
+  await press(page, 'Shared bikes'); await rowIs(page, 'Shared bikes', /\| 3$/);
+  for (const i of [0, 1]) {
+    await page.evaluate(i => CARDS.bikes(LAYERS.bikes.items[i]), i);
+    assert.equal(await page.innerText('#card h2'), i ? 'Girne <b>' : 'Λεμεσός <b>'); assert.equal(await page.locator('#card h2 b').count(), 0);
+  }
+  assert.deepEqual((await propsOf(page, 'bikes')).map(p => p.icon), Array(3).fill('bikes-unknown'));
+});
+const retryQuakes = {answer: {features: [quake('north', 33, 35.4, 2, 10, 29.99), quake('south', 33, 34.8, 3, 5, 1), quake('future', 33, 35, 4, 1, -1), quake('huge', 33, 35, 1e6, 5, 1)]}};
+T('M13 review: failed quake refresh expires old rings; no future or infinite rings', {before: CLOCKED, daily: k => k === 'quakes' ? retryQuakes.answer : null}, async page => {
+  await press(page, 'Earthquakes'); await page.waitForFunction(() => LAYERS.quakes.asked);
+  const ids = () => page.evaluate(() => LAYERS.quakes.items.map(q => q.id));
+  const first = await ids(); retryQuakes.answer = null; await moved(page, retryQuakes, 61); await tab(page, false);
+  await page.waitForFunction(() => LAYERS.quakes.failed);
+  assert.deepEqual([first, await ids()], [['south', 'north'], ['south']]);
+});
+for (const [label, host] of [['Shared bikes', 'gbfs.nextbike.net'], ['Snow on Troodos', 'gibs.earthdata']]) {
+  T('M13 review: hide during the first response of ' + label, {before: CLOCKED, daily: ALL(bikesOf({}), snowOf({days: {1: 'bare'}}))}, async (page, log) => {
+    await page.evaluate(host => {
+      const fetch0 = window.fetch;
+      window.fetch = async (...args) => {
+        const r = await fetch0(...args);
+        if (String(args[0]).includes(host) && !window.paused) {
+          window.paused = true; Object.defineProperty(document, 'hidden', {configurable: true, value: true}); document.dispatchEvent(new Event('visibilitychange'));
+        }
+        return r;
+      };
+    }, host);
+    await press(page, label); await page.waitForFunction(() => window.paused); await page.waitForTimeout(400);
+    assert.equal(asks(log, host), 1); await tab(page, false); await rowIs(page, label, /no snow|\| 3$/);
+  });
+}
 /* The real answers, saved on 31 December 2026 between 20:03 and 20:07 in Cyprus and trimmed (tests/cyprus-3d/daily/README.md says from where and under which terms) */
 const SAVED = name => fs.readFileSync(require('path').join(__dirname, 'daily', name)), SAVED_AT = Date.parse('2026-12-31T18:08:08Z'), SNOW_FILE = {'2026-12-31': '2026-12-31'};
 T('the daily layers read the real answers of 31 December 2026: RainViewer\'s list, the EMSC\'s earthquakes, nextbike\'s stations and NASA\'s snow pictures', {before: `window.CLOCK = ${SAVED_AT}; Date.now = () => window.CLOCK;`, files: {'data/live.json': {...liveWith(), generated: new Date(SAVED_AT - 6e5).toISOString()}},

@@ -99,8 +99,9 @@
   const draw = add => {
     words(); rows();
     if (!ready) return;
+    if (document.hidden) return;
     const want = on && usable() ? playing || added.size > 1 ? frames : [frames[k]] : [];      // once played, all pictures stay on the map: playing again asks for nothing
-    for (const id of [...added]) if (!frames.some(f => f.id === id) || !usable()) { if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); added.delete(id); }
+    for (const id of [...added]) if (!(on ? want : frames).some(f => f.id === id) || !usable()) { if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); added.delete(id); }
     for (const f of want) if (f && !map.getLayer(f.id)) put(f, add);
     L.ids = [...added];
     for (const id of added) map.setPaintProperty(id, 'raster-opacity', id === frames[k]?.id ? SOFT : 0);
@@ -120,7 +121,7 @@
   input.oninput = () => { stop(); show(+input.value); };
   bar.onkeydown = e => { if (e.key === 'Escape') { stop(); show(frames.length - 1); } };
   const changed = () => { if (!on) stop(); else turn(); draw(); };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else if (on) draw(); });
   setInterval(() => { if (on && !document.hidden) draw(); }, 60000);          // the ages move on, and a picture that has grown too old goes
   Object.assign(L, {frames: () => frames.map(f => ({...f})), shown: () => k, show: n => { stop(); show(n); }, play, stop});
   Object.defineProperty(L, 'playing', {get: () => playing});

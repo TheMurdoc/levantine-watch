@@ -25,11 +25,11 @@
       if (!r.ok) throw Error(r.status);
       const list = r.status === 204 ? [] : (await r.json()).features;       // nothing found: no body
       if (!Array.isArray(list)) throw Error('not a list');
-      L.items = list.map(f => f?.properties).filter(p => p && number(p.lat) && number(p.lon) && number(p.mag) && near(p.lon, p.lat) && Date.parse(p.time) > Date.now() - DAYS * 864e5)
+      L.items = list.map(f => f?.properties).filter(p => p && number(p.lat) && number(p.lon) && number(p.mag) && Number.isFinite(wide(p.mag)) && near(p.lon, p.lat) && Date.parse(p.time) <= Date.now() && Date.parse(p.time) > Date.now() - DAYS * 864e5)
         .map(p => ({id: p.unid, lon: p.lon, lat: p.lat, at: Date.parse(p.time), mag: p.mag, kind: p.magtype, depth: number(p.depth) ? Math.abs(p.depth) : null, auth: p.auth, region: p.flynn_region, revised: Date.parse(p.lastupdate)}))
         .sort((a, b) => b.mag - a.mag);            // the strong ones first, so that a small ring lies on a large one and can be clicked
       Object.assign(L, {asked: Date.now(), failed: 0, lost: false});
-    } catch { L.failed = Date.now(); L.lost = !L.asked; }
+    } catch { L.failed = Date.now(); L.lost = !L.asked; L.items = L.items.filter(q => q.at > L.failed - DAYS * 864e5); }
     if (ready) refresh('quakes'); else rows();
   };
   const turn = again(L, HOUR, ask);

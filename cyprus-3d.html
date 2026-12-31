@@ -473,10 +473,16 @@ async function get(url, as = 'json') {
    It returns the function that looks whether a turn is due: call it when the layer is switched on. */
 function again(layer, ms, ask) {
   let last = -Infinity, busy = false;
+  // A multi-request round may have gone into the background during its previous request.
+  const resume = async () => {
+    while (document.hidden) await new Promise(resolve => document.addEventListener('visibilitychange', resolve, {once: true}));
+    if (layer.on) last = Date.now();
+    return layer.on;
+  };
   const turn = async () => {
     if (busy || !layer.on || document.hidden || Date.now() - last < ms) return;
     busy = true; last = Date.now();
-    try { await ask(); } catch (e) { console.warn('Map:', layer.name, e); } finally { busy = false; }
+    try { await ask(resume); } catch (e) { console.warn('Map:', layer.name, e); } finally { busy = false; }
   };
   setInterval(turn, Math.min(ms, 30000)); document.addEventListener('visibilitychange', turn);
   return turn;
@@ -544,7 +550,7 @@ let raining = false;
 function wet() {
   if (calm || shown != null) return;              // the slider stands on an hour: 3d/forecast.js lets the rain of that hour fall
   const c = map.getCenter(), away = s => Math.hypot((s.lon - c.lng) * .82, s.lat - c.lat), s = [...(LAYERS.weather.items || [])].sort((a, b) => away(a) - away(b))[0], radar = LAYERS.radar?.rain?.(),      // true or false while the radar layer is on and has a fresh picture: then the radar says where rain falls (3d/radar.js)
-    now = radar ?? (!!s && LAYERS.weather.on && chosenLight === 'now' && s.now.rain > .1 && away(s) < .25);
+    now = LAYERS.radar?.on ? !!radar : !!s && LAYERS.weather.on && chosenLight === 'now' && s.now.rain > .1 && away(s) < .25;
   if (ready && now !== raining) { raining = now; try { map.setRain?.(now ? RAIN : null); } catch { /* rain is experimental in Mapbox: the page does without */ } }
 }
 

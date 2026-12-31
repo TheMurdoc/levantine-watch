@@ -18,7 +18,7 @@
     get note() {
       const about = found && (found.km2 < 1 ? 'under 1' : 'about ' + Math.round(found.km2));
       return state.cannot ? 'this browser cannot read the pictures' : !state.asked ? this.on ? 'loading' : 'where the last clear day had it'
-        : found ? `${dayOf(found.day)}: ${found.snow ? `snow on ${about} km²` : 'no snow'}${state.since ? '; cloud since' : ''}`
+        : found ? `${dayOf(found.day)}: ${found.snow ? `snow on ${about} km²` : 'no snow'}${state.missed ? `; ${state.missed} picture${state.missed === 1 ? '' : 's'} did not come` : state.since ? '; cloud since' : ''}`
         : state.missed === DAYS ? undefined : `cloud on each of the last ${DAYS} days${state.missed ? `; ${state.missed} pictures did not come` : ''}: not known`;
     }};
   const lonOf = x => (TX + x / 256) / 2 ** Z * 360 - 180, latOf = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * (TY + y / 256) / 2 ** Z))) * 180 / Math.PI;
@@ -62,12 +62,13 @@
     g.putImageData(image, 0, 0);
     return {day, land, seen, snow, km2: snow * PIXEL, image: snow ? canvas.toDataURL() : BLANK};
   };
-  const ask = async () => {
+  const ask = async resume => {
     if (typeof DecompressionStream !== 'function') { state = {cannot: true}; return draw(); }
-    const iso = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), tried = []; let missed = 0, clear = null;
+    const today = Date.parse(new Date(Date.now()).toLocaleDateString('en-CA', {timeZone: 'Asia/Nicosia'}));
+    const iso = n => new Date(today - n * 864e5).toISOString().slice(0, 10), tried = []; let missed = 0, clear = null;
     for (let n = 0; n < DAYS && !clear; n++) {
       const day = iso(n); let p = kept.get(day);
-      if (!p) try { p = await see(day); if (n > 1) kept.set(day, p); } catch { p = null; missed++; }
+      if (!p) try { if (!await resume()) return; p = await see(day); if (n > 1) kept.set(day, p); } catch { p = null; missed++; }
       tried.push(p ? {day, seen: p.land ? p.seen / p.land : 0} : {day, seen: null});
       if (p && p.land && p.seen / p.land >= CLEAR) clear = p;
     }

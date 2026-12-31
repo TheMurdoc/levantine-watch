@@ -78,4 +78,12 @@ none, st = dams.fetch_dams(old)
 assert none is None and "dams" not in old and not st["ok"] and st["note"].startswith("no readings"), st
 none, st = dams.fetch_dams({})                                                           # the very first run fails: nothing, said plainly
 assert none is None and not st["ok"], st
+cold = {}
+none, st = dams.fetch_dams(cold)
+attempts = len(calls)
+none, st = dams.fetch_dams(cold)
+assert len(calls) == attempts and none is None and not st["ok"], "cold failure retried inside an hour"
+cold["_t"]["dams"] -= dams.RETRY_S + 1
+answer(RAW)
+assert dams.fetch_dams(cold)[1]["ok"] and len(calls) == attempts + 1
 print("test_dams: ok")

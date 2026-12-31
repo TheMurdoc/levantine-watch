@@ -15,20 +15,23 @@
     }};
   let feeds = null, places = null, placed = 0, counts = null, counted = 0;      // counted: the feed's own time of its numbers
   const number = x => typeof x === 'number' && Number.isFinite(x);
-  const ask = async () => {
+  const ask = async resume => {
     try {
       if (!places || Date.now() - placed > HOUR) {
         const list = (await get(START)).data, en = (list.en || Object.values(list)[0]).feeds, url = name => { const u = en.find(f => f.name === name)?.url; if (!/^https:\/\/gbfs\.nextbike\.net\//.test(u || '')) throw Error('no address for ' + name); return u; };
         feeds = {places: url('station_information'), now: url('station_status')};
+        if (!await resume()) return;
         const stations = (await get(feeds.places)).data.stations;
         if (!Array.isArray(stations)) throw Error('not a list');
         places = stations.filter(s => s && number(s.lat) && number(s.lon) && near(s.lon, s.lat) && s.station_id != null).map(s => ({id: String(s.station_id), name: String(s.name || 'Station'), code: s.short_name ? String(s.short_name) : '', lon: s.lon, lat: s.lat, room: number(s.capacity) ? s.capacity : null}));
         placed = Date.now();
       }
+      if (!await resume()) return;
       const status = await get(feeds.now), list = status.data.stations;
       if (!Array.isArray(list)) throw Error('not a list');
       counts = new Map(list.filter(s => s && number(s.num_bikes_available)).map(s => [String(s.station_id), s]));
-      counted = number(status.last_updated) ? status.last_updated * 1000 : Date.now();
+      counted = number(status.last_updated) && status.last_updated > 0 && status.last_updated * 1000 <= Date.now() ? status.last_updated * 1000 : 0;
+      if (!counted) counts = null;
       Object.assign(L, {failed: 0, lost: false});
     } catch { L.failed = Date.now(); L.lost = !places; }
     if (ready) refresh('bikes'); else rows();
@@ -36,8 +39,13 @@
   const turn = again(L, MINUTE, ask);
   SOURCES.bikes = [() => {
     const fresh = !!counts && Date.now() - counted < OLD;
-    L.items = (places || []).map(p => { const s = counts?.get(p.id); return {...p, n: fresh && s ? Math.max(0, Math.round(s.num_bikes_available)) : null, free: fresh && s && number(s.num_docks_available) ? s.num_docks_available : null,
-      shut: !!s && s.is_renting === false, gone: !!s && s.is_installed === false, at: s && number(s.last_reported) ? s.last_reported * 1000 : counted}; }).filter(s => !s.gone);
+    L.items = (places || []).map(p => {
+      const s = counts?.get(p.id), at = number(s?.last_reported) ? s.last_reported * 1000 : counted;
+      const current = fresh && s && at <= Date.now() && Date.now() - at < OLD;
+      const valid = n => Number.isSafeInteger(n) && n >= 0;
+      return {...p, n: current && valid(s.num_bikes_available) ? s.num_bikes_available : null, free: current && valid(s.num_docks_available) ? s.num_docks_available : null,
+        shut: !!current && s.is_renting === false, gone: !!s && s.is_installed === false, at};
+    }).filter(s => !s.gone);
     Object.assign(L, {count: places ? L.items.length : '', at: fresh && !L.failed ? counted : null});
     return [collection(L.items.map((s, i) => feature('Point', [s.lon, s.lat], {i, name: s.name, icon: s.n == null ? 'bikes-unknown' : 'bikes-' + Math.min(MOST, s.n), text: s.n > MOST ? String(s.n) : '', has: s.n == null ? -1 : Math.min(1, s.n)})))];
   }, 'bikes'];

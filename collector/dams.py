@@ -75,7 +75,9 @@ def parse_dams(raw: bytes, today: date | None = None) -> list[dict]:
 def fetch_dams(state: dict):
     name, kept = "Dams", state.get("dams")
     said = lambda data: f"{len(data['list'])} dams, newest reading {max(r['at'] for r in data['list'])}, {CREDIT['credit']}"
-    if kept and not _due(state, "dams", EVERY_S):
+    if not _due(state, "dams", EVERY_S):
+        if not kept:
+            return None, {"name": name, "note": "no readings; waiting to retry", "ok": False, "live": False}
         return kept, {"name": name, "note": f"{said(kept)} (asked {kept['asked'][11:16]} UTC)", "ok": True, "live": False}
     try:
         rows = parse_dams(_get(URL))
