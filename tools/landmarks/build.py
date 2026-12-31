@@ -1092,8 +1092,8 @@ def ombudsman_office():
 
 
 # Walled City Museum. Seen (three photos on its Wikipedia page; satellite): a modern block, long from north to south, clad in pale stone slabs, with few windows and a
-# flat roof; a glass door under a flat canopy in the east front, towards the avenue, with bronze figures beside it. Its sources call it a building of five floors.
-# Floors: 5 (from its sources, not counted). Arches: 0.
+# flat roof; a glass door under a flat canopy in the east front, towards the avenue, with bronze figures beside it. The photos show the door, not the whole front.
+# Floors: 5 (an estimate, not counted). Arches: 0.
 def walled_city_museum():
     ring = anticlockwise(OSM['walled-city-museum']['o'][0]); s = civic(ring, 'walled-city-museum', floors=5, high=16.0, wall='cream', top='flat', bay=5.2, lit=.35)
     p, q = wall_to(ring, 'e')                                                                         # the east front
@@ -1364,7 +1364,7 @@ INFO = {  # name, Greek, Turkish, what it is, height in metres, what is known ab
     'ombudsman-office': ("Ombudsman's Office", 'Γραφείο Ombudsman', 'Yüksek Yönetim Denetçisi (Ombudsman) Dairesi', 'Office of the ombudsman, in a house on Celaliye Street near Kyrenia Gate', 11.4, 'Outline 19 by 11 m, three floors (OpenStreetMap)',
                          'everything but the outline, the three floors and the tiled roof, which the satellite picture shows: no photo was found. The door, the windows and all heights (walls 9.9 m, roof 11.4 m) are assumed', 'https://ombudsman.gov.ct.tr/'),
     'walled-city-museum': ('Walled City Museum', 'Μουσείο της Εντός των Τειχών Πόλης', 'Surlariçi Şehir Müzesi', 'Museum beside Kyrenia Gate, opened in 2020 in the former building of a bank', 16.7, 'Outline 22 by 10 m (OpenStreetMap)',
-                           'the height (16 m, for the five floors that its sources name); the windows, of which only those beside the door were seen; the door, its canopy and three of the nine bronze figures, from photos. A lower part with a tiled roof at its south end, which the satellite picture seems to show, is not drawn', 'https://pio.mfa.gov.ct.tr/en/walled-city-museum-to-be-opened/'),
+                           'the five floors and the height of 16 m: no source that names them could be found again, and its photos show the door, not the whole front; the windows, of which only those beside the door were seen; the door, its canopy and three of the nine bronze figures, from photos. A lower part with a tiled roof at its south end, which the satellite picture seems to show, is not drawn', 'https://pio.mfa.gov.ct.tr/en/walled-city-museum-to-be-opened/'),
     'lusignan-house': ('Lusignan House', 'Σπίτι των Λουζινιανών', 'Lüzinyan Evi', 'Mansion of the 15th century with a Gothic doorway, to which a wooden bay was added in Ottoman times', 9.5, 'Outline 23 by 12 m (OpenStreetMap). Two floors (Wikipedia)',
                        'all heights (walls 7.2 m, roof 8.5 m, chimney 9.5 m); the street front, which was not seen on a photo: the place of the door and of the wooden bay, and the windows; the arches to the yard are drawn by its length, the glazed wooden gallery above them as a plastered wall with shutters', WIKI + 'Lusignan_House'),
     'post-office-sarayonu': ('Post Office on Sarayönü', 'Ταχυδρομείο', 'Lefkoşa Merkez Postanesi', 'Post office built by the British administration in 1925, restored and opened again in 2003', 14.5, 'Outline 25 by 24 m (OpenStreetMap)',

@@ -548,12 +548,12 @@ def office(ring, name, front='s', floors=2, arcade=True, flags=2, bays=None, roo
     return s
 
 
-def civic(ring, name, hole=None, floors=2, high=None, arcade=(), gallery='posts', inner=None, wall='ochre', top='tiles', bay=3.4, lit=.5, eaves=.7, ridge=3.6, rise=1.8, doors=(), shutters=False, ground='grass', smooth=4.0, skin=512, **own):
+def civic(ring, name, hole=None, floors=2, high=None, arcade=(), gallery='posts', inner=None, wall='ochre', top='tiles', bay=3.4, lit=.5, eaves=.7, ridge=3.6, rise=None, doors=(), shutters=False, ground='grass', smooth=4.0, skin=512, **own):
     """An office, a court or a school of the British time on any outline, also round a yard (`hole`): dressed yellow stone or plaster, a band between the floors, a cornice,
     tiles that slope to all sides over wide eaves (top='flat': a terrace behind a parapet). arcade: the compass sides whose walls open in round arches on the ground floor,
     such as ('s', 'e'). gallery: what stands over such an arcade: 'posts' (a verandah with a white rail between posts), 'arches', or None (windows). inner: 'arcade' gives
     the walls round the yard the same. doors: (compass side, where along the longest wall that looks that way from 0 to 1, 'round' or 'pointed'). shutters: wooden shutters
-    beside every window. ridge: how far the ridge of the roof lies inside the walls (less than half the narrowest wing); smooth: steps of the outline smaller than this
+    beside every window. ridge: how far the ridge of the roof lies inside the walls (less than half the narrowest wing); rise: how high the roof is (left out, the name chooses about 1.8 m); smooth: steps of the outline smaller than this
     many square metres do not show in the roof.
 
         civic(OSM['law-courts']['o'][0], 'law-courts', arcade=('s', 'e'), gallery='posts')
@@ -593,7 +593,7 @@ def civic(ring, name, hole=None, floors=2, high=None, arcade=(), gallery='posts'
         if abs(area([rr[i - 1], rr[i], rr[(i + 1) % len(rr)]])) > smooth: break
         rr.pop(i)
     if top == 'tiles':
-        eave, crest, zr = grow(rr, eaves), inset(rr, ridge), h + rise; m = len(rr)
+        eave, crest, zr = grow(rr, eaves), inset(rr, ridge), h + (rise or look.near(1.8, .12)); m = len(rr)
         for i in range(m): j = (i + 1) % m; s.face([(*eave[i], h - .12), (*eave[j], h - .12), (*crest[j], zr), (*crest[i], zr)], 'tiles'); s.face([(*rr[j], h - .02), (*rr[i], h - .02), (*eave[i], h - .12), (*eave[j], h - .12)], 'wood')
         if hole:
             low, up = inset(hole, eaves), grow(hole, ridge)

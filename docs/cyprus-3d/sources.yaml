@@ -134,6 +134,8 @@ sources:
       Task M6 read twelve more on 30 December 2026: three requests to find the objects and their rings (docs/cyprus-3d/models-report.md).
       Task L2 (31 December 2026): one more outline (way/400056651, the hall of Sarayönü Mosque), the tags of the sixteen objects of its list, and the
       buildings round five of them, to tell a mosque from its neighbour: about ten requests to Overpass (docs/cyprus-3d/landmarks-L2-report.md).
+      Task L3 (31 December 2026): the tags of the objects of its list, the three entrances of the municipal market, the two marks at the crossing of Ledra Street
+      and the piece of the street between them (way/1245272964): about ten requests to Overpass (docs/cyprus-3d/landmarks-L3-report.md).
     note: the address forwards to europe/cyprus/cyprus-latest.osm.pbf. The extract covers the whole island. No key, 38 MB
     read: 2026-12-26
     seen: 2026-12-26  # extract of 25 December 2026: 1,920 places, 560 of them north of 35.23 N
@@ -169,7 +171,15 @@ sources:
       or one that stops before what the text tells, and state what the Turkish page says (https://tr.wikipedia.org, the same licence): Yeni Cami, Dükkânlar Önü Mosque,
       Agios Loukas and Aziziye Tekke. The text of the ruin of the old Yeni Cami states what the page of the Turkish municipality of Nicosia says
       (https://www.lefkosabelediyesi.org/tarihi-ve-turistik-yerler/14, read once; no terms are stated there; facts only, no sentence is copied). About 25 requests to the two APIs.
-      82 thumbnails on Wikimedia Commons (about 35 requests to its API) were looked at beside the models and thrown away: none is in the repository or on the page
+      82 thumbnails on Wikimedia Commons (about 35 requests to its API) were looked at beside the models and thrown away: none is in the repository or on the page.
+      Task L3 (31 December 2026): the texts and cards of seventeen more landmarks in the north of old Nicosia and of one stop of a tour (Ledra Street). Seven state what
+      the English page says. Four state what the Turkish page says: the Lapidary Museum, the Evkaf building, the Law Office (the page "Mahkemeler Binası") and the
+      municipal market. Seven have no Wikipedia page that carries the text, and state what one other page says, read once, facts only, no sentence copied, no terms
+      stated there: Evkaf (https://www.evkaf.org/kultur-varliklari/samanbahce-evleri/ and https://evkaf.org/en/sultan-ii-mahmut-library/), the land registry department
+      (https://tapu.gov.ct.tr), the ombudsman (https://ombudsman.gov.ct.tr/), the public information office (https://pio.mfa.gov.ct.tr/en/walled-city-museum-to-be-opened/),
+      the post (https://posta.gov.ct.tr/KURUMSAL/Tarih%C3%A7e: closed to robots, so only the excerpt that a search shows was read) and a paper in the Journal of ICCAUA
+      on Mısırlızade Han (https://journal.iccaua.com/jiccaua/article/download/760/701/1562). About 40 requests to the two APIs. The thumbnails on Wikimedia Commons
+      that were looked at beside the models were thrown away: none is in the repository or on the page
     note: >-
       Some of these pages use words for places and events that one community does not accept. The texts on the map do not repeat them:
       see "Words" in the report. One rule for the whole island: the English page, whoever looks after the place.
@@ -186,7 +196,8 @@ sources:
       bracket. tools/landmarks/places.py compares the item's coordinate (P625) with OpenStreetMap's: one request for all landmarks
     note: >-
       the labels are searched but not shown. Nobody who reads Greek or Turkish has checked them. Task L2 (31 December 2026) kept the names of the owner's list where
-      Wikidata has another form or none (docs/cyprus-3d/landmarks-L2-report.md, "Names and places that are not sure"); about 20 requests
+      Wikidata has another form or none (docs/cyprus-3d/landmarks-L2-report.md, "Names and places that are not sure"); about 20 requests.
+      Task L3 (31 December 2026) did the same, and took Wikidata's Greek name for the Great Hamam (docs/cyprus-3d/landmarks-L3-report.md); about 20 requests
     read: 2026-12-28
     seen: 2026-12-28
 
