@@ -1798,7 +1798,8 @@ const QUAKES = {type: 'FeatureCollection', metadata: {count: 6}, features: [quak
   quake('far', 20, 40, 5, 10, 1), quake('odd', 33, 35, 'big', 10, 1), quake('older', 33, 35, 3, 10, 31)]};
 T('earthquakes: off until switched on; a ring as wide as it was strong, paler with age, its depth under the ground from the side; the card says who measured it and that this is no warning service', {before: CLOCKED, files: {'data/live.json': liveWith()}, daily: kind => kind === 'quakes' ? QUAKES : null}, async (page, log) => {
   assert.equal(asks(log, 'seismicportal'), 0, 'asked before the layer was switched on'); assert.equal(await rowOf(page, 'Earthquakes'), 'Earthquakes | the last 30 days · not a warning service');
-  await press(page, 'Earthquakes'); await rowIs(page, 'Earthquakes', /^Earthquakes \| last 30 days, asked now · not a warning service \| 3$/); assert.equal(asks(log, 'seismicportal'), 1);
+  const idle = () => page.evaluate(() => [!!map.getLayer('quakes-depth'), document.querySelector('#quake-depths').hidden]); assert.deepEqual(await idle(), [false, true], 'while it is off the layer has a part in every picture of the map');
+  await press(page, 'Earthquakes'); assert.deepEqual(await idle(), [true, false]); await rowIs(page, 'Earthquakes', /^Earthquakes \| last 30 days, asked now · not a warning service \| 3$/); assert.equal(asks(log, 'seismicportal'), 1);
   assert.match(log.asked.find(u => u.includes('seismicportal')), /fdsnws\/event\/1\/query$/);
   const rings = Object.fromEntries((await page.evaluate(() => map.getSource('quakes').serialize().data.features.map(f => [LAYERS.quakes.items[f.properties.i].id, f.properties]))));
   assert(rings.today.r > rings.month.r && rings.month.r > rings.week.r && rings.today.r > 3 * rings.week.r, 'how wide: ' + JSON.stringify(rings)); assert.equal(rings.today.pale, 1); assert(Math.abs(rings.week.pale - .825) < .01 && Math.abs(rings.month.pale - .275) < .01, 'how pale: ' + JSON.stringify(rings));
@@ -1816,7 +1817,7 @@ T('earthquakes: off until switched on; a ring as wide as it was strong, paler wi
   const scale = s.lines.today[0] / s.lines.week[0]; assert(scale > 3 && scale < 12, '30 km and 5 km are not to one scale: ' + JSON.stringify(s.lines));
   assert.match(await page.innerText('#credit'), /Earthquakes: EMSC-CSEM SeismicPortal/); assert.equal(await page.locator('#credit a', {hasText: 'EMSC-CSEM SeismicPortal'}).getAttribute('href'), 'https://www.seismicportal.eu/');
   await page.locator('#look button', {hasText: 'Satellite'}).click(); await page.waitForFunction(() => ready && map.getLayer('quakes') && map.getLayer('quakes-depth') && map.getSource('quakes').serialize().data.features.length === 3, null, {timeout: 20000});
-  await press(page, 'Earthquakes'); await page.evaluate(() => new Promise(r => { map.once('render', () => requestAnimationFrame(r)); map.triggerRepaint(); })); assert.deepEqual(await page.evaluate(() => [LAYERS.quakes.stems().length, map.getLayoutProperty('quakes', 'visibility')]), [0, 'none'], 'switched off, the lines stay');
+  await press(page, 'Earthquakes'); await page.evaluate(() => new Promise(r => { map.once('render', () => requestAnimationFrame(r)); map.triggerRepaint(); })); assert.deepEqual(await page.evaluate(() => [LAYERS.quakes.stems().length, map.getLayoutProperty('quakes', 'visibility')]), [0, 'none'], 'switched off, the lines stay'); assert.deepEqual(await idle(), [false, true]);
   assert(!/EMSC/.test(await page.innerText('#credit').catch(() => '')), 'the credit of a layer that is off');
 });
 const EQ = {answer: 204, n: 0};

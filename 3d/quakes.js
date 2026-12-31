@@ -13,7 +13,8 @@
     AFAD: 'Disaster and Emergency Management Authority, Türkiye (AFAD)', NOA: 'National Observatory of Athens (NOA)', GII: 'Geophysical Institute of Israel (GII)', GFZ: 'GFZ Helmholtz Centre for Geosciences, Potsdam (GFZ)'};
   const KIND = {ml: 'ML, local magnitude', mw: 'Mw, moment magnitude', mb: 'mb, body-wave magnitude', md: 'Md, duration magnitude', ms: 'Ms, surface-wave magnitude'};
   const NOT = 'not a warning service';
-  const L = LAYERS.quakes = {name: 'Earthquakes', on: false, ids: ['quakes', 'quakes-dot'], colour: COLOUR, items: [], asked: 0, failed: 0,
+  let on = false;
+  const L = LAYERS.quakes = {name: 'Earthquakes', get on() { return on; }, set on(v) { on = !!v; sync(); }, ids: ['quakes', 'quakes-dot'], colour: COLOUR, items: [], asked: 0, failed: 0,
     thanks: a => ['Earthquakes: ', a('https://www.seismicportal.eu/', 'EMSC-CSEM SeismicPortal')],
     get note() { return this.asked ? `last ${DAYS} days, asked ${ago(this.asked)}${this.failed ? '; the EMSC did not answer ' + ago(this.failed) : ''} · ${NOT}` : this.failed ? `the EMSC does not answer · ${NOT}` : `the last ${DAYS} days · ${NOT}`; },
     start() { turn(); }};
@@ -44,7 +45,7 @@
 
   /* ---------- the depth, seen from the side ---------- */
   const sheet = el('canvas', {id: 'quake-depths', ariaHidden: 'true'}), pen = sheet.getContext('2d');
-  sheet.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none'; $('#map').after(sheet);
+  sheet.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none'; sheet.hidden = true; $('#map').after(sheet);
   let matrix = null, lines = [], wiped = true;
   const wipe = () => { if (!wiped) { pen.clearRect(0, 0, sheet.width, sheet.height); wiped = true; } lines = []; };
   const place = (lon, lat, high, w, h) => {
@@ -72,14 +73,21 @@
   L.stems = () => lines.map(l => ({...l}));
   // a layer that draws nothing itself: the map hands it the camera with every picture, and the lines follow
   const camera = {id: 'quakes-depth', type: 'custom', renderingMode: '3d', render(gl, m) { matrix = m; draw(); }};
-  document.addEventListener('layers-refreshed', () => { if (!L.on) wipe(); else if (ready) map.triggerRepaint(); });
+  /* While the layer is off it costs nothing: no sheet over the map and no part in the map's pictures. */
+  function sync() {
+    sheet.hidden = !on;
+    if (!on) wipe();
+    if (!ready) return;
+    if (on) { map.getLayer('quakes-depth') || map.addLayer(camera); map.triggerRepaint(); } else if (map.getLayer('quakes-depth')) map.removeLayer('quakes-depth');
+  }
+  document.addEventListener('layers-refreshed', () => { if (on && ready) map.triggerRepaint(); });
 
   EXTRAS.push(add => {
     const size = k => ['interpolate', ['linear'], ['zoom'], 7, ['*', .55 * k, ['get', 'r']], 11, ['*', k, ['get', 'r']], 15, ['*', 1.6 * k, ['get', 'r']]];
     add({id: 'quakes', type: 'circle', source: 'quakes', paint: {'circle-radius': size(1), 'circle-color': COLOUR, 'circle-opacity': ['*', .14, ['get', 'pale']], 'circle-stroke-color': COLOUR, 'circle-stroke-width': 2,
       'circle-stroke-opacity': ['get', 'pale'], 'circle-pitch-alignment': 'map', 'circle-emissive-strength': 1}});
     add({id: 'quakes-dot', type: 'circle', source: 'quakes', paint: {'circle-radius': 2.2, 'circle-color': COLOUR, 'circle-opacity': ['get', 'pale'], 'circle-pitch-alignment': 'map', 'circle-emissive-strength': 1}});
-    map.getLayer('quakes-depth') || map.addLayer(camera);      // not among `ids`: the map cannot be asked what lies under the mouse there. Switching the rings off draws a picture, and draw() wipes the sheet
+    sync();      // 'quakes-depth' is not among `ids`: the map cannot be asked what lies under the mouse there. It is on the map only while the layer is on
   });
   rows();
 }

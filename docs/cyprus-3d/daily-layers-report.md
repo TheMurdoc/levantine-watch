@@ -112,6 +112,14 @@ The second full run found two more of the same kind, and again the page was mend
 the map's own credits are three lines high (`--credits-over`), and the dams' credit names OpenStreetMap without a second link to its copyright page, because the
 test of the landmarks counts those links. That page is linked from the same line by Mapbox's own credit, and by the landmarks' credit while they are on.
 
+## One older test that fails now and then, with and without this task
+
+"forecast: play runs through the 24 hours in about 20 seconds, and touching the map stops it" (task M4) failed in the third full run of 31 December ("the hours it
+went through: 3,7,19,24") after passing in the first two. Run alone it failed three times of six on this branch, and three times of six on the commit before this
+task (813e11a): "after 2.6 s it stands on +1 h", "the hours it went through: 3,10,15,21,24". It counts how many hours it can see while the slider plays, and the test
+browser, which draws without a graphics chip, sometimes needs more than a second for a picture. The test was not changed. One thing was mended on the way: the
+earthquakes' depth sheet and its hook into the map's pictures are now there only while that layer is on, so a layer that is off costs nothing.
+
 ## Not checked
 
 - **Rain drops on the real map.** No rain fell on Cyprus while this was built, so the drops were seen only in the tests, where a made-up picture has rain over
