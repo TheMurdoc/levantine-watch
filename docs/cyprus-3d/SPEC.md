@@ -14,7 +14,7 @@ the streets. Everything on top is ours.
 | – | A search box for places, ships, aircraft, cameras and stations | works |
 | – | Smooth on weak computers: the page counts its own pictures and leaves things out when they come too slowly. A setting "Quality" | measured with real tiles in software; hardware check pending (`speed-report.md`) |
 | Moving cars | Cars drawn from the real state of the traffic: many where a road is busy, slow where it is jammed. Not real cars, and the page says so | works |
-| – | The next 24 hours on a slider | M4 |
+| – | The next 24 hours on a slider: temperature, wind, rain, cloud, waves and dust as a model forecasts them, hour by hour | works |
 | Bus arrival times | Buses of all seven operators by GPS, by timetable where no bus explains a trip. How late a bus is, and when it should be at a stop, where the page can tell which trip it drives; else the departures by timetable | works |
 | An audio tour with 15 stops | 91 landmarks with a pin and a short text, three tours of the island with 11 stops each and a walk through old Nicosia with 12, read aloud on request | works |
 | – | Woods and orchards, wind turbines, lighthouses | M9 |
@@ -39,7 +39,18 @@ the streets. Everything on top is ours.
 - Ground: `mapbox-terrain-dem-v1`, three times its height from afar and true to scale from zoom 14.
 - Live in the page itself: ships (Open Waters AIS, every two minutes), traffic (Mapbox), cameras and road reports (National Access Point, DATEX II). Everything else comes
   from `data/live.json` and is as old as the collector's last run, often hours. The page shows that age.
-- Weather: a station's reading if it is younger than 90 minutes, otherwise Open-Meteo's value for now, in grey. The Department of Meteorology lists no station in the north.
+- Weather: a station's reading if it is younger than 90 minutes, otherwise Open-Meteo's value for now, in grey. The Department of Meteorology lists no station in the north. `wet()` lets rain fall where it rains now.
+- The next 24 hours: `3d/forecast.js`, behind "+24 h" among the places. Nothing is asked before somebody opens it. Then one line stands above the places (two on a wide screen): play, a
+  slider from "Now" to +24 h, and a line of text for the place in the middle of the map (temperature, wind in knots and Beaufort, rain, cloud, PM10, and within 15 km of a point at sea the waves).
+  +1 is the next full hour, because the models count in full hours. While the slider stands on an hour, `shown` in the page holds that hour: the light is the sun's of that hour whatever was chosen
+  under "Time of day" (none of its buttons is pressed; pressing one goes back to "Now"), the weather labels show Open-Meteo's values with the words "forecast 14:00" in another colour and frame,
+  30 points off the coast show the waves, rain falls where the place in the middle has more than 0.1 mm for that hour, and from 50 µg/m³ of PM10 the sky is a warm haze (`map.setFog`), as
+  thick as it gets at 300 and never quite opaque, so that the labels stay. Mapbox's own sky is asked from the map before (`map.getFog()`), kept in memory only, and given back at "Now". The buses and the cars follow the same hour (`LAYERS.buses.now`,
+  `LAYERS.cars.now`); ships, aircraft and everything else stay as they are now, and their rows say how old they are. Play runs through the 24 hours in 20 seconds, stops when the map is touched, and
+  steps by the hour with reduced motion, when no rain falls either. A round is three requests (the weather places, 30 points at sea, the 16 towns for PM10: about 110 of Open-Meteo's calls), at most one in
+  30 minutes also after a failure, none while the tab is hidden. An answer has 28 hours, so it is good for three more hours if the next round fails; after that the page says that it has no forecast for
+  an hour and shows no label rather than a reading. The labels go to the map at most once a second, so while it plays a label can be a moment behind: it carries its own hour. Rain is experimental in
+  Mapbox: the page works without `map.setRain`. The tests are named "forecast"; `docs/cyprus-3d/forecast-report.md` has the numbers, what was seen on the real map and what is guessed.
 - Search: `3d/search.js` looks through `3d/places.json` (OpenStreetMap, made by `tools/places.py`, loaded when somebody first searches) and through the layers' `items`.
   It asks no search service. A feature adds its own things with `FINDS`.
 - Buses: `3d/buses.js` reads `data/buses/index.json` and one file for each operator, made by `collector/buses.py` from the operators' timetables (GTFS) once a week at most.

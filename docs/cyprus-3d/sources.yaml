@@ -146,10 +146,22 @@ sources:
   - name: Open-Meteo (weather where no station has a fresh reading; the forecast, task M4)
     urls: [https://api.open-meteo.com/v1/forecast, https://marine-api.open-meteo.com/v1/marine, https://air-quality-api.open-meteo.com/v1/air-quality]
     terms: https://open-meteo.com/en/terms
-    limits: no key; not for commercial use; under 10,000 calls a day, 5,000 an hour, 600 a minute
-    credit: "Weather: Open-Meteo, CC BY 4.0, with a link"
+    limits: no key; not for commercial use; under 10,000 calls a day, 5,000 an hour, 600 a minute. Each place in a request counts as one call
+    credit: >-
+      Weather: Open-Meteo, CC BY 4.0, with a link. Air: CAMS ENSEMBLE (https://open-meteo.com/en/docs/air-quality-api).
+      Marine forecast providers: Météo-France, E.U. Copernicus Marine Service, ECMWF, NOAA NCEP and DWD
+      (https://open-meteo.com/en/docs/marine-weather-api). The provider list credits the API's forecast sources, not a model identification for each cell.
+    where: >-
+      cyprus-3d.html (`loadWeather`): the model's value for now, for the places without a fresh reading, with the dashboard data every five minutes.
+      3d/forecast.js (task M4): hourly values for the next 28 hours, asked only after somebody opens the slider "+24 h", then at most once in 30 minutes and never while the
+      tab is hidden. One round is three requests: `forecast` for the weather places of the page (63 on 31 December 2026: temperature, humidity, precipitation, cloud cover, wind),
+      `marine` for 30 points of our own choosing off the coast (wave height, direction and period, water temperature) and `air-quality` for 16 towns (PM10, dust): about 110 calls,
+      so a visitor who keeps the slider open all day stays near 5,200. The page credits it in the map's credits, in the slider's line, in the row of the layer and on every card. Nothing is stored.
+    note: >-
+      The hours are full hours in UTC, which are full hours in Cyprus. `precipitation` is the sum of the hour before. The wave model's grid is 1/12 of a degree, and a point on land
+      answers with nothing: all 30 points had waves on 30 December 2026, the farthest cell 12 km from its point. PM10 and dust come from the CAMS models, on a grid of 0.1 degrees here.
     read: 2026-12-26
-    seen: 2026-12-26  # the first two answered a web page directly; nobody has tried the third yet
+    seen: 2026-12-30  # all three answered a web page directly (access-control-allow-origin: *), also with several places in one request
 
   - name: Wikipedia, in English (the facts in the texts of the landmarks and tour stops, task M3)
     url: https://en.wikipedia.org/

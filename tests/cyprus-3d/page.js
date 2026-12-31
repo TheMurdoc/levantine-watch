@@ -20,7 +20,8 @@ const tiles = u => ({tilejson: '2.2.0', name: 'stand-in', minzoom: 0, maxzoom: 1
 
 /* o: size, ratio (device pixels for one CSS pixel), touch, calm (reduced motion), url, edit (changes the page's text), token (null = none saved), badToken, noLive, noShips, noRoads, noMeteo, wait, real, quality ('automatic': the page may leave things out when it is slow),
    before (JavaScript that runs before the page's own, once), watch (gets the page before it loads),
-   files: {'data/x.json': object or text, '3d/models/x.glb': Buffer} served as if they were on the site */
+   files: {'data/x.json': object or text, '3d/models/x.glb': Buffer} served as if they were on the site,
+   forecast: (kind, question) => answer for Open-Meteo's hourly values, kind is 'weather', 'sea' or 'air'; nothing means that the request fails */
 exports.open = async (o = {}) => {
   const browser = await chromium.launch({args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
   const context = await browser.newContext({viewport: o.size || {width: 1280, height: 800}, deviceScaleFactor: o.ratio || 1, hasTouch: !!o.touch, reducedMotion: o.calm ? 'reduce' : 'no-preference'});
@@ -57,6 +58,9 @@ exports.open = async (o = {}) => {
     if (u.includes('ais.openwaters.io')) return o.noShips ? r.abort() : json(sample.ships);
     const nap = Object.keys(sample.nap).find(k => u.includes('fixcyprus.cy/gnosis/open/api/nap/datasets/' + k));
     if (nap) return o.noRoads ? r.abort() : r.fulfill({contentType: 'application/xml', headers: open, body: sample.nap[nap]});
+    // the forecast of 3d/forecast.js: hourly values from three addresses of Open-Meteo. A test answers them with `forecast`; without it they fail, as when Open-Meteo is down
+    const hourly = /^https:\/\/(api|marine-api|air-quality-api)\.open-meteo\.com\//.exec(u), asked = new URL(u).searchParams;
+    if (hourly && asked.get('hourly')) { const answer = o.forecast?.({api: 'weather', 'marine-api': 'sea', 'air-quality-api': 'air'}[hourly[1]], asked); return answer ? json(answer) : r.abort(); }
     if (u.includes('api.open-meteo.com')) return o.noMeteo ? r.abort() : json(sample.meteo(new URL(u).searchParams));
     return r.abort();
   });

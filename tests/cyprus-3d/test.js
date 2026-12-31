@@ -1318,7 +1318,8 @@ T('cars: many on busy roads and few on a quiet one, never more than 400, fewer w
   await traffic(page, grid); await carsThere(page, 250);
   let n = (await cars(page)).length; assert(n > 250 && n <= 400, `${n} cars on a dozen busy roads`);
   await page.waitForTimeout(2500); n = (await cars(page)).length; assert(n > 250 && n <= 400, `${n} cars two seconds later`);
-  assert.equal(await page.evaluate(() => LAYERS.cars.count), n, 'the row counts them');
+  // both numbers from the same moment. Asked one after the other they differed by up to four cars in every second run or so, with and without the forecast: cars reach the end of a road and new ones start between two questions
+  { const [count, there] = await page.evaluate(() => [LAYERS.cars.count, LAYERS.cars.list().length]); assert.equal(count, there, 'the row counts them'); }
   await page.evaluate(() => SPEED.hold(2)); await page.waitForFunction(() => LAYERS.cars.list().length <= 200, null, {timeout: 10000}); await page.waitForTimeout(1500);
   n = (await cars(page)).length; assert(n > 120 && n <= 200, `${n} cars at half`); assert.match(await page.innerText('.layers'), /not real cars; fewer, to keep the map smooth/);
   await page.evaluate(() => SPEED.hold(0));
@@ -1530,7 +1531,208 @@ T('many landmarks: pins in a crowd. Up to zoom 17 a pin shows only 56 pixels awa
   await until(page, () => map.getFilter('models-names')); assert.deepEqual(await page.evaluate(() => map.getFilter('models-names')), ['!', ['in', ['get', 'i'], ['literal', Array.from({length: 60}, (_, i) => i)]]], 'a model with a landmark has no name of its own, which would cover the others');
   await jump(page, {center: PINS.landmarks[59].c, zoom: 15.5, pitch: 0, bearing: 0}); assert(!(await seen()).includes(59), 'the least important pin should not show here');
   assert.deepEqual(await ask(page, 'copy 59'), ['Copy 59 | Landmark']); assert.deepEqual(await ask(page, 'αντίγραφο 59'), ['Copy 59 | Landmark']); await page.fill('#q', '');
-  await page.mouse.click(...await at(page, ...PINS.landmarks[59].c)); assert.match(await cardText(page) || '', /Copy 59\s+Landmark\s+Copy 59 is made up\.[\s\S]*Our own model, simplified/, 'a click on the model opens the card of the landmark');
+  await page.mouse.click(...await at(page, ...PINS.landmarks[59].c)); assert.match(await cardText(page) || '', /Copy 59\s+Landmark\s+Copy 59 is made up\.[\s\S]*Our own model, simplified/, 'a click on the model opens the card of the landmark');});
+
+/* ---------- the next 24 hours (3d/forecast.js). The clock stands still at 19:30 on Friday 15 January 2027 in Cyprus, a winter night. Open-Meteo's answers are made up
+   (sample.forecast): 12 °C falling by a quarter of a degree an hour, 12 knots from the north-west, no rain, PM10 of 22, waves of 0.8 m from the north, unless a test says otherwise. ---------- */
+const sample = require('./sample.js');
+const EVENING = Date.parse('2027-01-15T17:30:00Z'), stamp = m => new Date(EVENING - m * 60000).toISOString();
+const READINGS = {generated: stamp(10), sources: [], flights: [], vessels: [], notams: [], navtex: [], weather: {stations: [
+  {code: 'ATHALASSA', name: 'Athalassa', lat: 35.140957, lon: 33.396579, at: stamp(35), t: 13.7, tmin: 6.2, tmax: 17.9, wind: 7.5, dir: 191, rh: 77, rain: 0, hpa: 998.1},
+  {code: 'LCLK', name: 'Larnaca Airport', lat: 34.873476, lon: 33.617338, at: stamp(35), t: 15.2, wind: 4, dir: 90, rh: 70, rain: 0}]}};
+// `state` is the test's hand on Open-Meteo: `asked` lists what was asked, `down` names the kinds that fail, `clock` moves the hours of the answers along with the page's clock
+const weatherOf = (values = {}, state = {}, more = {}) => ({before: `window.CLOCK = ${EVENING}; Date.now = () => window.CLOCK;`, files: {'data/live.json': READINGS}, ...more,
+  forecast: (kind, q) => { (state.asked ||= []).push(kind); (state.places ||= {})[kind] = q.get('latitude').split(',').length; return state.down?.includes(kind) ? null : sample.forecast(q, state.clock ?? EVENING, values); }});
+const NICOSIA = {center: [33.361, 35.167], zoom: 13, pitch: 0, bearing: 0}, KYRENIA = {center: [33.3195, 35.3385], zoom: 13, pitch: 0, bearing: 0};
+const sliderOpen = async page => { await page.click('#forecast-open'); await page.waitForFunction(() => !document.querySelector('#forecast input').disabled, null, {timeout: 10000}); };
+// what the map was given, not only what the page believes: the labels are handed over at most once a second
+const drawnLabels = () => map.getSource('weather').serialize().data.features.map(f => f.properties);
+const hourOf = async (page, k) => { await page.evaluate(k => LAYERS.weather.forecast.set(k), k);
+  await page.waitForFunction(() => { const f = map.getSource('weather').serialize().data.features[0]?.properties; return shown == null ? !!f && !f.fc : f?.fc === 'forecast ' + new Date(shown).toLocaleTimeString('en-GB', {timeZone: 'Asia/Nicosia', hour: '2-digit', minute: '2-digit'}); }, null, {timeout: 6000}); };
+const sky = page => page.evaluate(() => { const F = LAYERS.weather.forecast; return {hour: F.hour, text: F.text, rain: F.rain, haze: F.haze, shown, light: preset(), falls: !!map.getRain(), fog: map.getFog(),
+  pressed: [...document.querySelectorAll('#light button')].filter(b => b.ariaPressed === 'true').map(b => b.textContent).join(),
+  row: [...document.querySelectorAll('.layer')].find(b => b.querySelector('b').textContent === 'Weather').innerText.replace(/\s*\n\s*/g, ' | ')}; });
+const later = (page, state, minutes) => { state.clock = (state.clock ?? EVENING) + minutes * 60000; return page.evaluate(m => { window.CLOCK += m * 60000; }, minutes); };
+const tab = (page, hidden) => page.evaluate(h => { Object.defineProperty(document, 'hidden', {configurable: true, get: () => h}); document.dispatchEvent(new Event('visibilitychange')); }, hidden);      // the tab goes to the background, or comes back
+
+const QUIET = {};
+T('forecast: nothing is asked before the slider is opened, then one round in 30 minutes, and none while the tab is hidden', weatherOf({}, QUIET), async (page, log) => {
+  const rounds = () => (QUIET.asked || []).length / 3, hourly = () => log.asked.filter(u => /marine-api|air-quality-api/.test(u)).length;
+  assert.deepEqual(QUIET.asked || [], [], 'asked before anybody opened it'); assert.equal(hourly(), 0); assert.equal(await page.isVisible('#forecast'), false); assert.equal(await page.getAttribute('#forecast-open', 'aria-expanded'), 'false');
+  await sliderOpen(page); assert.deepEqual([...QUIET.asked].sort(), ['air', 'sea', 'weather']); assert.deepEqual(QUIET.places, {weather: 10, sea: 30, air: 16}, 'two stations and the eight towns of the north; 30 points at sea; 16 towns');
+  assert.equal(hourly(), 2); assert.equal(await page.isVisible('#forecast'), true); assert.equal(await page.getAttribute('#forecast-open', 'aria-expanded'), 'true');
+  await hourOf(page, 5); await hourOf(page, 20); await page.click('#forecast .shut'); await page.click('#forecast-open'); await hourOf(page, 3); assert.equal(rounds(), 1, 'moving the slider or opening it again asks nothing');
+  await later(page, QUIET, 29); await tab(page, false); await page.waitForTimeout(400); assert.equal(rounds(), 1, 'a second round after 29 minutes');
+  await later(page, QUIET, 2); await tab(page, true); await page.click('#forecast .shut'); await page.click('#forecast-open'); await page.waitForTimeout(400); assert.equal(rounds(), 1, 'asked while the tab was hidden');
+  await tab(page, false); await page.waitForFunction(() => LAYERS.weather.forecast.rounds === 2, null, {timeout: 5000}); await page.waitForTimeout(400); assert.equal(rounds(), 2, 'one round, 31 minutes after the first');
+  await page.click('#forecast .shut'); await later(page, QUIET, 40); await tab(page, false); await page.waitForTimeout(400); assert.equal(rounds(), 2, 'asked while the slider was closed');
+});
+T('forecast: a dry night. The labels, the row, the cards and the line say "forecast" and the hour, the light is the sun\'s, and the waves show near the coast', weatherOf(), async page => {
+  await jump(page, NICOSIA); await sliderOpen(page);
+  let s = await sky(page); assert.match(s.text, /^Now: the map shows what is measured/); assert.equal(s.shown, null); assert.equal(s.row, 'Weather | 35 min ago | 10'); assert.equal(s.pressed, 'Day');
+  await page.focus('#forecast input'); for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');      // the slider itself, by keyboard
+  await hourOf(page, 3); s = await sky(page);
+  assert.equal(s.text, 'Forecast Fri 22:00: 11 °C · wind 12 kn (Beaufort 4) from north-west · no rain · cloud 20 % · PM10 22 µg/m³ · near Athalassa'); assert.equal(s.shown, Date.parse('2027-01-15T20:00:00Z'));
+  assert.equal(s.row, 'Weather | forecast for Fri 22:00, from Open-Meteo | 40'); assert.equal(s.light, 'night'); assert.equal(s.pressed, '', 'no time of day is pressed while the slider stands on an hour'); assert.deepEqual([s.falls, s.rain, s.haze, s.fog], [false, 0, 0, null]);
+  assert.equal(await page.innerText('#forecast output'), 'Fri 22:00 · forecast'); assert.equal(await page.getAttribute('#forecast input', 'aria-valuetext'), 'Forecast for Fri 22:00'); assert.equal(await page.getAttribute('#forecast .line a', 'href'), 'https://open-meteo.com/');
+  const labels = await page.evaluate(drawnLabels); assert.equal(labels.length, 10); assert(labels.every(f => f.fc === 'forecast 22:00' && f.own === false && f.text === '11°' && f.windy), JSON.stringify(labels[0]));
+  const sea = await page.evaluate(() => map.getSource('forecast-sea').serialize().data.features.map(f => f.properties)); assert.equal(sea.length, 30); assert(sea.every(f => f.fc === 'forecast 22:00' && f.text === 'waves 0.8 m'), JSON.stringify(sea[0]));
+  assert.equal(await page.evaluate(() => map.getLayoutProperty('forecast-sea', 'visibility')), 'visible'); assert.equal(await page.evaluate(() => map.getLayoutProperty('weather', 'icon-image')[2]), 'pill-forecast'); assert(await page.evaluate(() => map.hasImage('pill-forecast')));
+  await page.evaluate(() => CARDS.weather(LAYERS.weather.items.find(x => x.name === 'Athalassa'))); let t = await cardText(page);
+  assert.match(t, /Weather: forecast for Fri 22:00, from a weather model/); assert.match(t, /11\.25 °C/); assert.match(t, /12 knots \(Beaufort 4\) from north-west/); assert.match(t, /Rain\s+none/); assert.match(t, /Open-Meteo, weather model, CC BY 4\.0/); assert.match(t, /A forecast from a model, not a measurement/); assert(!/Weather station|Measured/.test(t), t);
+  await hourOf(page, 4); t = await cardText(page); assert.match(t, /forecast for Fri 23:00/, 'an open card goes with the slider'); assert.match(t, /\b11 °C/);
+  await page.evaluate(() => CARDS.weather(LAYERS.weather.items.find(x => x.name === 'Sea off Kyrenia'))); t = await cardText(page);
+  assert.match(t, /Sea: forecast for Fri 23:00, from a wave model/); assert.match(t, /0\.8 m from north\b/); assert.match(t, /5\.1 s/); assert.match(t, /18\.3 °C/); assert.match(t, /35\.38° N, 33\.32° E/); assert.match(t, /Not for navigation/);
+  assert.deepEqual(await page.evaluate(() => LAYERS.weather.items.filter(x => /Athalassa|Sea off Kyrenia/.test(x.name)).map(x => FINDS.weather.kind(x))), ['Weather, forecast from a model, Fri 23:00', 'Sea, forecast from a wave model, Fri 23:00']);
+  assert.deepEqual(await page.evaluate(() => [LAYERS.cars.now(), LAYERS.buses.now()]), Array(2).fill(Date.parse('2027-01-15T21:00:00Z')), 'the cars and the buses follow the hour');
+  await page.click('#card .close'); await jump(page, KYRENIA); await page.waitForFunction(() => /near Kyrenia$/.test(LAYERS.weather.forecast.text), null, {timeout: 5000});
+  assert.equal((await sky(page)).text, 'Forecast Fri 23:00: 11 °C · wind 12 kn (Beaufort 4) from north-west · no rain · cloud 20 % · PM10 22 µg/m³ · waves 0.8 m from north · near Kyrenia');
+  await jump(page, {center: [33.0, 33.2], zoom: 9, pitch: 0, bearing: 0}); await page.waitForFunction(() => /no weather place within 30 km/.test(LAYERS.weather.forecast.text), null, {timeout: 5000});
+  await jump(page, NICOSIA); await hourOf(page, 12); assert.equal((await sky(page)).light, 'dawn', '07:00'); await hourOf(page, 14); assert.equal((await sky(page)).light, 'day', '09:00');
+  assert.equal(await page.evaluate(() => map.getConfigProperty('basemap', 'lightPreset') ?? map.getStyle().imports?.[0]?.config?.lightPreset), 'day'); assert.equal(await page.innerText('#forecast output'), 'Sat 09:00 · forecast');
+  await hourOf(page, 24); assert.match((await sky(page)).text, /^Forecast Sat 19:00: 6 °C/); assert.equal((await sky(page)).light, 'night');
+});
+T('forecast: rain at +6 h falls where it is forecast, and the page does without Mapbox\'s rain', weatherOf({precipitation: (k, lat) => k === 6 && lat < 35.25 ? 2.4 : 0}), async page => {
+  await jump(page, NICOSIA); await sliderOpen(page);
+  await hourOf(page, 5); let s = await sky(page); assert.deepEqual([s.falls, s.rain], [false, 0]); assert.match(s.text, /^Forecast Sat 00:00: .* · no rain · /);
+  await hourOf(page, 6); s = await sky(page); assert.deepEqual([s.falls, s.rain], [true, .75]); assert.match(s.text, /^Forecast Sat 01:00: .* · rain 2\.4 mm · /); assert.equal(await page.evaluate(() => map.getRain().intensity), .75);
+  await page.evaluate(() => CARDS.weather(LAYERS.weather.items.find(x => x.name === 'Athalassa'))); assert.match(await cardText(page), /Rain\s+2\.4 mm in the hour before/); await page.click('#card .close');
+  await jump(page, KYRENIA); await page.waitForFunction(() => !map.getRain(), null, {timeout: 5000}); assert.match((await sky(page)).text, / · no rain · .* · near Kyrenia$/, 'it is dry in Kyrenia at that hour');
+  await jump(page, NICOSIA); await page.waitForFunction(() => !!map.getRain(), null, {timeout: 5000});
+  await hourOf(page, 7); assert.equal((await sky(page)).falls, false); await hourOf(page, 6); assert.equal((await sky(page)).falls, true); await hourOf(page, 0); s = await sky(page); assert.deepEqual([s.falls, s.rain], [false, 0], 'now it is dry');
+  await page.evaluate(() => { map.setRain = undefined; }); await hourOf(page, 6); s = await sky(page); assert.equal(s.rain, .75); assert.match(s.text, /rain 2\.4 mm/, 'a Mapbox without rain'); await hourOf(page, 0);
+  await page.evaluate(() => { map.setRain = () => { throw Error('rain has changed'); }; }); await hourOf(page, 6); s = await sky(page); assert.equal(s.rain, .75); assert.match(s.text, /rain 2\.4 mm/, 'a Mapbox whose rain fails'); await hourOf(page, 0); assert.equal((await sky(page)).rain, 0);
+});
+T('forecast: a dust day is a warm haze, stronger with more PM10, and "Now" gives the sky back', weatherOf({pm10: k => ({9: 60, 10: 120, 11: 320})[k] ?? 21.6, dust: k => k === 11 ? 290 : 0}), async page => {
+  await jump(page, NICOSIA); await page.evaluate(() => map.setFog({color: '#ffffff', range: [2, 12]}));      // the sky that the style brings, here made up
+  await sliderOpen(page); await hourOf(page, 8); let s = await sky(page); assert.equal(s.haze, 0); assert.deepEqual(s.fog.range, [2, 12]); assert.match(s.text, /PM10 22 µg\/m³ · near/);
+  const hazes = []; for (const k of [9, 10, 11]) { await hourOf(page, k); s = await sky(page); const [r, g, b, a] = s.fog.color.match(/[\d.]+/g).map(Number); assert(r > g && g > b, 'not a warm colour: ' + s.fog.color); hazes.push([s.haze, a, s.fog.range[1]]); }
+  assert.deepEqual(hazes.map(h => h[0]), [.15, .45, 1]); assert(hazes[0][1] < hazes[1][1] && hazes[1][1] < hazes[2][1], 'more dust is not thicker: ' + hazes); assert(hazes[0][2] > hazes[1][2] && hazes[1][2] > hazes[2][2], 'more dust is not nearer: ' + hazes);
+  assert.match(s.text, /PM10 320 µg\/m³, desert dust 290 · near/); const night = s.fog.color;
+  await hourOf(page, 12); s = await sky(page); assert.equal(s.haze, 0); assert.deepEqual([s.fog.color, s.fog.range], ['#ffffff', [2, 12]], 'the hour after the dust');
+  await hourOf(page, 11); await page.evaluate(() => { const real = lightNow; lightNow = () => 'day'; window.realLight = real; LAYERS.weather.forecast.set(10); LAYERS.weather.forecast.set(11); }); s = await sky(page); assert.equal(s.haze, 1); assert.notEqual(s.fog.color, night, 'dust by day has the colour of dust by night');
+  await page.evaluate(() => { lightNow = window.realLight; }); await page.click('#forecast .now'); s = await sky(page); assert.equal(s.hour, 0); assert.equal(s.haze, 0); assert.deepEqual([s.fog.color, s.fog.range], ['#ffffff', [2, 12]], 'the sky of before is back');
+});
+const expired = {};
+T('forecast review: a failed refresh after the last usable hour restores the present', weatherOf({}, expired), async page => {
+  await sliderOpen(page); await hourOf(page, 5);
+  expired.down = ['weather', 'air', 'sea']; await later(page, expired, 29 * 60); await tab(page, false);
+  await page.waitForFunction(() => /could not be loaded/.test(LAYERS.weather.forecast.text), null, {timeout: 5000});
+  const s = await sky(page); assert.deepEqual([s.hour, s.shown], [0, null]);
+});
+T('forecast review: empty hours are not a working forecast', {...weatherOf(), forecast: (_, q) => sample.forecast(q, EVENING).map(() => ({hourly: {time: []}}))}, async page => {
+  await page.click('#forecast-open'); await page.waitForFunction(() => !/Loading/.test(LAYERS.weather.forecast.text));
+  assert.match((await sky(page)).text, /could not be loaded/); assert(await page.isDisabled('#forecast input'));
+});
+T('forecast review: a stale station without a model must not become a model on return', weatherOf({}, {}, {noMeteo: true}), async page => {
+  await sliderOpen(page); await hourOf(page, 1); await later(page, {}, 60);
+  await page.evaluate(() => LAYERS.weather.forecast.set(0));
+  await page.waitForFunction(() => !LAYERS.weather.items.some(s => s.forecast));
+  assert.deepEqual(await page.evaluate(() => LAYERS.weather.items.map(s => s.name)), []);
+});
+T('forecast review: reduced motion also stops rain when returning to Now', weatherOf({}, {}, {calm: true}), async page => {
+  await jump(page, NICOSIA); await page.evaluate(() => { live.weather.stations[0].rain = 1; light('now'); });
+  await sliderOpen(page); await hourOf(page, 2); await hourOf(page, 0);
+  assert.equal((await sky(page)).falls, false);
+});
+T('forecast review: credit the air and marine providers and distinguish current estimates', weatherOf(), async page => {
+  await sliderOpen(page); const now = (await sky(page)).text;
+  await hourOf(page, 5); const credit = await page.innerText('.mapboxgl-ctrl-attrib-inner');
+  assert.match(credit, /CAMS ENSEMBLE/); assert.match(credit, /Copernicus Marine/);
+  assert.match(now, /model/i);
+});
+T('forecast review: a fading sea label cannot open the wrong card after Now', weatherOf(), async page => {
+  await sliderOpen(page); await hourOf(page, 5);
+  await page.evaluate(() => { window.oldWave = map.getSource('forecast-sea').serialize().data.features[0].properties; });
+  await hourOf(page, 0);
+  await page.evaluate(() => {
+    const query = map.queryRenderedFeatures;
+    map.queryRenderedFeatures = () => [{layer: {id: 'forecast-sea'}, properties: window.oldWave}];
+    try { map.fire('click', {point: {x: 600, y: 300}, lngLat: map.getCenter()}); } finally { map.queryRenderedFeatures = query; }
+  });
+  assert(await page.isHidden('#card'));
+});
+T('forecast review: missing wind direction is not an arrow from the north', weatherOf({wind_direction_10m: () => null}), async page => {
+  await sliderOpen(page); await hourOf(page, 5); assert((await page.evaluate(drawnLabels)).every(x => !x.windy));
+});
+T('forecast review: a long Greek and Turkish place name is literal and stays inside the line', weatherOf(), async page => {
+  await jump(page, NICOSIA);
+  await page.evaluate(() => { live.weather.stations[0].name = '<b>Λευκωσία Lefkoşa</b>' + 'ş'.repeat(2000); });
+  await sliderOpen(page); await hourOf(page, 5);
+  assert.match((await sky(page)).text, /<b>Λευκωσία Lefkoşa<\/b>/);
+  assert.equal(await page.locator('#forecast .line b').count(), 0);
+  assert(await page.evaluate(() => $('#forecast').scrollWidth <= $('#forecast').clientWidth));
+});
+const DOWN = {down: ['weather', 'sea', 'air']};
+T('forecast: when Open-Meteo does not answer the page says so, keeps what is measured, and asks again only after 30 minutes', weatherOf({}, DOWN), async page => {
+  await jump(page, KYRENIA); await page.click('#forecast-open'); await page.waitForFunction(() => /could not be loaded/.test(LAYERS.weather.forecast.text), null, {timeout: 10000});
+  let s = await sky(page); assert.equal(s.text, 'The forecast could not be loaded. The page asks again after 20:00. Current weather: readings where available, model estimates in grey.'); assert.equal(await page.isDisabled('#forecast input'), true); assert.equal(await page.isDisabled('#forecast .play'), true);
+  await page.evaluate(() => LAYERS.weather.forecast.set(5)); s = await sky(page); assert.deepEqual([s.hour, s.shown], [0, null]); assert.equal(s.row, 'Weather | 35 min ago | 10'); assert((await page.evaluate(drawnLabels)).every(f => !f.fc));
+  await page.click('#forecast .shut'); await page.click('#forecast-open'); await later(page, DOWN, 20); await tab(page, false); await page.waitForTimeout(400); assert.equal(DOWN.asked.length, 3, 'asked again before 30 minutes had passed');
+  DOWN.down = ['air', 'sea']; await later(page, DOWN, 11); await tab(page, false); await page.waitForFunction(() => !document.querySelector('#forecast input').disabled, null, {timeout: 10000}); assert.equal(DOWN.asked.length, 6);
+  await hourOf(page, 3); s = await sky(page); assert.equal(s.text, 'Forecast Fri 23:00: 11 °C · wind 12 kn (Beaufort 4) from north-west · no rain · cloud 20 % · PM10: no forecast · waves: no forecast · near Kyrenia'); assert.equal(s.haze, 0); assert.equal(s.row, 'Weather | forecast for Fri 23:00, from Open-Meteo | 10');
+  // the answer of 20:01 has 28 hours. Five hours later, with Open-Meteo down again, its last hours are still good and the first of the slider's are not
+  DOWN.down = ['weather', 'sea', 'air']; await later(page, DOWN, 300); await tab(page, false); await page.waitForFunction(() => LAYERS.weather.forecast.rounds === 3, null, {timeout: 5000}); await page.waitForTimeout(400);
+  await hourOf(page, 3); assert.match((await sky(page)).text, /^Forecast Sat 04:00: /); await page.evaluate(() => LAYERS.weather.forecast.set(24)); await page.waitForFunction(() => /^No forecast for Sun 01:00: the last answer does not reach that far\. The page asks again after 01:31\.$/.test(LAYERS.weather.forecast.text), null, {timeout: 5000});
+  await page.waitForFunction(() => map.getSource('weather').serialize().data.features.length === 0, null, {timeout: 5000}); assert.equal((await sky(page)).row, 'Weather | no forecast for Sun 01:00 | 0', 'no reading may stand in for a forecast');
+});
+T('forecast: "Now", the left end, a time of day and closing all bring the measured values, the chosen light and the rain of now back', weatherOf({precipitation: k => k === 6 ? 5 : 0}), async page => {
+  await jump(page, NICOSIA); await page.locator('#light button', {hasText: 'Dusk'}).click(); await sliderOpen(page);
+  const now = async (why, closed) => { const s = await sky(page), l = await page.evaluate(drawnLabels); assert.deepEqual([s.hour, s.shown, s.falls, s.rain], [0, null, false, 0], why); assert.equal(s.row, 'Weather | 35 min ago | 10', why); assert.match(s.text, closed ? /^$/ : /^Now: the map shows what is measured/, why);
+    assert.deepEqual(l.filter(f => f.name === 'Athalassa').map(f => [f.text, f.own, f.fc]), [['14°', true, undefined]], why); assert.equal(await page.evaluate(() => map.getSource('forecast-sea').serialize().data.features.length), 0, why); return s; };
+  const there = async () => { await hourOf(page, 6); const s = await sky(page); assert.deepEqual([s.hour, s.falls, s.light, s.pressed], [6, true, 'night', '']); assert.equal(s.rain, 1); };
+  await there(); await page.click('#forecast .now'); await hourOf(page, 0); let s = await now('the button "Now"'); assert.deepEqual([s.light, s.pressed], ['dusk', 'Dusk']); assert.equal(await page.getAttribute('#forecast .now', 'aria-pressed'), 'true');
+  await there(); await page.focus('#forecast input'); await page.keyboard.press('Home'); await hourOf(page, 0); await now('the left end of the slider');
+  await there(); await page.locator('#light button', {hasText: 'Day'}).click(); await hourOf(page, 0); s = await now('a time of day'); assert.deepEqual([s.light, s.pressed], ['day', 'Day']);
+  await there(); await page.keyboard.press('Escape'); assert.equal(await page.isVisible('#forecast'), true, 'Escape outside the slider closed it'); await page.focus('#forecast .play'); await page.keyboard.press('Escape'); await hourOf(page, 0); await now('Escape', true);
+  assert.equal(await page.isVisible('#forecast'), false); assert.equal(await page.evaluate(() => document.activeElement.id), 'forecast-open'); assert.equal(await page.evaluate(() => document.body.classList.contains('forecasting')), false);
+  await page.keyboard.press('Enter'); assert.equal(await page.isVisible('#forecast'), true); await there(); await page.click('#forecast .shut'); await hourOf(page, 0); await now('closing it', true); assert.deepEqual(await page.evaluate(() => [LAYERS.cars.now(), LAYERS.buses.now()]), [EVENING, EVENING]);
+  // a reading of rain at this hour falls again at "Now", and not while the slider stands on a dry hour
+  await page.evaluate(() => { live.weather.stations[0].rain = .6; light('now'); refresh('weather'); wet(); }); assert.equal(await page.evaluate(() => !!map.getRain()), true, 'it rains now');
+  await page.click('#forecast-open'); await hourOf(page, 3); assert.equal((await sky(page)).falls, false, 'the rain of now falls at a dry hour'); await page.click('#forecast .now'); await hourOf(page, 0); assert.equal(await page.evaluate(() => !!map.getRain()), true, 'the rain of now did not come back');
+});
+T('forecast: play runs through the 24 hours in about 20 seconds, and touching the map stops it', weatherOf(), async page => {
+  await sliderOpen(page); const state = () => page.evaluate(() => [LAYERS.weather.forecast.hour, document.querySelector('#forecast .play').ariaLabel, +document.querySelector('#forecast input').value]);
+  await page.click('#forecast .play'); await page.waitForTimeout(2600); let [hour, label, thumb] = await state(); assert(hour >= 2 && hour <= 4, `after 2.6 s it stands on +${hour} h`); assert.equal(label, 'Pause'); assert(thumb > hour && thumb < hour + 1, 'the thumb does not glide: ' + thumb);
+  await page.mouse.move(700, 300); await page.mouse.down(); await page.mouse.up(); [hour, label, thumb] = await state(); assert.equal(label, 'Play the next 24 hours', 'touching the map did not stop it'); assert.equal(thumb, hour); await page.waitForTimeout(1200); assert.equal((await state())[0], hour, 'it went on');
+  // the rest four times as fast. The test browser draws without a graphics chip and needs a good part of a second for a picture, so it may leave hours out
+  await page.evaluate(() => { LAYERS.weather.forecast.pace = .25; window.hours = []; window.watch = setInterval(() => { const h = LAYERS.weather.forecast.hour; if (window.hours.at(-1) !== h) window.hours.push(h); }, 10); });
+  await page.click('#forecast .play'); await page.waitForFunction(() => LAYERS.weather.forecast.hour === 24 && document.querySelector('#forecast .play').ariaLabel !== 'Pause', null, {timeout: 15000});
+  await page.waitForFunction(() => window.hours.at(-1) === 24, null, {timeout: 5000}); const hours = await page.evaluate(() => window.hours); assert(hours.every((h, i) => !i || h > hours[i - 1]) && hours.length >= 6, 'the hours it went through: ' + hours); await hourOf(page, 24); assert.match((await sky(page)).text, /^Forecast Sat 19:00: /);
+  await page.click('#forecast .play'); await page.waitForFunction(() => LAYERS.weather.forecast.hour > 0 && LAYERS.weather.forecast.hour < 24, null, {timeout: 5000}); await page.focus('#forecast input'); await page.keyboard.press('ArrowLeft');      // from the end it starts again at "Now"; the slider in the hand stops it
+  assert.equal((await state())[1], 'Play the next 24 hours'); await page.click('#forecast .play'); await tab(page, true); assert.equal((await state())[1], 'Play the next 24 hours', 'it plays in a hidden tab');
+});
+T('forecast: with reduced motion it steps by the hour, and no rain falls', weatherOf({precipitation: () => 3}, {}, {calm: true}), async page => {
+  await jump(page, NICOSIA); await sliderOpen(page);
+  await page.evaluate(() => { LAYERS.weather.forecast.pace = .25; window.thumbs = new Set(); const input = document.querySelector('#forecast input'); window.watch = setInterval(() => window.thumbs.add(+input.value), 10); });
+  await page.click('#forecast .play'); await page.waitForFunction(() => LAYERS.weather.forecast.hour === 24 && document.querySelector('#forecast .play').ariaLabel !== 'Pause', null, {timeout: 20000});
+  const thumbs = await page.evaluate(() => [...window.thumbs]); assert(thumbs.every(Number.isInteger) && thumbs.length >= 8 && thumbs.includes(24), 'where the thumb stood: ' + thumbs);
+  const s = await sky(page); assert.equal(s.rain, .75); assert.match(s.text, /rain 3\.0 mm/); assert.equal(s.falls, false, 'rain falls for somebody who asked for no movement');
+});
+T('forecast on a phone: one line above the places; on a tablet and a laptop it stays clear of the layers and the card', weatherOf({}, {}, {size: {width: 390, height: 844}, touch: true}), async page => {
+  const box = q => page.evaluate(q => { const e = document.querySelector(q); if (!e || e.hidden || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return {top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height, width: r.width}; }, q);
+  const hit = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  await page.locator('#forecast-open').scrollIntoViewIfNeeded(); await sliderOpen(page); await hourOf(page, 6);
+  for (const [w, h] of [[390, 844], [320, 568]]) { await page.setViewportSize({width: w, height: h}); await page.waitForTimeout(300);
+    const bar = await box('#forecast'), places = await box('#places'), credit = await box('#credit'), top = await box('#light'); assert(bar && places, 'the slider or the places are gone');
+    assert(bar.height <= 46, `${w}: the slider is ${bar.height} px high, more than one line`); assert(bar.bottom <= places.top && places.top - bar.bottom < 12, `${w}: not right above the places`); assert(bar.left >= 0 && bar.right <= w, `${w}: wider than the screen`);
+    assert(!hit(bar, credit) && !hit(bar, top), `${w}: it covers the credit or the time of day`); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    const parts = await page.evaluate(() => [...document.querySelectorAll('#forecast button, #forecast input, #forecast .line, #forecast output')].map(e => { const r = e.getBoundingClientRect(); return [e.className || e.tagName, r.width && r.height, r.width, r.top, r.bottom]; }));
+    for (const [name, high, wide, y0, y1] of parts) if (wide) { assert(high >= 34, `${w}: ${name} is ${high} px high`); assert(y0 >= bar.top && y1 <= bar.bottom, `${w}: ${name} is on a second line`); }
+    assert.deepEqual(parts.filter(p => p[2]).map(p => p[0]), ['play', 'INPUT', 'shut', 'line'].sort((a, b) => parts.findIndex(p => p[0] === a) - parts.findIndex(p => p[0] === b)), 'what a phone shows');
+    assert(parts.find(p => p[0] === 'INPUT')[2] >= 84, 'the slider is too short for a thumb');
+    assert.match(await page.innerText('#forecast .line'), /^Forecast Sat 01:00: 11 °C · wind 12 kn \(Beaufort 4\)/); assert.equal(await page.evaluate(() => document.querySelector('#forecast .line').tabIndex), 0, 'the keyboard cannot scroll the line'); }
+  await page.evaluate(() => CARDS.weather(LAYERS.weather.items[0])); await page.waitForTimeout(300); assert(!hit(await box('#forecast'), await box('#card')), 'the card covers the slider'); assert((await box('#forecast')).top > 60); await page.click('#card .close');
+  await page.click('#fold'); assert.equal(await page.isVisible('#forecast'), false, 'the open list of layers needs the room'); assert.equal((await sky(page)).hour, 6); await page.click('#fold'); assert.equal(await page.isVisible('#forecast'), true);
+  for (const [w, h] of [[768, 1024], [1024, 768], [1280, 800], [1920, 1080]]) { await page.setViewportSize({width: w, height: h}); await page.waitForTimeout(300); await page.evaluate(() => CARDS.weather(LAYERS.weather.items[0])); await page.waitForTimeout(200);
+    const bar = await box('#forecast'), clash = (await Promise.all(['#side', '#card', '#places', '#credit', '#light', '#look'].map(async q => hit(bar, await box(q)) && q))).filter(Boolean); assert.deepEqual(clash, [], `${w}x${h}: the slider lies on ${clash}`);
+    assert(bar.left >= 0 && bar.right <= w && bar.height < 110, `${w}x${h}: ${JSON.stringify(bar)}`); assert.equal(await page.isVisible('#forecast output'), true); assert.equal(await page.isVisible('#forecast .now'), true); await page.click('#card .close'); }
+});
+T('forecast: a change of look keeps the hour, its labels, its rain and its haze', weatherOf({precipitation: k => k === 6 ? .5 : 0, pm10: () => 175}), async page => {
+  await jump(page, NICOSIA); await sliderOpen(page); await hourOf(page, 6); let s = await sky(page); assert.deepEqual([s.falls, s.rain, s.haze], [true, .45, .65]);
+  await page.locator('#look button', {hasText: 'Satellite'}).click(); await page.waitForFunction(() => ready && map.getLayer('forecast-sea') && map.getLayer('weather') && !!map.getRain() && !!map.getFog(), null, {timeout: 20000}); await hourOf(page, 6);
+  s = await sky(page); assert.deepEqual([s.hour, s.falls, s.rain, s.haze, s.light, s.pressed], [6, true, .45, .65, 'night', '']); assert.match(s.fog.color, /^rgba\(92,72,54/); assert.equal((await page.evaluate(drawnLabels))[0].fc, 'forecast 01:00');
+  await page.click('#forecast .now'); await hourOf(page, 0); s = await sky(page); assert.deepEqual([s.falls, s.fog, s.pressed], [false, null, 'Day']);
 });
 
 (async () => {

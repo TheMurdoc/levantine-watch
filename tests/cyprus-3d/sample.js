@@ -44,3 +44,13 @@ now('nap', () => ({
   'waze_alerts/': wrap('d2LogicalModel', `<p:publicationTime xmlns:p="https://datex2.eu/schema/3/publication">${local(0).replace(' ', 'T')}.198943+02:00</p:publicationTime>` + [report('JAM', 'JAM_HEAVY_TRAFFIC', 'Jam Street', 20, 35.17, 33.36), report('JAM', '', 'Old Jam Street', 300, 35.18, 33.36), report('ROAD_CLOSED', '', 'Closed Road', 600, 34.68, 33.04),
     report('ROAD_CLOSED', '', 'Long closed Road', 5000, 34.69, 33.04), report('HAZARD', 'HAZARD_ON_ROAD_POT_HOLE', 'Pot hole Street', 5, 34.9, 33.6), report('HAZARD', 'HAZARD_ON_SHOULDER_CAR_STOPPED', '', 5, 34.95, 33.5), report('ACCIDENT', '', 'Crash Avenue', 45, 34.92, 33.62), report('POLICE', '', 'Not shown', 5, 34.92, 33.63)].join(''), 'https')}));
 exports.meteo = q => q.get('latitude').split(',').map((lat, i) => ({latitude: +lat, longitude: +q.get('longitude').split(',')[i], current: {time: Math.floor(Date.now() / 1000) - 600, interval: 900, temperature_2m: 10 + i / 10, relative_humidity_2m: 60, precipitation: 0, wind_speed_10m: 5, wind_direction_10m: 270}}));
+
+/* Open-Meteo's hourly answers for 3d/forecast.js, in the shape seen on 30 December 2026, with made-up content. `clock` is the time the page believes it is, `values` may give
+   another number for a variable: {precipitation: (hour, latitude, longitude) => mm}. The hours begin with the running one, as with `forecast_hours`. */
+const CALM = {temperature_2m: k => 12 - k / 4, relative_humidity_2m: () => 60, precipitation: () => 0, cloud_cover: () => 20, wind_speed_10m: () => 12.4, wind_direction_10m: () => 315,
+  wave_height: () => .8, wave_direction: () => 0, wave_period: () => 5.1, sea_surface_temperature: () => 18.3, pm10: () => 21.6, dust: () => 0};
+exports.forecast = (q, clock, values = {}) => {
+  const lat = q.get('latitude').split(',').map(Number), lon = q.get('longitude').split(',').map(Number), n = +q.get('forecast_hours'), first = Math.floor(clock / 36e5) * 3600;
+  return lat.map((la, i) => ({latitude: la, longitude: lon[i], hourly: {time: Array.from({length: n}, (_, k) => first + k * 3600),
+    ...Object.fromEntries(q.get('hourly').split(',').map(v => [v, Array.from({length: n}, (_, k) => (values[v] || CALM[v])(k, la, lon[i]))]))}}));
+};
