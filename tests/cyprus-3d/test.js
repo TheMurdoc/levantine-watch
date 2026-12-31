@@ -1735,6 +1735,287 @@ T('forecast: a change of look keeps the hour, its labels, its rain and its haze'
   await page.click('#forecast .now'); await hourOf(page, 0); s = await sky(page); assert.deepEqual([s.falls, s.fog, s.pressed], [false, null, 'Day']);
 });
 
+/* ---------- the daily layers (task M13): dams, earthquakes, shared bikes, rain radar, snow. Each test has saved answers in the shape that the source had on 31 December 2026, with made-up content.
+   The page's clock stands at noon in Cyprus on Wednesday 20 January 2027 until a test moves it, so that "today" and "7 days ago" are the same at any hour of a run ---------- */
+const {rgba, table} = require('./png.js');
+const NOON = Date.parse('2027-01-20T10:00:00Z'), CLOCKED = `window.CLOCK = ${NOON}; Date.now = () => window.CLOCK;`, FAMAGUSTA = {center: [33.94, 35.12], zoom: 13, pitch: 0, bearing: 0};
+const rowOf = (page, name) => page.evaluate(n => [...document.querySelectorAll('.layer')].find(b => b.querySelector('b').textContent === n).innerText.replace(/\s*\n\s*/g, ' | '), name);
+const rowIs = (page, name, what) => page.waitForFunction(([n, w]) => new RegExp(w).test([...document.querySelectorAll('.layer')].find(b => b.querySelector('b').textContent === n).innerText.replace(/\s*\n\s*/g, ' | ')), [name, what.source], {timeout: 15000})
+  .catch(async () => assert.fail(`the row "${name}" never said ${what}: ${await rowOf(page, name)}`));
+const press = (page, name) => page.locator('.layer', {hasText: name}).click();
+const moved = async (page, state, minutes) => { state.clock = await page.evaluate(m => (window.CLOCK += m * 60000), minutes); };      // the page's clock and the test's answers move together
+const asks = (log, part) => log.asked.filter(u => u.includes(part)).length;
+const propsOf = (page, id) => page.evaluate(id => map.getSource(id).serialize().data.features.map(f => f.properties), id);
+const liveWith = dams => ({generated: new Date(NOON - 6e5).toISOString(), sources: [], flights: [], vessels: [], notams: [], navtex: [],
+  ...(dams ? {dams: {credit: 'Water Development Department, Cyprus', url: 'https://dams.wdd.moa.gov.cy/', asked: new Date(NOON - 36e5).toISOString(), list: dams}} : {})});
+
+/* dams: the collector's part of data/live.json, as collector/dams.py makes it */
+const reading = (name, capacity, mcm, at = '2027-01-20') => ({name, capacity, mcm, at, lat: 34.7278, lon: 32.9181, before: {mcm: +(mcm / 5).toFixed(3), at: '2026-01'},
+  months: Array.from({length: 13}, (_, i) => [new Date(Date.UTC(2026, i, 15)).toISOString().slice(0, 7), +(mcm / 5 + mcm * .8 * i / 12).toFixed(3)])});
+const DAMS = [reading('Kouris', 115, 57.5), reading('Kalopanayiotis', .363, .363), reading('Achna', 6.8, .136), reading('Lefkara', 13.85, 2.77, '2027-01-19')];
+T('dams: each lake at the level of its reading - full, half, a brown rim; the row names the day; the card has percent, volume, a year ago and a line of twelve months', {before: CLOCKED, calm: true, files: {'data/live.json': liveWith(DAMS), '3d/places.json': MADE_UP}}, async page => {
+  await page.waitForFunction(() => ['Kouris', 'Kalopanayiotis', 'Achna', 'Lefkara'].every(n => LAYERS.dams.water(n) != null), null, {timeout: 30000});
+  const share = n => page.evaluate(n => LAYERS.dams.water(n), n), half = await share('Kouris'), low = await share('Achna'), fifth = await share('Lefkara');
+  assert.equal(await share('Kalopanayiotis'), 1, 'a full lake is its outline'); assert(half > .5 && half < .85, 'half the volume covers ' + half + ' of the full lake'); assert(low > 0 && low < .15, 'a lake at 2 % covers ' + low); assert(fifth > low && fifth < half, 'a fifth covers ' + fifth);
+  assert.equal(await rowOf(page, 'Dams'), 'Dams | 45 % full on Wed 20 Jan, today | 4');
+  const drawn = await page.evaluate(() => { const data = id => map.getSource(id).serialize().data.features, box = f => { const c = f.geometry.coordinates.flat(f.geometry.type === 'MultiPolygon' ? 2 : 1), x = c.map(p => p[0]), y = c.map(p => p[1]); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; };
+    const water = data('dams-water'), beds = data('dams-bed'), of = (list, n) => list.filter(f => f.properties.name === n);
+    return {water: water.map(f => f.properties.name), lakes: new Set(beds.map(f => f.properties.name)).size, known: beds.filter(f => f.properties.known).map(f => f.properties.name), kouris: [box(of(water, 'Kouris')[0]), box(of(beds, 'Kouris')[0])],
+      full: JSON.stringify(of(water, 'Kalopanayiotis')[0].geometry.coordinates) === JSON.stringify(LAYERS.dams.items.find(d => d.name === 'Kalopanayiotis').shape.polys), labels: data('dams').map(f => f.properties.text)}; });
+  assert.deepEqual(drawn.water.sort(), ['Achna', 'Kalopanayiotis', 'Kouris', 'Lefkara']); assert.equal(drawn.lakes, 21, 'every lake of the list has its outline'); assert.deepEqual([...new Set(drawn.known)].sort(), ['Achna', 'Kalopanayiotis', 'Kouris', 'Lefkara']); assert(drawn.full);
+  const [w, b] = drawn.kouris, m = .0004; assert(w[0] >= b[0] - m && w[1] >= b[1] - m && w[2] <= b[2] + m && w[3] <= b[3] + m, 'the water lies outside the full lake: ' + drawn.kouris); assert(w[2] - w[0] < b[2] - b[0] || w[3] - w[1] < b[3] - b[1], 'half a lake is as large as the full one');
+  for (const t of ['Kouris 50 %', 'Kalopanayiotis 100 %', 'Achna 2 %', 'Lefkara 20 %', 'Evretou']) assert(drawn.labels.includes(t), t + ' is not among ' + drawn.labels);
+  const spot = await page.evaluate(() => { const d = LAYERS.dams.items.find(d => d.name === 'Kouris'); return [d.lon, d.lat]; });
+  await jump(page, {center: spot, zoom: 12.5, pitch: 0, bearing: 0}); await page.mouse.click(...await at(page, ...spot)); let t = (await cardText(page) || '').replace(/\s*\n\s*/g, ' | ');
+  assert.match(t, /^× \| Kouris dam \| Reservoir, 50 % full on Wed 20 Jan 2027, today \| Stored \| 57\.5 million m³ of 115\.0 \| A year ago \| 10 %, 11\.5 million m³, at the last reading of January 2026 \| Twelve months \| 10 % at the end of January 2026, 10 % at the lowest, 50 % at the highest \| Collected \| 60 min ago \| Source \| Water Development Department, dams\.wdd\.moa\.gov\.cy \| Lake \| © OpenStreetMap contributors, way\/4742267/);
+  assert.match(t, /drawn for the eye: an estimate from the outline of the full lake, not a survey/);
+  assert.deepEqual(await page.evaluate(() => { const l = document.querySelector('#card svg.dam-line'); return [l.querySelector('polyline').getAttribute('points').split(' ').length, l.getAttribute('aria-label'), document.querySelectorAll('#card img, #card script').length]; }), [13, 'Share of the full lake at the end of each month, January 2026 to January 2027', 0]);
+  await page.evaluate(() => CARDS.dams(LAYERS.dams.items.find(d => d.name === 'Lefkara'))); assert.match(await cardText(page), /20 % full on Tue 19 Jan 2027, yesterday/);
+  // the credit: in the map's own credits, as for the other sources of data/live.json, while the layer is on
+  const credits = () => page.evaluate(() => { const c = document.querySelector('.mapboxgl-ctrl-attrib'); return [c.textContent, [...c.querySelectorAll('a')].map(a => a.href).filter(h => /wdd/.test(h)).join()]; });
+  await page.waitForFunction(() => /Dams: Water Development Department\. Lakes: © OpenStreetMap contributors, ODbL/.test(document.querySelector('.mapboxgl-ctrl-attrib').textContent), null, {timeout: 10000}).catch(async () => assert.fail('no credit for the dams: ' + (await credits())[0]));
+  assert.equal((await credits())[1], 'https://dams.wdd.moa.gov.cy/'); assert.equal(await page.locator('.mapboxgl-ctrl-attrib').isVisible(), true);
+  await loaded(page); assert.deepEqual(await ask(page, 'kouris'), ['Kouris dam | Dam, 50 % full on Wed 20 Jan, today']); assert.deepEqual(await ask(page, 'Τεχνητή Λίμνη Κούρρη'), ['Kouris dam | Dam, 50 % full on Wed 20 Jan, today']); assert.deepEqual(await ask(page, 'evretou dam'), ['Evretou dam | Dam']);
+  await page.keyboard.press('Enter'); await page.waitForTimeout(600); assert.match(await cardText(page), /Evretou dam\s+Reservoir: no reading from the Water Development Department[\s\S]*The outline is the full lake\./);
+  await page.locator('#look button', {hasText: 'Satellite'}).click(); await page.waitForFunction(() => ready && ['dams-bed', 'dams-water', 'dams-rim', 'dams'].every(id => map.getLayer(id)) && map.getSource('dams-water').serialize().data.features.length === 4, null, {timeout: 20000});
+});
+T('dams: a reading a week old says so; a lake without a reading is an outline; no readings, no data and a broken reading are said plainly', {before: CLOCKED, files: {'data/live.json': liveWith([reading('Kouris', 115, 57.5, '2027-01-13')])}}, async page => {
+  await page.waitForFunction(() => LAYERS.dams.water('Kouris') != null, null, {timeout: 30000});
+  assert.equal(await rowOf(page, 'Dams'), 'Dams | 50 % full on Wed 13 Jan, 7 days ago | 1'); await page.evaluate(() => CARDS.dams(LAYERS.dams.items.find(d => d.name === 'Kouris'))); assert.match(await cardText(page), /Reservoir, 50 % full on Wed 13 Jan 2027, 7 days ago/);
+  assert.deepEqual((await propsOf(page, 'dams-water')).map(p => p.name), ['Kouris']); assert.deepEqual((await propsOf(page, 'dams-bed')).find(p => p.name === 'Evretou').known, false);
+  const said = async change => { await page.evaluate(change); await page.evaluate(() => refresh('dams')); return [await rowOf(page, 'Dams'), (await propsOf(page, 'dams-water')).length, (await propsOf(page, 'dams-bed')).filter(p => p.known).length]; };
+  assert.deepEqual(await said(() => { live.dams.list = [{name: 'Kouris', capacity: 115, mcm: 'much', at: '2027-01-20'}, {name: 'Achna', capacity: 0, mcm: 1, at: '2027-01-20'}, {name: 'Lefkara', capacity: 13.85, mcm: 2, at: '20/01/2027'}, {name: 'Evretou', capacity: 24, mcm: -1, at: '2027-01-20'}, null]; }),
+    ['Dams | no readings from the Water Development Department', 0, 0], 'a reading without a number, a capacity, a day');
+  assert.deepEqual(await said(() => { live.dams.list = []; }), ['Dams | no readings from the Water Development Department', 0, 0]); assert.deepEqual(await said(() => { delete live.dams; }), ['Dams | no readings from the Water Development Department', 0, 0]);
+  assert.deepEqual(await said(() => { live = null; LAYERS.aircraft.lost = true; }), ['Dams | not available', 0, 0]); assert.equal((await propsOf(page, 'dams-bed')).length >= 21, true, 'the outlines stay');
+});
+T('dams: without the list of lakes the row says that it is not available', {before: CLOCKED, files: {'data/live.json': liveWith(DAMS), '3d/dams.json': 'no list'}}, async page => { assert.equal(await rowOf(page, 'Dams'), 'Dams | not available'); assert.deepEqual(await propsOf(page, 'dams-bed'), []); });
+
+/* earthquakes: the answer of seismicportal.eu */
+const quake = (id, lon, lat, mag, depth, days, auth = 'GSD', magtype = 'ml') => ({type: 'Feature', id, geometry: {type: 'Point', coordinates: [lon, lat, -depth]}, properties: {source_id: '2110541', source_catalog: 'EMSC-RTS',
+  lastupdate: new Date(NOON - days * 864e5 + 9e5).toISOString(), time: new Date(NOON - days * 864e5).toISOString(), flynn_region: 'CYPRUS REGION', lat, lon, depth, evtype: 'ke', auth, mag, magtype, unid: id}});
+const QUAKES = {type: 'FeatureCollection', metadata: {count: 6}, features: [quake('today', 32.7, 34.9, 4.1, 30, 0), quake('week', 33.5, 34.6, 1.4, 5, 7, 'KOERI'), quake('month', 34.2, 35.5, 2.6, 57, 29, 'XYZ <b>', 'mw'),
+  quake('far', 20, 40, 5, 10, 1), quake('odd', 33, 35, 'big', 10, 1), quake('older', 33, 35, 3, 10, 31)]};
+T('earthquakes: off until switched on; a ring as wide as it was strong, paler with age, its depth under the ground from the side; the card says who measured it and that this is no warning service', {before: CLOCKED, files: {'data/live.json': liveWith()}, daily: kind => kind === 'quakes' ? QUAKES : null}, async (page, log) => {
+  assert.equal(asks(log, 'seismicportal'), 0, 'asked before the layer was switched on'); assert.equal(await rowOf(page, 'Earthquakes'), 'Earthquakes | the last 30 days · not a warning service');
+  await press(page, 'Earthquakes'); await rowIs(page, 'Earthquakes', /^Earthquakes \| last 30 days, asked now · not a warning service \| 3$/); assert.equal(asks(log, 'seismicportal'), 1);
+  assert.match(log.asked.find(u => u.includes('seismicportal')), /fdsnws\/event\/1\/query$/);
+  const rings = Object.fromEntries((await page.evaluate(() => map.getSource('quakes').serialize().data.features.map(f => [LAYERS.quakes.items[f.properties.i].id, f.properties]))));
+  assert(rings.today.r > rings.month.r && rings.month.r > rings.week.r && rings.today.r > 3 * rings.week.r, 'how wide: ' + JSON.stringify(rings)); assert.equal(rings.today.pale, 1); assert(Math.abs(rings.week.pale - .825) < .01 && Math.abs(rings.month.pale - .275) < .01, 'how pale: ' + JSON.stringify(rings));
+  const card = async id => { await page.evaluate(id => CARDS.quakes(LAYERS.quakes.items.find(q => q.id === id)), id); return (await cardText(page)).replace(/\s*\n\s*/g, ' | '); };
+  let t = await card('today'); assert.match(t, /^× \| Magnitude 4\.1 \| Earthquake, Cyprus Region \| When \| 20 Jan, 12:00, now \| Depth \| 30 km under the ground \| Magnitude \| 4\.1 \(ML, local magnitude\) \| Measured by \| Geological Survey Department, Cyprus \(GSD\) \| Place \| 34\.90° N, 32\.70° E \| Last revised \| 20 Jan, 12:15 \| Collected by \| EMSC-CSEM SeismicPortal, CC BY 4\.0 \| Asked \| now \|/);
+  assert.match(t, /Place, depth and magnitude are often revised later\. This page is not a warning service and gives no advice\.$/); assert(!/alert|alarm|take cover|evacuat/i.test(t), 'advice on the card');
+  t = await card('week'); assert.match(t, /13 Jan, 12:00, 7 days ago \| Depth \| 5\.0 km under the ground .* Kandilli Observatory/); t = await card('month'); assert.match(t, /2\.6 \(Mw, moment magnitude\) \| Measured by \| XYZ <b> \|/, 'an institute that the page does not know stands as the EMSC names it');
+  await jump(page, {center: [32.7, 34.9], zoom: 9, pitch: 0, bearing: 0}); await page.mouse.click(...await at(page, 32.7, 34.9)); assert.match(await cardText(page) || '', /Magnitude 4\.1/); await page.click('#card .close');
+  // the depth: from above a point under the ring, from the side a line downwards, longer for a deeper one
+  const stems = async o => { await jump(page, o); await page.evaluate(() => new Promise(r => { map.once('render', () => requestAnimationFrame(r)); map.triggerRepaint(); })); return page.evaluate(() => { const c = document.querySelector('#quake-depths'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let ink = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) ink++;
+    return {ink, lines: Object.fromEntries(LAYERS.quakes.stems().map(s => [s.id, [Math.hypot(s.bottom[0] - s.top[0], s.bottom[1] - s.top[1]), s.bottom[1] - s.top[1]]]))}; }); };
+  let s = await stems({center: [32.7, 34.9], zoom: 8, pitch: 0, bearing: 0}); assert.equal(Object.keys(s.lines).length, 3); assert(s.lines.today[0] < 2, 'from straight above, in the middle of the view: ' + JSON.stringify(s.lines));
+  s = await stems({center: [33.4, 35.0], zoom: 8, pitch: 70, bearing: 0});
+  assert(s.lines.month[0] > s.lines.today[0] && s.lines.today[0] > s.lines.week[0] && s.lines.week[0] > 8 && s.lines.today[0] > 50, 'from the side: ' + JSON.stringify(s.lines)); assert(Object.values(s.lines).every(l => l[1] > 0), 'a depth points upwards'); assert(s.ink > 50, 'no line is drawn');
+  const scale = s.lines.today[0] / s.lines.week[0]; assert(scale > 3 && scale < 12, '30 km and 5 km are not to one scale: ' + JSON.stringify(s.lines));
+  assert.match(await page.innerText('#credit'), /Earthquakes: EMSC-CSEM SeismicPortal/); assert.equal(await page.locator('#credit a', {hasText: 'EMSC-CSEM SeismicPortal'}).getAttribute('href'), 'https://www.seismicportal.eu/');
+  await page.locator('#look button', {hasText: 'Satellite'}).click(); await page.waitForFunction(() => ready && map.getLayer('quakes') && map.getLayer('quakes-depth') && map.getSource('quakes').serialize().data.features.length === 3, null, {timeout: 20000});
+  await press(page, 'Earthquakes'); await page.evaluate(() => new Promise(r => { map.once('render', () => requestAnimationFrame(r)); map.triggerRepaint(); })); assert.deepEqual(await page.evaluate(() => [LAYERS.quakes.stems().length, map.getLayoutProperty('quakes', 'visibility')]), [0, 'none'], 'switched off, the lines stay');
+  assert(!/EMSC/.test(await page.innerText('#credit').catch(() => '')), 'the credit of a layer that is off');
+});
+const EQ = {answer: 204, n: 0};
+T('earthquakes: none in 30 days is an answer without a body; asked once an hour and not while the tab is hidden; an answer that fails says so and keeps the rings', {before: CLOCKED, files: {'data/live.json': liveWith()}, daily: kind => kind === 'quakes' ? (EQ.n++, EQ.answer) : null}, async (page, log) => {
+  await press(page, 'Earthquakes'); await rowIs(page, 'Earthquakes', /^Earthquakes \| last 30 days, asked now · not a warning service \| 0$/); assert.deepEqual(await propsOf(page, 'quakes'), []);
+  EQ.answer = QUAKES; await moved(page, EQ, 30); await tab(page, false); await page.waitForTimeout(400); assert.equal(EQ.n, 1, 'asked again after half an hour');
+  await moved(page, EQ, 31); await tab(page, false); await rowIs(page, 'Earthquakes', /asked now · not a warning service \| 3$/); assert.equal(EQ.n, 2);
+  await tab(page, true); await moved(page, EQ, 61); await tab(page, true); await page.waitForTimeout(400); assert.equal(EQ.n, 2, 'asked while the tab was hidden');
+  EQ.answer = 500; await tab(page, false); await rowIs(page, 'Earthquakes', /^Earthquakes \| last 30 days, asked 61 min ago; the EMSC did not answer now · not a warning service \| 3$/); assert.equal(EQ.n, 3); assert.equal((await propsOf(page, 'quakes')).length, 3);
+  await moved(page, EQ, 10); await tab(page, false); await page.waitForTimeout(400); assert.equal(EQ.n, 3, 'after an answer that failed it waits an hour as well');
+  const other = log.errors.filter(e => !/500/.test(e)); log.errors.length = 0; log.errors.push(...other);       // that the EMSC answers 500 is what this test is about
+});
+
+/* shared bikes: nextbike's feed. gbfs.json lists the addresses, station_information the places, station_status the numbers */
+const NEXTBIKE = 'https://gbfs.nextbike.net/maps/gbfs/v2/nextbike_cy/', feedsOf = lang => ({feeds: ['system_information', 'station_information', 'station_status', 'free_bike_status'].map(name => ({name, url: `${NEXTBIKE}${lang}/${name}.json`}))});
+const STATIONS = [{station_id: '115696', name: 'Old Port', short_name: '6767', lat: 34.671935, lon: 33.043393, region_id: '190', is_virtual_station: false, capacity: 20}, {station_id: '2', name: 'Test <i>Square</i>', short_name: '6001', lat: 34.68, lon: 33.05},
+  {station_id: '3', name: 'Empty Stand', lat: 34.69, lon: 33.06}, {station_id: '4', name: 'Taken Away', lat: 34.7, lon: 33.07}, {station_id: '5', name: 'Leipzig', lat: 51.33, lon: 12.37}, {station_id: '6', name: 'No place'}];
+const bikesOf = B => (kind, u) => {
+  if (kind !== 'bikes') return null;
+  const name = /(\w+)\.json/.exec(u)[1], t = Math.floor((B.at ?? B.clock ?? NOON) / 1000); B[name] = (B[name] || 0) + 1;
+  if (B.down?.includes(name)) return null;
+  if (name === 'gbfs') return {last_updated: t, ttl: 60, version: '2.3', data: {el: feedsOf('el'), en: feedsOf('en')}};
+  if (name === 'station_information') return {last_updated: t, ttl: 60, version: '2.3', data: {stations: B.stations ?? STATIONS}};
+  return {last_updated: t, ttl: 60, version: '2.3', data: {stations: Object.entries(B.counts ?? {115696: 15, 2: 3, 3: 0, 4: 2, 5: 9}).map(([id, n]) => ({station_id: id, num_bikes_available: n, vehicle_types_available: [{vehicle_type_id: '416', count: n}],
+    ...(id === '115696' ? {num_docks_available: 5} : {}), is_installed: id !== '4', is_renting: id !== '2', is_returning: true, last_reported: t - 120}))}};
+};
+const B1 = {}, B2 = {};
+T('shared bikes: off until switched on; a station shows as many small bikes as stand there, up to eight; the card has the number', {before: CLOCKED, calm: true, files: {'data/live.json': liveWith(), '3d/places.json': MADE_UP}, daily: bikesOf(B1)}, async (page, log) => {
+  assert.equal(asks(log, 'nextbike'), 0, 'asked before the layer was switched on'); assert.equal(await rowOf(page, 'Shared bikes'), 'Shared bikes | nextbike Cyprus, as many as stand there now');
+  await press(page, 'Shared bikes'); await rowIs(page, 'Shared bikes', /^Shared bikes \| now \| 3$/); assert.deepEqual([B1.gbfs, B1.station_information, B1.station_status], [1, 1, 1]);
+  assert.deepEqual((await propsOf(page, 'bikes')).map(p => [p.name, p.icon, p.text, p.has]), [['Old Port', 'bikes-8', '15', 1], ['Test <i>Square</i>', 'bikes-3', '', 1], ['Empty Stand', 'bikes-0', '', 0]]);
+  // the pictures: the strokes of the small bikes are of one colour, so their pixels can be counted
+  const ink = await page.evaluate(() => [0, 1, 3, 4, 5, 8].map(n => { const p = LAYERS.bikes.plate(n), d = p.data; let k = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === 16 && d[i + 1] === 38 && d[i + 2] === 26 && d[i + 3] === 255) k++; return [k, p.width, p.height]; }));
+  assert.equal(ink[0][0], 0, 'bikes at an empty station'); assert(ink[1][0] > 20, 'one bike is hardly drawn: ' + ink[1]); for (const [i, n] of [[2, 3], [3, 4], [4, 5], [5, 8]]) assert(Math.abs(ink[i][0] / ink[1][0] - n) < n * .12, `${n} bikes are not ${n} times one bike: ${JSON.stringify(ink)}`);
+  assert(ink[2][1] > ink[1][1] && ink[4][2] > ink[3][2] && ink[5][1] === ink[3][1], 'four to a row, then a second row: ' + JSON.stringify(ink)); assert(await page.evaluate(() => [...Array(9).keys(), 'unknown'].every(n => map.hasImage('bikes-' + n))));
+  assert.deepEqual(await page.evaluate(() => [map.getLayer('bikes').minzoom, map.getLayer('bikes-dot').maxzoom]), [13, 13]);
+  await jump(page, {center: [33.043393, 34.671935], zoom: 16, pitch: 0, bearing: 0}); await page.mouse.click(...await at(page, 33.043393, 34.671935));
+  assert.equal((await cardText(page) || '').replace(/\s*\n\s*/g, ' | '), '× | Old Port | Shared bike station, nextbike | Bikes there | 15 | Free places | 5 of 20 | Station | 6767 | Reported | 2 min ago | Source | nextbike Cyprus, open feed (GBFS), CC0 | Bikes that stand at the station. A bike on the road is not on this map.');
+  await page.evaluate(() => CARDS.bikes(LAYERS.bikes.items[1])); const t = await cardText(page); assert(t.includes('Test <i>Square</i>')); assert.match(t, /Bikes there\s+3\s+Station\s+6001\s+Renting\s+not renting now/); assert.equal(await page.locator('#card i').count(), 0, 'a name from outside became markup');
+  assert.match(await page.innerText('#credit'), /Bikes: nextbike Cyprus/); await loaded(page); assert.deepEqual(await ask(page, 'old port'), ['Old Port | Shared bike station, 15 bikes']); assert.deepEqual(await ask(page, '6001'), ['Test <i>Square</i> | Shared bike station, 3 bikes']);
+  await page.locator('#look button', {hasText: 'Satellite'}).click(); await page.waitForFunction(() => ready && map.getLayer('bikes') && map.hasImage('bikes-8') && map.getSource('bikes').serialize().data.features.length === 3, null, {timeout: 20000});
+});
+T('shared bikes: asked once a minute and not while the tab is hidden; numbers that fail, numbers a week old and an empty list are said plainly', {before: CLOCKED, files: {'data/live.json': liveWith()}, daily: bikesOf(B2)}, async page => {
+  await press(page, 'Shared bikes'); await rowIs(page, 'Shared bikes', /^Shared bikes \| now \| 3$/);
+  await moved(page, B2, .5); await tab(page, false); await page.waitForTimeout(400); assert.equal(B2.station_status, 1, 'asked again after half a minute');
+  B2.counts = {115696: 7, 2: 1, 3: 4}; await moved(page, B2, 1); await tab(page, false); await page.waitForFunction(() => LAYERS.bikes.items[2]?.n === 4, null, {timeout: 10000}); assert.deepEqual([B2.gbfs, B2.station_information, B2.station_status], [1, 1, 2], 'the places are asked once an hour');
+  assert.deepEqual((await propsOf(page, 'bikes')).map(p => p.icon), ['bikes-7', 'bikes-1', 'bikes-4', 'bikes-unknown'], 'a station without a number says so');
+  await tab(page, true); await moved(page, B2, 5); await tab(page, true); await page.waitForTimeout(400); assert.equal(B2.station_status, 2, 'asked while the tab was hidden');
+  B2.down = ['station_status']; await tab(page, false); await rowIs(page, 'Shared bikes', /^Shared bikes \| 12 bikes 5 min ago; nextbike did not answer now \| 4$/); assert.equal(B2.station_status, 3);
+  await moved(page, B2, 11); await tab(page, false); await rowIs(page, 'Shared bikes', /^Shared bikes \| the stations only: the last numbers are of Wed 20 Jan, today \| 4$/); assert.deepEqual([...new Set((await propsOf(page, 'bikes')).map(p => p.icon + p.has))], ['bikes-unknown-1']);
+  await page.evaluate(() => CARDS.bikes(LAYERS.bikes.items[0])); assert.match(await cardText(page), /Bikes there\s+not known now[\s\S]*The last numbers are too old to show\./);
+  B2.down = null; B2.at = NOON - 7 * 864e5; await moved(page, B2, 2); await tab(page, false); await rowIs(page, 'Shared bikes', /^Shared bikes \| the stations only: the last numbers are of Wed 13 Jan, 7 days ago \| 4$/);
+  B2.at = undefined; B2.stations = []; await moved(page, B2, 61); await tab(page, false); await rowIs(page, 'Shared bikes', /^Shared bikes \| nextbike lists no station now \| 0$/); assert.equal(B2.station_information, 2); assert.deepEqual(await propsOf(page, 'bikes'), []);
+});
+
+/* rain radar: RainViewer's list of the last two hours, and its tiles. West of 33.75° E the made-up radar has rain, east of it an echo too faint to count */
+const radarList = (newest, n = 13) => ({version: '2.0', generated: Math.floor(newest / 1000), host: 'https://tilecache.rainviewer.com', radar: {past: Array.from({length: n}, (_, i) => { const t = Math.floor(newest / 1000) - (n - 1 - i) * 600; return {time: t, path: '/v2/radar/' + t.toString(16)}; }), nowcast: []}, satellite: {infrared: []}});
+const WET = rgba(256, 256, () => [40, 120, 220, 200]), FAINT = rgba(256, 256, () => [102, 99, 90, 25]), DRY = rgba(256, 256, () => [0, 0, 0, 0]);
+const radarOf = R => (kind, u) => kind === 'radar' ? (R.lists = (R.lists || 0) + 1, R.down ? null : R.empty ? radarList(0, 0) : radarList((R.clock ?? NOON) - (R.age ?? 6) * 60000))
+  : kind === 'radar-tile' ? ((R.tiles ||= []).push(u), /\/256\/7\/75\/50\//.test(u) ? WET : /\/256\/7\/76\/50\//.test(u) ? FAINT : DRY) : null;
+const R1 = {}, R2 = {};
+T('rain radar: off until switched on; the newest picture as a soft layer; the row and the line say how old it is; play goes through the two hours; drops fall only where the radar has rain', {before: CLOCKED, files: {'data/live.json': liveWith()}, daily: radarOf(R1)}, async (page, log) => {
+  assert.equal(asks(log, 'rainviewer'), 0, 'asked before the layer was switched on'); assert.equal(await rowOf(page, 'Rain radar'), 'Rain radar | the last two hours'); assert.equal(await page.isVisible('#radar'), false);
+  await press(page, 'Rain radar'); await rowIs(page, 'Rain radar', /^Rain radar \| picture of 11:54, 6 min ago( \|)?$/); assert.equal(R1.lists, 1);
+  const state = () => page.evaluate(() => { const L = LAYERS.radar, f = L.frames(); return {n: f.length, shown: L.shown(), layers: L.ids.length, seen: f.filter(x => map.getLayer(x.id) && map.getPaintProperty(x.id, 'raster-opacity') > 0).map(x => f.indexOf(x)),
+    source: map.getStyle().sources[f.at(-1).id], said: document.querySelector('#radar output').textContent, label: document.querySelector('#radar .play').ariaLabel}; });
+  let s = await state(); assert.deepEqual([s.n, s.shown, s.layers, s.seen], [13, 12, 1, [12]], 'only the newest picture is asked for'); assert.equal(s.said, '11:54 · 6 min ago'); assert.equal(s.label, 'Play the last two hours');
+  assert.match(s.source.tiles[0], /^https:\/\/tilecache\.rainviewer\.com\/v2\/radar\/[0-9a-f]+\/256\/\{z\}\/\{x\}\/\{y\}\/2\/1_1\.png$/); assert.equal(s.source.maxzoom, 7);
+  assert.equal(await page.isVisible('#radar'), true); assert.equal(await page.locator('#radar a').getAttribute('href'), 'https://www.rainviewer.com/'); assert.match(await page.innerText('#credit'), /Radar: RainViewer/); assert.equal(await page.locator('#credit a', {hasText: 'RainViewer'}).getAttribute('href'), 'https://www.rainviewer.com/');
+  await jump(page, NICOSIA); await page.waitForFunction(() => !!map.getRain(), null, {timeout: 10000}).catch(() => assert.fail('no drops where the radar has rain')); assert.equal(await page.evaluate(() => LAYERS.radar.rain()), true);
+  await jump(page, FAMAGUSTA); await page.waitForFunction(() => !map.getRain(), null, {timeout: 10000}).catch(() => assert.fail('drops where the radar has only a faint echo')); assert.equal(await page.evaluate(() => LAYERS.radar.rain()), false);
+  // play: all thirteen pictures, one after the other, and it ends on the newest
+  await page.evaluate(() => { LAYERS.radar.pace = .25; window.went = [LAYERS.radar.shown()]; window.watch = setInterval(() => { const k = LAYERS.radar.shown(); if (window.went.at(-1) !== k) window.went.push(k); }, 10); });
+  await page.click('#radar .play'); await page.waitForFunction(() => window.went.length > 3 && !LAYERS.radar.playing, null, {timeout: 30000}); s = await state(); const went = await page.evaluate(() => window.went);
+  assert.deepEqual(went, [12, ...Array.from({length: 13}, (_, i) => i)], 'the pictures it went through: ' + went); assert.deepEqual([s.shown, s.layers, s.seen, s.label], [12, 13, [12], 'Play the last two hours']);
+  await page.evaluate(() => { const i = document.querySelector('#radar input'); i.value = 0; i.dispatchEvent(new Event('input')); }); s = await state(); assert.deepEqual([s.shown, s.seen, s.said], [0, [0], '09:54 · 2 h ago']); assert.match(await rowOf(page, 'Rain radar'), /picture of 11:54, 6 min ago/, 'the row is about the newest picture');
+  await page.focus('#radar input'); await page.keyboard.press('Escape'); assert.equal((await state()).shown, 12);
+  await page.locator('#look button', {hasText: 'Satellite'}).click(); await page.waitForFunction(() => ready && map.getLayer('aircraft') && LAYERS.radar.ids.length === 1 && map.getLayer(LAYERS.radar.frames().at(-1).id), null, {timeout: 20000}); assert.deepEqual((await state()).seen, [12]);
+  await jump(page, NICOSIA); await page.waitForFunction(() => !!map.getRain(), null, {timeout: 10000}); await press(page, 'Rain radar');
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('#radar').hidden, !!map.getRain(), LAYERS.radar.rain(), LAYERS.radar.ids.map(id => map.getLayoutProperty(id, 'visibility')).join()]), [true, false, undefined, 'none']);
+  assert(!/RainViewer/.test(await page.evaluate(() => document.querySelector('#credit').textContent)), 'the credit of a layer that is off');
+});
+T('rain radar: asked once in ten minutes and not while the tab is hidden; an old picture has no drops, one a week old is not shown; an empty list and a list that fails are said plainly', {before: CLOCKED, files: {'data/live.json': liveWith()}, daily: radarOf(R2)}, async page => {
+  await jump(page, NICOSIA); await press(page, 'Rain radar'); await rowIs(page, 'Rain radar', /picture of 11:54, 6 min ago/); await page.waitForFunction(() => !!map.getRain(), null, {timeout: 10000});
+  await moved(page, R2, 5); await tab(page, false); await page.waitForTimeout(400); assert.equal(R2.lists, 1, 'asked again after five minutes');
+  await moved(page, R2, 6); await tab(page, false); await rowIs(page, 'Rain radar', /picture of 12:05, 6 min ago/); assert.equal(R2.lists, 2);
+  await tab(page, true); await moved(page, R2, 11); await tab(page, true); await page.waitForTimeout(400); assert.equal(R2.lists, 2, 'asked while the tab was hidden');
+  R2.down = true; await tab(page, false); await rowIs(page, 'Rain radar', /^Rain radar \| picture of 12:05, 17 min ago; RainViewer did not answer now/); assert.equal(R2.lists, 3); assert.equal(await page.evaluate(() => LAYERS.radar.ids.length), 1, 'the last picture stays');
+  R2.down = false; R2.age = 45; await moved(page, R2, 11); await tab(page, false); await rowIs(page, 'Rain radar', /^Rain radar \| picture of 11:48, 45 min ago: too old for rain drops/);
+  await page.waitForFunction(() => !map.getRain(), null, {timeout: 10000}).catch(() => assert.fail('drops from a picture that is 45 minutes old')); assert.deepEqual(await page.evaluate(() => [LAYERS.radar.rain(), LAYERS.radar.ids.length, document.querySelector('#radar').hidden]), [undefined, 1, false]);
+  R2.age = 7 * 1440; await moved(page, R2, 11); await tab(page, false); await rowIs(page, 'Rain radar', /^Rain radar \| not shown: the newest picture is of Wed 13 Jan, 7 days ago/);
+  assert.deepEqual(await page.evaluate(() => [LAYERS.radar.ids.length, document.querySelector('#radar').hidden, Object.keys(map.getStyle().sources).filter(id => id.startsWith('radar-')).length]), [0, true, 0]);
+  R2.empty = true; await moved(page, R2, 11); await tab(page, false); await rowIs(page, 'Rain radar', /^Rain radar \| RainViewer has no picture now/); assert.equal(await page.isVisible('#radar'), false);
+});
+
+/* snow: one tile of NASA GIBS for each day, a PNG with a colour table. 0 is bare ground that was seen, 1 to 100 the snow index, then cloud, sea, lake and "nothing yet" */
+const SNOW_TABLE = [[0, 255, 0, 0], ...Array.from({length: 100}, (_, i) => [240, 240 - Math.floor(i / 10) * 12, 128 + i % 10, 255]), [0, 191, 255, 0], [35, 35, 117, 0], [0, 0, 255, 0], [255, 255, 255, 0]], CLOUD = 101, SEA = 102, NOTHING = 104;
+const pixel = (lon, lat) => [Math.floor(((lon + 180) / 360 * 256 - 151) * 256), Math.floor(((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * 256 - 101) * 256)];
+const OLYMPUS = pixel(32.863, 34.936), CHALK = pixel(33.0, 34.9), RANGE = pixel(33.5, 35.3), near = (x, y, p, r) => Math.hypot(x - p[0], y - p[1]) < r, BLOB = Array.from({length: 81}, (_, i) => Math.hypot(i % 9 - 4, Math.floor(i / 9) - 4) < 3.5).filter(Boolean).length;
+const SNOW_DAY = {     // Olympus has snow; one pale pixel of chalk has a low index; the Kyrenia range, outside the box, has a patch that must not be drawn
+  snowy: table(256, 256, SNOW_TABLE, (x, y) => y > 200 ? SEA : near(x, y, OLYMPUS, 3.5) ? 60 : x === CHALK[0] && y === CHALK[1] ? 12 : near(x, y, RANGE, 3) ? 80 : 0),
+  bare: table(256, 256, SNOW_TABLE, (x, y) => y > 200 ? SEA : near(x, y, RANGE, 3) ? 80 : 0), cloud: table(256, 256, SNOW_TABLE, (x, y) => y > 200 ? SEA : CLOUD), nothing: table(256, 256, SNOW_TABLE, (x, y) => y > 200 ? SEA : NOTHING),
+  partly: table(256, 256, SNOW_TABLE, (x, y) => y > 200 ? SEA : x < OLYMPUS[0] ? CLOUD : near(x, y, OLYMPUS, 3.5) ? 60 : 0), other: rgba(256, 256, () => [255, 255, 255, 255])};
+const snowOf = S => (kind, u) => {
+  if (kind !== 'snow') return null;
+  const n = Math.round((Date.parse(new Date(S.clock ?? NOON).toISOString().slice(0, 10)) - Date.parse(/default\/(\d{4}-\d\d-\d\d)\/GoogleMapsCompatible_Level8\/8\/101\/151\.png$/.exec(u)[1])) / 864e5), k = S.days[n] ?? 'cloud';
+  (S.asked ||= []).push(n); return k === 'down' ? null : k === 'missing' ? 404 : SNOW_DAY[k];
+};
+const S1 = {days: {0: 'cloud', 1: 'nothing', 2: 'snowy'}}, S2 = {days: {0: 'bare'}}, S3 = {days: {0: 'partly', 1: 'other', 3: 'missing', 5: 'down'}};
+T('snow: off until switched on; the last clear day whitens Troodos where its picture has snow, and the row names the day', {before: CLOCKED, files: {'data/live.json': liveWith()}, daily: snowOf(S1)}, async (page, log) => {
+  assert.equal(asks(log, 'gibs.earthdata'), 0, 'asked before the layer was switched on'); assert.equal(await rowOf(page, 'Snow on Troodos'), 'Snow on Troodos | where the last clear day had it');
+  await press(page, 'Snow on Troodos'); await rowIs(page, 'Snow on Troodos', /^Snow on Troodos \| Mon 18 Jan, 2 days ago: snow on about 9 km²; cloud since( \|)?$/); assert.deepEqual(S1.asked, [0, 1, 2], 'today, yesterday, the day before: then it has a clear day');
+  const seen = await page.evaluate(() => LAYERS.snow.seen()); assert.deepEqual([seen.day, seen.snow, seen.drawn, seen.missed], ['2027-01-18', BLOB, true, 0]); assert(Math.abs(seen.km2 - BLOB * .251) < .1, 'square kilometres: ' + seen.km2);
+  assert.deepEqual(seen.tried.map(t => [t.day, t.seen]), [['2027-01-20', 0], ['2027-01-19', 0], ['2027-01-18', 1]]);
+  // what the map was given: white where Olympus has snow, nothing on the chalk, and a picture that ends at the box round Troodos
+  const drawn = await page.evaluate(async ([olympus, chalk]) => { const s = map.getStyle().sources.snow, c = s.coordinates, i = new Image(); i.src = s.url; await i.decode(); const g = Object.assign(document.createElement('canvas'), {width: i.width, height: i.height}).getContext('2d'); g.drawImage(i, 0, 0);
+    const y = lat => Math.asinh(Math.tan(lat * Math.PI / 180)), at = ([lon, lat]) => [...g.getImageData(Math.floor((lon - c[0][0]) / (c[1][0] - c[0][0]) * i.width), Math.floor((y(c[0][1]) - y(lat)) / (y(c[0][1]) - y(c[2][1])) * i.height), 1, 1).data];
+    const d = g.getImageData(0, 0, i.width, i.height).data; let white = 0; for (let k = 3; k < d.length; k += 4) if (d[k]) white++;
+    return {corners: c, olympus: at(olympus), chalk: at(chalk), white, size: [i.width, i.height], layer: [map.getLayer('snow').type, map.getLayoutProperty('snow', 'visibility')]}; }, [[32.863, 34.936], [33.0, 34.9]]);
+  assert.deepEqual(drawn.olympus, [255, 255, 255, 255]); assert.equal(drawn.chalk[3], 0, 'a pale pixel with a low index is drawn as snow'); assert.equal(drawn.white, BLOB, 'only the snow on Olympus is drawn');
+  assert(Math.abs(drawn.corners[0][0] - 32.70) < .01 && Math.abs(drawn.corners[0][1] - 35.02) < .01 && Math.abs(drawn.corners[2][0] - 33.10) < .01 && Math.abs(drawn.corners[2][1] - 34.85) < .01, 'the picture does not end at the box: ' + drawn.corners); assert.deepEqual(drawn.layer, ['raster', 'visible']);
+  assert.match(await page.innerText('#credit'), /Snow: NASA GIBS, VIIRS on NOAA-20/); assert.equal(await page.locator('#credit a', {hasText: 'NASA GIBS'}).getAttribute('href'), 'https://earthdata.nasa.gov/gibs');
+  await page.locator('#look button', {hasText: 'Satellite'}).click(); await page.waitForFunction(() => ready && map.getLayer('snow') && map.getStyle().sources.snow.url.length > 200, null, {timeout: 20000});
+});
+T('snow: a clear day without snow; a clear day a week ago; asked once an hour, a past day only once, and not while the tab is hidden', {before: CLOCKED, files: {'data/live.json': liveWith()}, daily: snowOf(S2)}, async page => {
+  await press(page, 'Snow on Troodos'); await rowIs(page, 'Snow on Troodos', /^Snow on Troodos \| Wed 20 Jan, today: no snow( \|)?$/); assert.deepEqual(S2.asked, [0]); assert.equal((await page.evaluate(() => LAYERS.snow.seen())).drawn, false);
+  await moved(page, S2, 30); await tab(page, false); await page.waitForTimeout(400); assert.deepEqual(S2.asked, [0], 'asked again after half an hour');
+  S2.days = {7: 'snowy'}; S2.asked = []; await moved(page, S2, 31); await tab(page, false); await rowIs(page, 'Snow on Troodos', /^Snow on Troodos \| Wed 13 Jan, 7 days ago: snow on about 9 km²; cloud since/); assert.deepEqual(S2.asked, [0, 1, 2, 3, 4, 5, 6, 7]);
+  S2.asked = []; await moved(page, S2, 61); await tab(page, false); await page.waitForFunction(() => LAYERS.snow.seen().asked === window.CLOCK, null, {timeout: 10000}); assert.deepEqual(S2.asked, [0, 1], 'a day before yesterday was asked twice'); assert.match(await rowOf(page, 'Snow on Troodos'), /Wed 13 Jan, 7 days ago/);
+  S2.asked = []; await tab(page, true); await moved(page, S2, 61); await tab(page, true); await page.waitForTimeout(400); assert.deepEqual(S2.asked, [], 'asked while the tab was hidden');
+});
+T('snow: cloud on every day, a day half under cloud, and pictures that do not come or are of another kind: the row says that it is not known', {before: CLOCKED, files: {'data/live.json': liveWith()}, daily: snowOf(S3)}, async (page, log) => {
+  await press(page, 'Snow on Troodos'); await rowIs(page, 'Snow on Troodos', /^Snow on Troodos \| cloud on each of the last 8 days; 3 pictures did not come: not known( \|)?$/); assert.deepEqual(S3.asked, [0, 1, 2, 3, 4, 5, 6, 7]);
+  const seen = await page.evaluate(() => LAYERS.snow.seen()); assert.deepEqual([seen.day, seen.drawn, seen.missed], [null, false, 3]); assert(seen.tried[0].seen > .3 && seen.tried[0].seen < .8, 'the day half under cloud: ' + seen.tried[0].seen);
+  assert.equal(await page.evaluate(() => map.getStyle().sources.snow.url.length < 200), true, 'something is drawn'); const other = log.errors.filter(e => !/404/.test(e)); log.errors.length = 0; log.errors.push(...other);       // that a day's picture is missing is what this test is about
+});
+T('the daily layers when their sources do not answer at all: each row says so, the page stays whole', {before: CLOCKED, files: {'data/live.json': liveWith()}, daily: () => null}, async page => {
+  for (const name of ['Earthquakes', 'Shared bikes', 'Rain radar', 'Snow on Troodos']) await press(page, name);
+  await rowIs(page, 'Earthquakes', /^Earthquakes \| the EMSC does not answer · not a warning service( \|)?$/); await rowIs(page, 'Shared bikes', /^Shared bikes \| not available( \|)?$/); await rowIs(page, 'Rain radar', /^Rain radar \| not available( \|)?$/); await rowIs(page, 'Snow on Troodos', /^Snow on Troodos \| not available( \|)?$/);
+  assert.equal(await page.isVisible('#radar'), false); assert.equal(await page.evaluate(() => !!map.getRain()), false); assert.match(await rowOf(page, 'Dams'), /no readings from the Water Development Department/);
+});
+const ALL = (...of) => (kind, u) => { for (const f of of) { const a = f(kind, u); if (a != null) return a; } return null; };
+T('the daily layers on a phone: five rows that a finger can hit, the radar line fits above the places, nothing is wider than the screen', {before: CLOCKED, size: {width: 320, height: 568}, touch: true, files: {'data/live.json': liveWith(DAMS)},
+  daily: ALL(radarOf({}), snowOf({days: {0: 'snowy'}}), bikesOf({}), kind => kind === 'quakes' ? QUAKES : null)}, async page => {
+  await page.tap('#fold'); const names = ['Dams', 'Earthquakes', 'Shared bikes', 'Rain radar', 'Snow on Troodos'];
+  for (const name of names) {      // the rows are written anew whenever something changes: measured in one go, and tapped by name
+    const box = await page.evaluate(n => { const b = [...document.querySelectorAll('.layer')].find(b => b.querySelector('b').textContent === n); if (!b) return null; b.scrollIntoView({block: 'nearest'}); const r = b.getBoundingClientRect(); return {x: r.x, width: r.width, height: r.height}; }, name);
+    assert(box && box.height >= 34 && box.x >= 0 && box.x + box.width <= 320, name + ': ' + JSON.stringify(box)); if (name !== 'Dams') await page.locator('.layer', {hasText: name}).tap(); }
+  await rowIs(page, 'Rain radar', /picture of 11:54/); await rowIs(page, 'Snow on Troodos', /today: snow on/); await rowIs(page, 'Shared bikes', /\| 3$/); await rowIs(page, 'Earthquakes', /\| 3$/);
+  assert.deepEqual(await page.evaluate(n => [...document.querySelectorAll('.layer')].filter(b => n.includes(b.querySelector('b').textContent)).map(b => b.ariaPressed), names), ['true', 'true', 'true', 'true', 'true']);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await page.tap('#fold'); await page.waitForTimeout(300);
+  const box = q => page.evaluate(q => { const e = document.querySelector(q); if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return {top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height}; }, q);
+  const bar = await box('#radar'), places = await box('#places'), top = await box('#light'); assert(bar && places, 'the radar line or the places are gone'); assert(bar.left >= 0 && bar.right <= 320 && bar.height <= 46, JSON.stringify(bar)); assert(bar.bottom <= places.top, 'the radar line lies on the places');
+  assert(!top || top.bottom <= bar.top, 'the radar line lies on the time of day'); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#radar button, #radar input')].map(e => e.getBoundingClientRect().height >= 34)), [true, true]);
+  await page.focus('#radar .play'); await page.keyboard.press('Enter'); assert.equal(await page.evaluate(() => LAYERS.radar.playing), true, 'Enter does not play'); await page.keyboard.press('Enter'); assert.equal(await page.evaluate(() => LAYERS.radar.playing), false);
+});
+/* The real answers, saved on 31 December 2026 between 20:03 and 20:07 in Cyprus and trimmed (tests/cyprus-3d/daily/README.md says from where and under which terms) */
+const SAVED = name => fs.readFileSync(require('path').join(__dirname, 'daily', name)), SAVED_AT = Date.parse('2026-12-31T18:08:08Z'), SNOW_FILE = {'2026-12-31': '2026-12-31'};
+T('the daily layers read the real answers of 31 December 2026: RainViewer\'s list, the EMSC\'s earthquakes, nextbike\'s stations and NASA\'s snow pictures', {before: `window.CLOCK = ${SAVED_AT}; Date.now = () => window.CLOCK;`, files: {'data/live.json': {...liveWith(), generated: new Date(SAVED_AT - 6e5).toISOString()}},
+  daily: (kind, u) => kind === 'radar' ? JSON.parse(SAVED('rainviewer-list.json')) : kind === 'radar-tile' ? DRY : kind === 'quakes' ? JSON.parse(SAVED('emsc-events.json')) : kind === 'bikes' ? JSON.parse(SAVED(`nextbike-${/(\w+)\.json/.exec(u)[1]}.json`))
+    : SNOW_FILE[/default\/([\d-]+)\//.exec(u)[1]] ? SAVED(`gibs-snow-${SNOW_FILE[/default\/([\d-]+)\//.exec(u)[1]]}.png`) : null}, async page => {
+  for (const name of ['Earthquakes', 'Shared bikes', 'Rain radar', 'Snow on Troodos']) await press(page, name);
+  await rowIs(page, 'Rain radar', /^Rain radar \| picture of 20:00, 8 min ago( \|)?$/); assert.deepEqual(await page.evaluate(() => { const f = LAYERS.radar.frames(); return [f.length, new Date(f[0].time).toISOString(), f.at(-1).tiles]; }), [13, '2026-12-31T16:00:00.000Z', 'https://tilecache.rainviewer.com/v2/radar/f725d1c1e2c1/256/{z}/{x}/{y}/2/1_1.png'.replace('f725d1c1e2c1', JSON.parse(SAVED('rainviewer-list.json')).radar.past.at(-1).path.split('/').pop())]);
+  await rowIs(page, 'Earthquakes', /^Earthquakes \| last 30 days, asked now · not a warning service \| 5$/); const card = async k => { await page.evaluate(k => CARDS.quakes(LAYERS.quakes.items[k]), k); return (await cardText(page)).replace(/\s*\n\s*/g, ' | '); };
+  assert.match(await card(0), /^× \| Magnitude 4\.1 \| Earthquake, Cyprus Region \| When \| 13 Dec, 06:35, 19 days ago \| Depth \| 7\.0 km under the ground \| Magnitude \| 4\.1 \(Mw, moment magnitude\) \| Measured by \| European-Mediterranean Seismological Centre \(EMSC\) \| Place \| 34\.35° N, 32\.86° E \| Last revised \| 13 Dec, 19:56 \|/);
+  assert.match(await card(2), /Depth \| 61 km under the ground/); const pale = (await propsOf(page, 'quakes')).map(p => p.pale); assert([.536, .28, .281, .865, .875].every((x, k) => Math.abs(pale[k] - x) < .005), 'paler with age: ' + pale);
+  await rowIs(page, 'Shared bikes', /^Shared bikes \| 2 min ago \| 5$/); assert.deepEqual((await propsOf(page, 'bikes')).map(p => [p.name, p.icon, p.text]), [['Old Port', 'bikes-8', '15'], ['Pefkos City hotel', 'bikes-0', ''], ['Elias beach Hotel', 'bikes-0', ''], ['Leontiou, CHS Fitness Club', 'bikes-3', ''], ['Old Port /Marina', 'bikes-0', '']]);
+  await page.evaluate(() => CARDS.bikes(LAYERS.bikes.items[2])); assert.match(await cardText(page), /Elias beach Hotel[\s\S]*Bikes there\s+0[\s\S]*Renting\s+not renting now/);
+  // the pictures: 31 December was clear, with 16 pixels of snow (counted from the file by another program, 4.0 km²); 28 December lay under cloud, 30 December had 20 pixels (5.0 km²)
+  await rowIs(page, 'Snow on Troodos', /^Snow on Troodos \| Thu 31 Dec, today: snow on about 4 km²( \|)?$/); let seen = await page.evaluate(() => LAYERS.snow.seen()); assert.deepEqual([seen.snow, seen.tried[0].seen, seen.drawn], [16, 1, true]);
+  Object.assign(SNOW_FILE, {'2026-12-31': '2026-12-28', '2026-12-30': '2026-12-30'}); await page.evaluate(() => { window.CLOCK += 61 * 60000; }); await tab(page, false);
+  await rowIs(page, 'Snow on Troodos', /^Snow on Troodos \| Wed 30 Dec, yesterday: snow on about 5 km²; cloud since( \|)?$/); seen = await page.evaluate(() => LAYERS.snow.seen()); assert.deepEqual([seen.snow, seen.tried.map(t => +t.seen.toFixed(3))], [20, [.357, .982]]);
+});
+T('the daily layers on a laptop and a tablet: the credits of all five stand on the map, in reach and clear of the list of layers', {before: CLOCKED, size: {width: 1280, height: 800}, files: {'data/live.json': liveWith(DAMS)},
+  daily: ALL(radarOf({}), snowOf({days: {0: 'snowy'}}), bikesOf({}), kind => kind === 'quakes' ? QUAKES : null)}, async page => {
+  for (const name of ['Earthquakes', 'Shared bikes', 'Rain radar', 'Snow on Troodos']) await press(page, name);
+  await rowIs(page, 'Rain radar', /picture of 11:54/); await rowIs(page, 'Snow on Troodos', /today: snow on/); await rowIs(page, 'Shared bikes', /\| 3$/); await rowIs(page, 'Earthquakes', /\| 3$/);
+  for (const [width, height] of [[1280, 800], [1024, 768], [760, 1000]]) {
+    await page.setViewportSize({width, height}); await page.waitForTimeout(300);
+    // the map's own credits at the very bottom grow with every source: the places stand above them, not on them
+    const own = () => page.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(), a = r('.mapboxgl-ctrl-attrib'), p = r('#places'); return {top: a.top, height: a.height, places: p.bottom, hit: a.left < p.right && p.left < a.right && a.top < p.bottom && p.top < a.bottom}; });
+    for (let n = 0; n < 20 && (await own()).hit; n++) await page.waitForTimeout(250);      // the page moves the dock in the picture after the one in which the credits changed their height: this browser takes its time for a picture
+    assert(!(await own()).hit, `${width}: the places lie on the map's own credits: ${JSON.stringify(await own())}`);
+    const b = await page.evaluate(() => { const r = q => { const x = document.querySelector(q).getBoundingClientRect(); return {left: x.left, right: x.right, top: x.top, bottom: x.bottom}; };
+      return {credit: r('#credit'), side: r('#side'), radar: r('#radar'), places: r('#places'), text: document.querySelector('#credit').innerText, wide: document.documentElement.scrollWidth <= innerWidth,
+        links: [...document.querySelectorAll('#credit a')].map(a => { const x = a.getClientRects()[0], e = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2); return e === a ? '' : `${a.textContent} (under ${e?.id || e?.className || e?.tagName})`; }).filter(Boolean)}; });      // a link can break over two lines: its first piece is asked
+    for (const name of ['EMSC-CSEM SeismicPortal', 'nextbike Cyprus', 'RainViewer', 'NASA GIBS', 'AISHub contributors']) assert(b.text.includes(name), `${width}: the credit of ${name} is gone`);
+    assert.match(await page.evaluate(() => document.querySelector('.mapboxgl-ctrl-attrib').textContent), /Dams: Water Development Department\. Lakes: © OpenStreetMap contributors, ODbL/, `${width}: the credit of the dams is gone`);
+    assert.deepEqual(b.links, [], `${width}: a credit that cannot be clicked: ${b.links}`); assert(b.wide, `${width}: wider than the screen`);
+    assert(b.credit.left >= b.side.right || b.credit.top >= b.side.bottom, `${width}: the credits lie on the list of layers: ${JSON.stringify(b)}`); assert(b.credit.left >= 0 && b.credit.right <= width && b.credit.bottom <= b.radar.top && b.radar.bottom <= b.places.top, `${width}: ${JSON.stringify(b)}`);
+    assert(b.radar.left >= b.side.right || b.radar.top >= b.side.bottom, `${width}: the radar line lies on the list of layers`);
+    // a long card on the right ends above the credits and the radar's line
+    await page.evaluate(() => { CARDS.dams(LAYERS.dams.items[0]); document.querySelector('#card').append(Object.assign(document.createElement('p'), {className: 'filler', textContent: 'A long text. '.repeat(600)})); }); await page.waitForTimeout(300);
+    const c = await page.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; return ['#credit', '#radar', '#places'].filter(q => hit(r('#card'), r(q))); });
+    assert.deepEqual(c, [], `${width}: a long card lies on ${c}`); await page.click('#card .close');
+  }
+});
+
 (async () => {
   let bad = 0; const list = results.filter(r => !only || r[0].includes(only)); const queue = [...list];
   await Promise.all([0, 1].map(async () => { for (let r; (r = queue.shift());) { const [name, options, body] = r; let b; try { b = await open(options); await body(b.page, b.log); const e = quiet(b.log.errors); if (e.length) throw Error('page errors: ' + e.join(' | ')); console.log('ok   ' + name); } catch (e) { bad++; console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n').slice(0, 60).join('\n     ')); } finally { await b?.browser.close(); } } }));

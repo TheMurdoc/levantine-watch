@@ -18,9 +18,13 @@ const open = {'access-control-allow-origin': '*'};
 const tiles = u => ({tilejson: '2.2.0', name: 'stand-in', minzoom: 0, maxzoom: 14, bounds: [-180, -85, 180, 85], vector_layers: ['building', 'traffic'].map(id => ({id, fields: {}})),
   tiles: ['https://api.mapbox.com/v4/' + u.match(/v4\/([\w.-]+)\.json/)[1] + '/{z}/{x}/{y}.' + (u.includes('terrain') ? 'webp' : 'vector.pbf')]});
 
+const DAILY = {radar: /^https:\/\/api\.rainviewer\.com\/public\/weather-maps\.json/, 'radar-tile': /^https:\/\/tilecache\.rainviewer\.com\//, snow: /^https:\/\/gibs\.earthdata\.nasa\.gov\/wmts\//, quakes: /^https:\/\/www\.seismicportal\.eu\/fdsnws\//,
+  bikes: /^https:\/\/gbfs\.nextbike\.net\//};
 /* o: size, ratio (device pixels for one CSS pixel), touch, calm (reduced motion), url, edit (changes the page's text), token (null = none saved), badToken, noLive, noShips, noRoads, noMeteo, wait, real, quality ('automatic': the page may leave things out when it is slow),
    before (JavaScript that runs before the page's own, once), watch (gets the page before it loads),
    files: {'data/x.json': object or text, '3d/models/x.glb': Buffer} served as if they were on the site,
+   daily: (kind, address) => answer for the daily layers of 3d/radar.js, snow.js, quakes.js and bikes.js; kind is 'radar' (the list of pictures), 'radar-tile', 'snow' (the tile of a day), 'quakes' or 'bikes'. An object is
+     sent as JSON, a Buffer as a PNG, a number as that status without a body (204, 500); nothing means that the request fails,
    forecast: (kind, question) => answer for Open-Meteo's hourly values, kind is 'weather', 'sea' or 'air'; nothing means that the request fails */
 exports.open = async (o = {}) => {
   const browser = await chromium.launch({args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
@@ -36,7 +40,7 @@ exports.open = async (o = {}) => {
     if (base) {
       const name = decodeURIComponent(u.slice(base.length).split(/[?#]/)[0]).replace(/^cyprus3d$/, 'cyprus-3d.html'), file = path.join(ROOT, name);      // as on the site
       if (o.real && name.startsWith('data/')) return r.continue();
-      if (o.files?.[name]) { const f = o.files[name];           // a made-up file: an object or a text for a .json, anything else (a model, a script) as it is
+      if (o.files?.[name]) { const f = typeof o.files[name] === 'function' ? o.files[name]() : o.files[name];      // a function makes the file anew for every request, with times that are right then           // a made-up file: an object or a text for a .json, anything else (a model, a script) as it is
         return Buffer.isBuffer(f) || typeof f === 'string' && !name.endsWith('.json') ? r.fulfill({contentType: KIND[path.extname(name)] || 'application/octet-stream', headers: open, body: f}) : json(f); }
       if (name === 'data/live.json') return o.noLive ? r.abort() : json(sample.live);
       if (name.startsWith('data/')) return r.abort();      // what the collector makes is not in the repository: a test brings its own in `files`, whatever lies in data/ here
@@ -45,6 +49,11 @@ exports.open = async (o = {}) => {
       return r.fulfill({contentType: KIND[path.extname(file)] || 'application/octet-stream', headers: open, body: name === 'cyprus-3d.html' && o.edit ? o.edit(body.toString()) : body});
     }
     if (o.real) return r.continue();
+    // the daily layers of task M13, each from its own address. A test answers them with `daily`; without it they fail, as when the source is down.
+    // They stand before the map's own tiles: the snow picture has an address like a tile's
+    const kind = Object.entries(DAILY).find(([, address]) => address.test(u))?.[0];
+    if (kind) { const a = o.daily?.(kind, u);
+      return a == null ? r.abort() : typeof a === 'number' ? r.fulfill({status: a, headers: open, body: ''}) : Buffer.isBuffer(a) ? r.fulfill({contentType: 'image/png', headers: open, body: a}) : json(a); }
     if (u.includes('/mapbox-gl-js/')) {           // the parts that are not in the npm package, such as the engine that builds the houses, are missing here
       const file = path.join(LIBRARY, path.basename(new URL(u).pathname));
       return fs.existsSync(file) ? r.fulfill({contentType: u.endsWith('.css') ? 'text/css' : 'text/javascript', headers: open, body: fs.readFileSync(file)}) : r.fulfill({status: 404, headers: open, body: ''});

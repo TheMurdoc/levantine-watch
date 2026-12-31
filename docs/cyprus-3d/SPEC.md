@@ -15,6 +15,7 @@ the streets. Everything on top is ours.
 | – | Smooth on weak computers: the page counts its own pictures and leaves things out when they come too slowly. A setting "Quality" | measured with real tiles in software; hardware check pending (`speed-report.md`) |
 | Moving cars | Cars drawn from the real state of the traffic: many where a road is busy, slow where it is jammed. Not real cars, and the page says so | works |
 | – | The next 24 hours on a slider: temperature, wind, rain, cloud, waves and dust as a model forecasts them, hour by hour | works |
+| – | Five layers that change every day: the rain radar of the last two hours, snow on Troodos on the last clear day, each dam's lake at the level of its last reading, the earthquakes of 30 days, the bikes at each nextbike station | works (M13) |
 | Bus arrival times | Buses of all seven operators by GPS, by timetable where no bus explains a trip. How late a bus is, and when it should be at a stop, where the page can tell which trip it drives; else the departures by timetable | works |
 | An audio tour with 15 stops | 91 landmarks with a pin and a short text, three tours of the island with 11 stops each and a walk through old Nicosia with 12, read aloud on request | works |
 | – | Woods and orchards, wind turbines, lighthouses | M9 |
@@ -51,6 +52,21 @@ the streets. Everything on top is ours.
   30 minutes also after a failure, none while the tab is hidden. An answer has 28 hours, so it is good for three more hours if the next round fails; after that the page says that it has no forecast for
   an hour and shows no label rather than a reading. The labels go to the map at most once a second, so while it plays a label can be a moment behind: it carries its own hour. Rain is experimental in
   Mapbox: the page works without `map.setRain`. The tests are named "forecast"; `docs/cyprus-3d/forecast-report.md` has the numbers, what was seen on the real map and what is guessed.
+- Five daily layers (M13), one script each; `docs/cyprus-3d/daily-layers-report.md` has their terms, how fresh each was and what was left out. Four ask their source from the visitor's
+  browser and are off until somebody switches them on; `again(layer, ms, ask)` in the page is their clock: it asks while the layer is on and the tab is visible, at most once in `ms`,
+  also after an answer that failed, and gives back a function to call when the layer is switched on. `dayOf(day)` names a day for a row ("Wed 20 Jan, 7 days ago").
+  - `3d/radar.js`, "Rain radar": RainViewer's list once in ten minutes, the newest picture as a soft layer (opacity 0.72, tiles up to zoom 7). A line above the places has play, a slider
+    through the pictures of two hours, and the time and age of the picture shown. While the newest picture is younger than 30 minutes the radar alone says where rain drops fall
+    (`wet()` asks `LAYERS.radar.rain()`): where the picture has an echo within about two kilometres of the middle of the map. Older than 30 minutes: no drops; older than three hours: not shown.
+  - `3d/snow.js`, "Snow on Troodos": one tile a day of NASA GIBS (VIIRS snow index), back to the last of eight days on which four fifths of the land round the high Troodos were seen.
+    The row names that day, how much ground is white, and "cloud since" if it is not today. Under eight days of cloud it says "not known".
+  - `3d/dams.js`, "Dams", on from the start: `dams` of `data/live.json` (`collector/dams.py`, the Water Development Department's own monitor, which a web page cannot ask) and
+    `3d/dams.json` (the full lakes from OpenStreetMap, `tools/dams.py`). The volume is measured; where the water stands is drawn for the eye from the outline alone, deepest at the wall,
+    and the rest of the full lake is a brown rim. The card has percent, million cubic metres, the day of the reading, a line of twelve months and the reading a year before.
+  - `3d/quakes.js`, "Earthquakes": the EMSC's list of 30 days once an hour. A ring as wide as the magnitude, paler with age; from the side a thin line goes down from the ring to the
+    depth, to the scale of the map. The row and every card say that the page is not a warning service; there is no alarm and no advice anywhere.
+  - `3d/bikes.js`, "Shared bikes": nextbike's open feed, the numbers once a minute, the places once an hour. From zoom 13 a station shows as many small bikes as stand there, up to
+    eight (more: eight and the number); farther out a dot. Numbers older than 15 minutes are not drawn.
 - Search: `3d/search.js` looks through `3d/places.json` (OpenStreetMap, made by `tools/places.py`, loaded when somebody first searches) and through the layers' `items`.
   It asks no search service. A feature adds its own things with `FINDS`.
 - Buses: `3d/buses.js` reads `data/buses/index.json` and one file for each operator, made by `collector/buses.py` from the operators' timetables (GTFS) once a week at most.

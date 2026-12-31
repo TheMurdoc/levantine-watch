@@ -17,5 +17,9 @@ Turkish or the Greek Wikipedia page, or the page of a municipality, a ministry, 
 A size on a model's card names where it is from: "OpenStreetMap" means measured on that outline, "Wikipedia" a number stated on the English Wikipedia page of the place, "Petit Futé" one stated on that guide's page of the place. Photos on Wikimedia Commons were looked at to count
 windows, domes and arches; none of them, and no part of one, is in these files.
 
+`dams.json` holds the outline of the full lake behind each of 21 dams and the line of its wall, from OpenStreetMap: © OpenStreetMap contributors, Open Database License 1.0,
+as above. Each lake names its object in `osm`. Made by `tools/dams.py` on 31 December 2026 with one request to the Overpass API. The names of the dams are those of the Water
+Development Department's list; the Greek and Turkish names are OpenStreetMap's where it has them.
+
 The live positions of the buses come from https://cyprusbus.info by Roman Iakimenok, who passes on the operators' GPS feed (National Access Point of Cyprus). The page asks for them while
 its bus layer is on. Nothing of them is stored in this folder. Please keep his name and the link in the map's credits and on the card of a bus.

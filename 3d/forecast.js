@@ -101,8 +101,8 @@
     #places #forecast-open[aria-expanded=true]{background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--accent)}
     @media (min-width:721px){
       /* a card on the right and a tour on the left end above the slider */
-      body.forecasting #card{max-height:calc(100vh - 170px - var(--forecast-height,0px))}
-      body.forecasting #tour{bottom:calc(118px + var(--forecast-height,0px));max-height:calc(100vh - 196px - var(--forecast-height,0px))}
+      body.forecasting #card{max-height:calc(100vh - 170px - var(--forecast-height,0px) - var(--raised,0px))}
+      body.forecasting #tour{bottom:calc(118px + var(--forecast-height,0px) + var(--raised,0px));max-height:calc(100vh - 196px - var(--forecast-height,0px) - var(--raised,0px))}
     }
     @media (min-width:721px) and (max-width:1240px){
       #forecast{align-self:flex-start;margin-left:calc(var(--gap) + 276px);width:min(640px,calc(100vw - var(--gap) - 288px))}      /* beside the layers, not under them */
