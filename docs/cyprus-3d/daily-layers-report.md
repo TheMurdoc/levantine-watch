@@ -106,6 +106,9 @@ above the places grew. Two things were done about it in the page. The dams' cred
 `data/live.json` stand (`CREDITS` in `cyprus-3d.html`), so the line above the places is as it was until somebody switches a layer on. And what ends above that line now
 makes room for it at any height: the search results on a phone (`--credit`), a card and the tour (`--raised`). The line itself breaks instead of
 running under the list of layers. A new test, "the daily layers on a laptop and a tablet", holds that with all five on.
+The second full run found two more of the same kind, and again the page was mended, not the test: on a tablet the list of layers now ends above the places when
+the map's own credits are three lines high (`--credits-over`), and the dams' credit names OpenStreetMap without a second link to its copyright page, because the
+test of the landmarks counts those links. That page is linked from the same line by Mapbox's own credit, and by the landmarks' credit while they are on.
 
 ## Not checked
 
@@ -127,3 +130,6 @@ running under the list of layers. A new test, "the daily layers on a laptop and 
 4. **The limits that are ours**: the echo of 48, snow from an index of 20, clear from four fifths, 15 minutes for the bikes, 30 minutes for the rain drops. Each is one
    number at the top of its script.
 5. **The dashboard** does not show the dams yet. Say if it should.
+6. **Where the dams' credit stands.** In the map's own credits at the bottom (on a phone behind the "i"), like the weather's and the aircraft's, not in the line above
+   the places, which stays for the sources whose terms ask to be in sight. Its "© OpenStreetMap contributors, ODbL" is text; the link to OpenStreetMap's copyright
+   page in that line is Mapbox's. If the lakes should carry their own link, the test "landmarks: on from the start" must count the landmarks' link another way.

@@ -14,8 +14,9 @@
   const SOURCE = 'https://dams.wdd.moa.gov.cy/', FULL = .995;
   const L = LAYERS.dams = {name: 'Dams', on: true, ids: ['dams-bed', 'dams-water', 'dams-rim', 'dams'], colour: WATER, items: [], lost: false,
     start() { load(); }};
-  // the credit stands in the map's own credits while the layer is on, as for the other sources of data/live.json
-  CREDITS['dams-bed'] = `Dams: <a href="${SOURCE}" target="_blank" rel="noopener">Water Development Department</a>. Lakes: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL`;
+  // The credit stands in the map's own credits while the layer is on, as for the other sources of data/live.json. The link to OpenStreetMap's copyright page stands in
+  // the same line already (Mapbox's own credit, and the landmarks'): it is not repeated here
+  CREDITS['dams-bed'] = `Dams: <a href="${SOURCE}" target="_blank" rel="noopener">Water Development Department</a>. Lakes: © OpenStreetMap contributors, ODbL`;
   let shapes = null, loading = null, queue = [], working = 0;
   const number = x => typeof x === 'number' && Number.isFinite(x);
   const load = () => loading ??= get('3d/dams.json').then(list => {
