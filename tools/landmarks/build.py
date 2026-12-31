@@ -2627,7 +2627,7 @@ def tombs_of_the_kings():
         p, q = yard[i], yard[(i + 1) % 4]; s.box(p[0] - .28, p[0] + .28, p[1] - .28, p[1] + .28, .06, B, 'rock', at=at)
         for t in (.25, .5, .75): s.turned([(.27, .06), (.22, B - .16), (.33, B - .08), (.33, B)], p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, 'rock', 8, at)
         a, b = walk[i], walk[(i + 1) % 4]; panes(s, b, a, [opening(math.dist(a, b) * t, .06, .8, 1.5, 'flat') for t in (.3, .7)], at, 'pane', out=.03)
-    s.box(-wu - 1.62, -wu + .1, -.8, .8, .06, H + .02, 'pane', at=at)                                                                                      # the way in from the steps
+    panes(s, (-wu - 1.6, 1.0), (-wu - 1.6, -1.0), [opening(1.0, .06, 1.4, 2.2, 'flat')], at, 'pane')                                                       # the way in, where the steps come down
     return s
 
 
