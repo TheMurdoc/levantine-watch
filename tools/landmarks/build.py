@@ -11,7 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; sys.path.insert(0, str(HERE))
 from shapes import Frame, Shape, anticlockwise, arc, area, bake, fresh, glb, inset, mesh, opening, photograph, triangles, PLAIN  # noqa: E402
-from kinds import write, FOOT, bell_tower, church, gothic, house, minaret, mosque, office, oval, row, tower, watchtower, yard  # noqa: E402, F401  (the common kinds of building, and their parts)
+from kinds import write, FOOT, Lay, arcade, bell_tower, church, face, gothic, house, mansion, minaret, mosque, office, oval, panes, porch, row, start, base, tower, watchtower, yard  # noqa: E402, F401  (the common kinds of building, and their parts)
 
 
 def outlines():
@@ -559,11 +559,222 @@ def one_limassol():                                  # an oval that swells above
     return tower(OSM['one-limassol']['o'][0], 'one-limassol', 37, 170, foot=(4, 3.0), top=None, pattern='bands', curved=2, belly=lambda t: .84 + .5 * t - .7 * t * t, slant=7, glass='#86786a', slabs='#eadcc2')
 
 
+# ---------- task L1: old Nicosia, the south side. What was counted on photos and on the satellite picture stands above each ----------
+# Seen: one round arch right through the rampart, about 3 m wide, small under some 9 m of wall on the moat side; on the town side two walls spread from it like a funnel,
+# with a door and steps in the southern one. No floor above, no dome, no window; a string course of stone below the parapet. The long yellow house of two floors above it
+# is the neighbour in OpenStreetMap (way 1086932107), which the map draws itself. What stands on the roof of the gate is not drawn.
+def paphos_gate():
+    (s, look), at = start('paphos-gate'), Frame(0, 0, 116.3); a, b, high = 8.7, 3.6, 8.0                  # u runs along the wall to the north-north-west, v out to the moat
+    arch = opening(a, FOOT + .05, 3.3, 4.3 - FOOT, 'round', 3)
+    s.slab((a, b), (-a, b), [(0, FOOT), (2 * a, FOOT), (2 * a, high), (0, high)], 'stone', 2 * b, [arch], at=at, rim='old')
+    s.box(-a + .05, a - .05, -b + .05, b - .05, high - .4, high + .04, 'old', 'terrace', at)                               # the roof, and its parapets
+    s.box(-a, a, b - .7, b, high, high + 1.1, 'stone', at=at); s.box(-a, a, -b, -b + .5, high, high + .6, 'stone', at=at)
+    s.box(-a, a, b, b + .16, high - 1.5, high - 1.2, 'old', at=at, floor=True)                                              # the string course
+    for u0, u1 in ((-a, -2.3), (2.3, a)): s.prism([(b - .05, FOOT), (b + 1.7, FOOT), (b - .05, 6.2)], u0, u1, 'stone', at=lambda y, z, x: at(x, y, z), floor=True)   # the wall leans towards the moat
+    for sign in (-1, 1):                                                             # the two walls of the funnel on the town side
+        p, q = (sign * 2.3, -b + .05), (sign * 4.6, -b - 7.5); p, q = (p, q) if sign < 0 else (q, p); n = math.dist(p, q)
+        s.slab(p, q, [(0, FOOT), (n, FOOT)] + ([(n, 2.4), (0, 5.6)] if sign < 0 else [(n, 5.6), (0, 2.4)]), 'old', .8, at=at)
+    panes(s, (-2.3 - 2.3 * .35, -b - 7.5 * .35), (-2.3 - 2.3 * .6, -b - 7.5 * .6), [opening(1.0, .8, 1.0, 2.0, 'flat')], at, 'door')
+    s.box(-2.2, -.9, -b - 5.2, -b - 2.4, FOOT, .8, 'old', at=at)                      # the steps to that door
+    return s
+
+
+# Seen: one aisle, about 24 m long. Six buttresses and five windows on each long side; a low grey roof, not tiles. In the west a porch as wide as the church with
+# three round arches under a tiled roof. The apse in the east, round. The bell tower at the south-east corner: a closed foot to above the roof, then two open storeys
+# with one arch a side, a small cap and a cross. No dome.
+def agios_ioannis():
+    return church(OSM['agios-ioannis-theologos']['o'][0], 'agios-ioannis-theologos', aisles=1, roof='vault', rise=.3, apse='e', porch_at='w', arches=3, depth=4.4, belfry='se', stages=(3.3, 2.9),
+                  high=7.6, bays=5, buttresses=5, wall='stone')
+
+
+# Seen: two floors of dressed stone to the street in the north, small barred windows below and taller ones above (the corner block in the north-west shows three rows);
+# a closed wooden balcony of three windows on brackets over a pointed door, about a third along from the west corner. Towards the garden pointed arches below and white
+# plaster with green shutters above, under tiles with wide eaves. Satellite: tiles on the wings, a flat pale roof on the north-west corner.
+def hadjigeorgakis():
+    return mansion(OSM['hadjigeorgakis-mansion']['o'][0], 'hadjigeorgakis-mansion', street='n', yard=(-.5, -7), door=.69, high=8.2)
+
+
+# Seen: a cross of four arms in a square, all of pale stone under red tiles. Each arm ends in a round gable with a window of three lights; one dome on a drum with
+# windows over the middle; four square bell towers in the corners of the square, each with one open arch a side under a small tiled roof; a low porch of five round
+# arches before the west arm. One floor. Satellite: the dome in the middle, the four towers, tiles everywhere. The apse does not show in the outline of OpenStreetMap.
+def apostle_barnabas():
+    s, at = Shape(), Frame(0, 0, -26.2); wall = 'cream'; s.skin = 640; s.prism(OSM['apostle-barnabas-cathedral']['o'][0], FOOT, .02, 'old')       # u runs to the east-south-east, v to the north-north-east
+    cu, cv, half, H = .4, .8, 7.1, 11.3; W, E, S, N = -17.8, 17.1, -15.8, 16.1; q = {(-1, 0): -11.7, (1, 0): 12.4, (0, -1): -12.4, (0, 1): 12.1}; deep = 3.4
+    T = lambda x, y, z=0.0: at(-y, x, z)                                                     # the same frame turned a quarter: x runs along v
+    s.box(W + deep, E, cv - half, cv + half, 0, H, wall, at=at); s.vault(W + deep, E, cv - half, cv + half, H, 2.7, 'tiles', wall, at)
+    s.box(S, N, -cu - half, -cu + half, 0, H - .05, wall, at=T); s.vault(S, N, -cu - half, -cu + half, H - .05, 2.7, 'tiles', wall, T)
+    three = lambda c: [opening(c, 6.4, 1.3, 5.4, 'round', 2), opening(c - 2.0, 6.4, 1.1, 4.4, 'round', 2), opening(c + 2.0, 6.4, 1.1, 4.4, 'round', 2)]
+    for a, b, door in (((W + deep, cv + half), (W + deep, cv - half), True), ((E, cv - half), (E, cv + half), False), ((cu - half, S), (cu + half, S), True), ((cu + half, N), (cu - half, N), True)):
+        panes(s, a, b, three(half) + ([opening(half, 0, 1.9, 3.4, 'round', 2)] if door else [opening(half + k * 2.6, 1.6, .9, 2.6, 'round', 2) for k in (-1, 0, 1)]), at, ['window'] * 3 + (['door'] if door else ['window'] * 3))
+    porch(s, 'w', 5, deep, 4.7, (W + deep, E, cv - half, cv + half), at, wall, 'terrace')
+    for su in (-1, 1):                                                                       # the corners of the square, and a bell tower in each
+        for sv in (-1, 1):
+            u0, u1 = sorted((q[su, 0], cu + su * (half - .05))); v0, v1 = sorted((q[0, sv], cv + sv * (half - .05)))
+            s.box(u0, u1, v0, v1, 0, 8.4, wall, at=at); s.hip(u0, u1, v0, v1, 8.4, 1.1, 'tiles', at, over=.25)
+            for side, (a, b) in (('u', ((q[su, 0], v0), (q[su, 0], v1))), ('v', ((u0, q[0, sv]), (u1, q[0, sv])))):
+                a, b = (a, b) if (su > 0 if side == 'u' else sv < 0) else (b, a); panes(s, a, b, [opening(math.dist(a, b) * .62, 2.0, .9, 2.6, 'round', 2)], at)
+            x, y, r = q[su, 0] - su * 2.1, q[0, sv] - sv * 2.1, 2.1
+            s.box(x - r, x + r, y - r, y + r, FOOT, 13.4, wall, at=at); s.belfry(x, y, r - .15, 13.4, 16.4, wall, at, wide=1.9, thick=.45, sill=.7, roof='terrace')
+            s.turned([(r * 1.3, 16.4), (0, 18.0)], x, y, 'tiles', 4, at, start=45 - 26.2 * 0); s.cross(x, y, 18.0, .8, 'white', at)
+    s.box(cu - half, cu + half, cv - half, cv + half, H - .3, H + 2.4, wall, 'tiles', at)                                # the foot of the dome: 14 m across, 22.3 m to its top
+    s.turned([(7.0, H + 2.4), (7.0, 17.0), (7.25, 17.0), (7.25, 17.3)], cu, cv, wall, 16, at); s.dome(cu, cv, 7.1, 17.3, 5.0, 'tiles', 16, 4, at); s.cross(cu, cv, 22.3, 1.1, 'white', at)
+    for k in range(16): p = Frame(*at(cu, cv)[:2], -26.2 + 22.5 * k + 11.25); s.filled(opening(0, H + 3.0, .95, 2.3, 'round', 2), [], lambda x, y, p=p: p(7.0 * math.cos(math.radians(11.25)) + .04, x, y), 'window')
+    return s
+
+
+# Seen: two floors of rough limestone in the shape of the Greek letter Π, its long back on the street in the west and the yard open to the east (satellite: old tiles on
+# the wings, a yard with a palm in the east). On the street front a door and, above it, an open balcony with wooden posts and a rail; small barred windows below, tall
+# wooden ones above. A row of arches between the yard and the rooms. No photo of the yard was found: its arches are those of the kind.
+def axiothea():
+    return mansion(OSM['axiothea-mansion']['o'][0], 'axiothea-mansion', street='w', yard=(6.5, .5), balcony='open', wall='rubble', door=.45, high=7.4)
+
+
+# Seen: three aisles under a flat pale roof, one dome on a low drum over the middle, pale like the roof; three round apses in the east; a porch of pointed arches
+# along the south side; a tall slender bell tower with three open storeys on the south side (satellite: a dark square 8 m south of the dome). Doors in the west and under the porch.
+def trypiotis():
+    return church(OSM['trypiotis-church']['o'][0], 'trypiotis-church', aisles=3, roof='domes', domes=1, apse='e', porch_at='s', arches=4, belfry='se', stages=(3.6, 3.3, 2.9), tower_at=(3.6, -7.0),
+                  lean='terrace', porch_roof='terrace', cap='lime', high=8.6, wall='stone')
+
+
+# Seen (one photo and the satellite picture): a long low hall of rough stone with one floor, lower than the street beside it; buttresses, a few small openings, a low
+# pale roof with a ridge along it. No tower, no dome. OpenStreetMap gives it one level and 4 m. The small gate with steps at its end is not drawn: its place is not known.
+def kasteliotissa():
+    lay = Lay(OSM['kasteliotissa']['o'][0]); at, a, b = lay.at, lay.long / 2 - .25, lay.wide / 2 - 1.0; s, look = start('kasteliotissa'); base(s, lay.ring, at); h = 4.0
+    lights = [(m, 1.5, .9, 1.7, 'pointed') for m in row(0, 2 * a, 4)]
+    s.hall(-a, a, -b, b, 0, h, 'old', 'terrace', at, deep=.5, south=lights, north=lights[1:], west=[(b, 0, 1.7, 2.9, 'pointed')], east=[(b, 1.6, 1.1, 1.8, 'pointed')], inside='shade')
+    s.gable(-a, a, -b, b, h, 1.0, 'terrace', 'old', at, over=.15)
+    for u in row(-a, a, 5)[::1] + [-a + .5, a - .5]:                                       # buttresses
+        for sign in (-1, 1): v0, v1 = sorted((sign * (b - .05), sign * (b + .85))); s.box(u - .55, u + .55, v0, v1, FOOT, h * .8, 'old', at=at, shrink=.12)
+    return s
+
+
+# Seen: two wings at a right angle. The church runs east to west in the north, under old tiles, with two low domes on round drums in a row (satellite: 10 m apart).
+# The wing to the south is a porch: four pointed arches to the west and three to the south, under a tiled roof; a plain stone pier with one bell at its south-east
+# corner. One floor. The apse in the east is hidden by trees on the satellite picture: one round apse is assumed.
+def chrysaliniotissa():
+    s, look = start('chrysaliniotissa'); at = Frame(0, 0, 3.9); wall = 'rubble'; base(s, OSM['chrysaliniotissa']['o'][0]); h, p = 6.4, 4.8
+    u0, u1, v0, v1 = -9.95, 10.69, -.5, 11.3; a0, a1, w0 = -3.4, 7.1, -11.8                 # the church; the porch wing reaches from v = w0 up to it
+    lights = lambda n, wide: [(m, 2.3, .8, 1.7, 'round') for m in row(0, wide, n)]
+    s.hall(u0, u1, v0, v1, 0, h, wall, 'terrace', at, deep=.4, north=lights(4, u1 - u0), south=[(m, z, w, t, k) for m, z, w, t, k in lights(4, u1 - u0) if m < 5 or m > 17], west=[((v1 - v0) / 2, 0, 1.5, 2.8, 'pointed')])
+    s.gable(u0, u1, v0, v1, h, 1.7, 'tiles', wall, at, over=.3)
+    for u, r in ((-4.2, 2.4), (5.8, 2.2)):                                                  # the two domes
+        s.turned([(r, h + .4), (r, h + 3.0), (r + .18, h + 3.0), (r + .18, h + 3.2)], u, 5.9, wall, 10, at); s.dome(u, 5.9, r + .05, h + 3.2, r * .72, 'terrace', 10, 3, at); s.cross(u, 5.9, h + 3.2 + r * .72, .8, 'white', at)
+        for k in range(4): f = Frame(*at(u, 5.9)[:2], 3.9 + 90 * k + 45); s.filled(opening(0, h + 1.9, .5, .9, 'round', 2), [], lambda x, y, f=f, r=r: f(r * math.cos(math.radians(18)) + .04, x, y), 'window')
+    s.turned([(2.5, FOOT), (2.5, 4.6)], u1, 5.4, wall, 6, at, start=-90, sweep=180); s.turned([(2.65, 4.6), (1.7, 5.5), (0, 5.9)], u1, 5.4, 'terrace', 6, at, start=-90, sweep=180)
+    arcade(s, (a0, v0), (a0, w0), 0, p, 4, at, wall, 'pointed'); arcade(s, (a0, w0), (a1, w0), 0, p, 3, at, wall, 'pointed')          # the porch
+    s.box(a1 - .55, a1, w0, v0, 0, p, wall, at=at); s.box(a0, a1, w0, v0, FOOT, .1, 'old', at=at)
+    T = lambda x, y, z=0.0: at(-y, x, z); s.gable(w0, v0 + .2, -a1, -a0, p, 1.5, 'tiles', wall, T, over=.3)
+    s.slab((a1, w0), (a1, w0 + 1.9), [(0, p), (1.9, p), (1.9, 8.2), (.95, 8.9), (0, 8.2)], wall, .6, [opening(.95, 6.2, .85, 1.5, 'round', 2)], at=at); s.cross(a1 - .3, w0 + .95, 8.9, .7, 'white', at)
+    return s
+
+
+# Seen: two aisles side by side, each under its own steep roof of tiles; on the long sides a row of four small gables above the eaves and a pier between two bays, a
+# blind arch and a window in each bay; one round apse in the east; a lower wing with a porch in the west; a short square belfry with pointed openings and a flat top.
+# One floor. Where the belfry stands is not sure: the photo called "north side" shows it at an end of that side, and the outline has a step at the north-west.
+def agios_kassianos():
+    s, look = start('agios-kassianos'); at = Frame(0, 0, 10.3); wall = 'stone'; base(s, OSM['agios-kassianos']['o'][0]); h, rise = 6.8, 2.5
+    u0, u1, s0, m, n1 = -6.8, 13.0, -6.8, .15, 7.1; bays = 4; step = (u1 - u0) / bays
+    lights = [(x, 2.6, .9, 2.0, 'round') for x in row(0, u1 - u0, bays)]
+    s.hall(u0, u1, s0, m, 0, h, wall, 'terrace', at, deep=.4, south=lights, west=[((m - s0) / 2, 0, 1.5, 2.8, 'round')]); s.gable(u0, u1, s0, m, h, rise, 'tiles', wall, at, over=.25)
+    s.hall(u0, u1, m, n1, 0, h, wall, 'terrace', at, deep=.4, north=lights[:1] + lights[2:] + [(u1 - u0 - step * 1.5, 0, 1.4, 2.7, 'round')], west=[((n1 - m) / 2, 0, 1.5, 2.8, 'round')]); s.gable(u0, u1, m, n1, h, rise, 'tiles', wall, at, over=.25)
+    for v, sign in ((s0, 1), (n1, -1)):
+        half = (m - s0) / 2 if sign > 0 else (n1 - m) / 2; deep = 1.5 * half / rise
+        for x in row(u0, u1, bays):                                                         # a small gable over every bay
+            tri = [at(x - 1.9, v, h), at(x + 1.9, v, h), at(x, v, h + 1.5)]; s.face(tri if sign > 0 else tri[::-1], wall)
+            for side in (-1, 1): q = [at(x + side * 1.9, v, h + .03), at(x, v, h + 1.53), at(x, v + sign * deep, h + 1.53)]; s.face(q if side * sign < 0 else q[::-1], 'tiles')
+        for k in range(bays + 1): x = u0 + k * step; a, b = sorted((v + sign * .05, v - sign * .5)); s.box(x - .45, x + .45, a, b, FOOT, h, wall, at=at)
+    s.turned([(3.3, FOOT), (3.3, 5.6)], u1, m, wall, 7, at, start=-90, sweep=180); s.turned([(3.45, 5.6), (2.2, 6.9), (0, 7.4)], u1, m, 'terrace', 7, at, start=-90, sweep=180)
+    f = Frame(*at(u1, m)[:2], 10.3); s.filled(opening(0, 2.2, .8, 1.8, 'round', 2), [], lambda x, y: f(3.3 * math.cos(math.radians(180 / 14)) + .04, x, y), 'window')
+    s.box(-15.75, -10.6, s0, 9.5, 0, 4.2, wall, at=at); s.hip(-15.75, -10.6, s0, 9.5, 4.2, 1.3, 'tiles', at, over=.3)                           # the lower wing in the west
+    s.face([at(-10.9, s0, 4.3), at(u0, s0, 4.9), at(u0, n1, 4.9), at(-10.9, n1, 4.3)], 'tiles'); s.face([at(-10.9, s0, 4.25), at(-10.9, n1, 4.25), at(u0, n1, 4.85), at(u0, s0, 4.85)], 'wood')   # the porch before the doors: tiles on posts
+    for v in row(s0, n1, 4): s.box(-10.6, -10.3, v - .15, v + .15, 0, 4.3, 'wood', at=at)
+    x, y, r = u0 + 1.5, n1 - 1.4, 1.45; s.box(x - r, x + r, y - r, y + r, FOOT, h + 2.4, wall, at=at); s.belfry(x, y, r - .1, h + 2.4, h + 5.0, wall, at, wide=1.3, thick=.4, sill=.6, kind='pointed', roof='terrace')
+    return s
+
+
+# Seen: one aisle, six buttresses and five windows on each long side, a round roof under tiles, a round end with one window in the east. The bell tower of dressed
+# stone stands at the north-west corner (satellite: a dark square there): a closed foot to well above the roof, two open storeys with one arch a side, an eight-sided
+# lantern and a small dome. The cross wing at the west end is drawn as part of the aisle.
+def agios_antonios():
+    return church(OSM['agios-antonios-nicosia']['o'][0], 'agios-antonios-nicosia', aisles=1, roof='vault', cover='tiles', rise=.5, apse='e', belfry='nw', stages=(3.9, 3.4), lantern=True,
+                  high=8.0, bays=5, buttresses=5, wall='stone')
+
+
+# Seen: one long hall of dressed stone, about 44 m, plain and high, under a low roof of tiles; an end of several sides with buttresses in the east; a lower block with a
+# flat roof and a Gothic doorway in the west. On the north side the minaret with two balconies on a square foot, and east of it a round stair turret with a small cap
+# (OpenStreetMap maps both as rounds, 10 m apart), then two low annexes with flat roofs. No dome. One floor. Windows were not counted: the north wall is nearly blind.
+def omeriye():
+    s, look = start('omeriye-mosque', skin=640); at = Frame(0, 0, 1.4); o = OSM['omeriye-mosque']['o']; H = 10.4
+    for ring in o: s.prism(ring, FOOT, .02, 'old')
+    u0, u1, v0, v1 = -20.3, 19.6, -11.9, 2.4
+    s.hall(u0, u1, v0, v1, 0, H, 'stone', 'terrace', at, deep=.5, south=[(m, 4.2, 1.5, 4.4, 'pointed') for m in row(0, u1 - u0, 6)], north=[(m, 6.6, 1.0, 2.2, 'pointed') for m in row(0, u1 - u0, 6)[:2] + row(0, u1 - u0, 6)[4:]])
+    s.gable(u0, u1, v0, v1, H, 2.3, 'tiles', 'stone', at, over=.3)
+    for k in range(7):                                                                       # buttresses along both sides
+        u = u0 + .6 + (u1 - u0 - 1.2) * k / 6
+        for a, b in ((v0 - .9, v0 + .05), (v1 - .05, v1 + .9)): s.box(u - .6, u + .6, a, b, FOOT, H * .82, 'stone', at=at, shrink=.1)
+    tip = [(19.5, 2.4), (24.0, -.8), (24.5, -4.4), (24.2, -7.8), (21.0, -10.8), (19.5, -11.4)]; s.prism(tip, 0, H - .6, 'stone', 'terrace', at=at)   # the east end
+    for (x, y), (p, q) in zip(tip[1:-1], zip(tip, tip[2:])):
+        f = Frame(*at(x, y)[:2], 1.4 + math.degrees(math.atan2(q[1] - p[1], q[0] - p[0])) - 90); s.box(-.2, 1.3, -.55, .55, FOOT, H * .8, 'stone', at=f, shrink=.1)
+    for i in range(1, 4): p, q = tip[i], tip[i + 1]; panes(s, p, q, [opening(math.dist(p, q) / 2, 3.6, 1.2, 4.6, 'pointed')], at)
+    s.hall(-25.6, u0 + .1, -12.3, 1.0, 0, 7.4, 'stone', 'lime', at, deep=1.0, inside='door', west=[(6.65, 0, 2.6, 4.8, 'pointed')]); s.box(-25.6, u0, -12.3, 1.0, 7.4, 7.9, 'stone', 'lime', at)   # the west block and its doorway
+    s.prism(o[3], 0, 8.6, 'stone', 'terrace')                                                # the block between the hall and the minaret
+    cx, cy = (sum(c) / len(o[4]) for c in zip(*o[4])); s.box(cx - 2.0, cx + 2.0, cy - 2.0, cy + 2.0, FOOT, 9.4, 'stone', 'terrace'); minaret(s, cx, cy, 9.2, 31.0, 1.45, Frame(), .5, 2, 'lead', 12)
+    tx, ty = (sum(c) / len(o[5]) for c in zip(*o[5])); s.turned([(1.55, FOOT), (1.55, 11.4), (1.7, 11.4), (0, 12.8)], tx, ty, 'stone', 8)                       # the stair turret
+    s.prism(o[1], 0, 4.6, 'lime', 'terrace'); s.prism(o[2], 0, 3.8, 'stone', 'terrace')
+    return s
+
+
+# Seen: a small white hall under a tiled roof with two slopes; a porch with three round arches in front and two at the sides (the satellite shows it in the north);
+# a short, thick minaret of stone with one balcony and a pointed cap of lead, on the left of the porch as one stands before it. One floor.
+def tahtakale():
+    return mosque(OSM['tahtakale-mosque']['o'][0], 'tahtakale-mosque', roof='tiles', porch_at='n', arches=3, minaret_at='ne', cap='lead', high=5.8, tall=14.5, thick=1.4, wall='lime', porch_wall='stone')
+
+
+# Seen: a hall with white walls under a hipped roof of tiles; a porch of three pointed arches along the long side that looks west-north-west (flat and pale on the
+# satellite picture); at its northern end a small domed tomb, and beside it the minaret of stone with one balcony and a pointed cap. One floor.
+def bayraktar():
+    ring = OSM['bayraktar-mosque']['o'][0]; s = mosque(ring, 'bayraktar-mosque', roof='tiles', porch_at='w', arches=3, minaret_at='nw', cap='lead', high=6.0, tall=19.0, thick=1.1, wall='lime', porch_wall='stone')
+    lay = Lay(ring); su, sv = lay.corner('nw'); x, y, r = su * (lay.long / 2 - 4.6), sv * (lay.wide / 2 - 2.3), 2.0
+    s.box(x - r, x + r, y - r, y + r, FOOT, 4.9, 'stone', 'terrace', lay.at); s.dome(x, y, r * .92, 4.9, r * .7, 'terrace', 10, 3, lay.at)       # the tomb
+    # It stands on the bastion, and the wall of the map is drawn 7 m high there (WALLS): all of it is lifted to the top of the wall, on a foot of earth.
+    from shapely.geometry import MultiPoint
+    lift = WALLS['nicosia-walls'][0]; foot = list(MultiPoint([(x, y) for x, y, z in s.points]).convex_hull.buffer(.4, join_style='mitre').exterior.coords[:-1])
+    s.points = [(x, y, z + lift) for x, y, z in s.points]; s.prism(foot, FOOT, lift + FOOT + .05, 'earth')
+    return s
+
+
+# Seen: a small square church of rough stone with a low dome on an eight-sided drum, pale on top; a short minaret of stone with one balcony and a pointed cap at a
+# corner. One floor. Which corner the minaret stands at was read from two photos and is not sure: the north-west one is drawn.
+def araplar():
+    return mosque(OSM['araplar-mosque']['o'][0], 'araplar-mosque', roof='dome', porch_at=None, minaret_at='nw', cap='lime', high=5.6, tall=12.0, thick=.9, wall='rubble')
+
+
+# Seen: low walls of rough stone, one floor, under flat white roofs; one large white dome with a small lantern over the hall in the west and two smaller domes east of
+# it (satellite: 4.3 m and about 2.5 m in radius); a lower part with the door in the south. No tower.
+def omeriye_hamam():
+    s, look = start('omeriye-hamam'); ring = OSM['omeriye-hamam']['o'][0]; base(s, ring); h = 5.2
+    s.prism(ring, 0, h, 'rubble', 'lime'); s.prism([(-7.9, -9.3), (5.6, -11.5), (6.8, -5.4), (-6.5, -3.2)], 0, 3.7, 'rubble', 'lime', shrink=0); 
+    s.turned([(4.5, h - .05), (4.5, h + .9)], -11.6, 4.3, 'rubble', 12); s.dome(-11.6, 4.3, 4.45, h + .9, 3.3, 'lime', 12, 4); s.turned([(.8, h + 4.1), (.8, h + 4.9), (.95, h + 4.9), (0, h + 5.4)], -11.6, 4.3, 'lime', 8)
+    for x, y, r in ((-3.1, 5.3, 2.5), (3.1, 1.8, 2.5)): s.turned([(r, h - .05), (r, h + .4)], x, y, 'rubble', 10); s.dome(x, y, r - .05, h + .4, r * .7, 'lime', 10, 3)
+    p, q = (-7.9, -9.3), (5.6, -11.5); panes(s, p, q, [opening(math.dist(p, q) * .45, 0, 1.3, 2.4, 'round', 2), opening(math.dist(p, q) * .75, 1.3, .8, 1.1, 'flat')], Frame(), ['door', 'window'])
+    return s
+
+
+# Seen: a church of two aisles under tiles; an arcade of round arches along the south side towards the street; an apse in the east; the belfry with two open
+# storeys at the south-east corner (satellite: a dark square there). The small gables across the roof are left out, and it is drawn with one aisle.
+def agios_savvas():
+    return church(OSM['agios-savvas']['o'][0], 'agios-savvas', aisles=1, roof='gable', apse='e', porch_at='s', arches=5, belfry='se', stages=(3.0, 2.6), high=7.4, wall='stone')
+
+
 LANDMARKS = {'kolossi': kolossi, 'selimiye': selimiye, 'lala-mustafa': lala_mustafa, 'paphos-castle': paphos_castle, 'lazarus': lazarus, 'tekke': tekke, 'buyuk-han': buyuk_han, 'kyrenia-castle': kyrenia_castle, 'othello': othello, 'gsp-stadium': gsp_stadium,
              'famagusta-gate': famagusta_gate, 'venetian-column': venetian_column, 'paphos-lighthouse': paphos_lighthouse, 'kamares': kamares, 'kourion-theatre': kourion_theatre,
              'larnaca-castle': larnaca_castle, 'limassol-castle': limassol_castle, 'angeloktisti': angeloktisti, 'agia-kyriaki': agia_kyriaki,
              'faneromeni': faneromeni, 'agia-napa-cathedral': agia_napa, 'archbishops-palace': archbishops_palace,
-             'haydarpasa-mosque': haydarpasa, 'iplik-pazari-mosque': iplik_pazari, 'kumarcilar-han': kumarcilar_han, 'one-limassol': one_limassol}
+             'haydarpasa-mosque': haydarpasa, 'iplik-pazari-mosque': iplik_pazari, 'kumarcilar-han': kumarcilar_han, 'one-limassol': one_limassol,
+             'paphos-gate': paphos_gate, 'agios-ioannis-theologos': agios_ioannis, 'hadjigeorgakis-mansion': hadjigeorgakis, 'apostle-barnabas-cathedral': apostle_barnabas,
+             'axiothea-mansion': axiothea, 'trypiotis-church': trypiotis, 'kasteliotissa': kasteliotissa, 'chrysaliniotissa': chrysaliniotissa,
+             'agios-kassianos': agios_kassianos, 'agios-antonios-nicosia': agios_antonios, 'omeriye-mosque': omeriye, 'tahtakale-mosque': tahtakale,
+             'bayraktar-mosque': bayraktar, 'araplar-mosque': araplar, 'omeriye-hamam': omeriye_hamam, 'agios-savvas': agios_savvas}
 
 
 # ---------- what the page needs to know ----------
@@ -612,13 +823,50 @@ INFO = {  # name, Greek, Turkish, what it is, height in metres, what is known ab
                        'all heights; how many rooms there are, their vaults and chimneys; the arches of the yard and the wooden gallery above them, as seen on photos. The gate is where OpenStreetMap marks an entrance, in the south', WIKI + 'Kumarcilar_Han'),
     'one-limassol': ('ONE Limassol', 'ONE Λεμεσός', 'ONE Limasol', 'Residential tower in Limassol, built from 2017 to 2021', 170, 'Height 170 m. 37 floors above ground (Council on Tall Buildings and Urban Habitat); Wikipedia and OpenStreetMap count 38. Outline 25 by 21 m (OpenStreetMap)',
                      'the oval plan and how the tower swells and narrows, as seen on photos (OpenStreetMap draws a box); the height of a floor, the balconies, the slanted top, and four floors for the lower building. Which windows are lit at night is made up', WIKI + 'One_Limassol'),
+    # task L1: old Nicosia, the south side
+    'paphos-gate': ('Paphos Gate', 'Πύλη Πάφου', 'Baf Kapısı', 'Gate in the Venetian walls of Nicosia, begun in 1567: a vaulted passage through the rampart, closed to traffic since 1879', 9, 'Outline 17 by 7 m (OpenStreetMap)',
+                    'all heights (8 m to the roof), the width of the arch, the two walls on the town side and the lean of the wall towards the moat, as seen on photos. What stands on its roof is not drawn; the long house above it is the map\'s own building', WIKI + 'Paphos_Gate'),
+    'agios-ioannis-theologos': ('Cathedral of Saint John the Theologian', 'Καθεδρικός Ναός Αγίου Ιωάννη του Θεολόγου', 'Aziz Yuhanna Katedrali', 'Church of one aisle rebuilt from 1662 on the site of a Benedictine abbey; the Archbishops of Cyprus are enthroned here', 18, 'Outline 27 by 10 m (OpenStreetMap)',
+                                'all heights (walls 7.6 m, tower about 18 m); six buttresses and five windows a side, the porch of three arches in the west and the bell tower with two open storeys at the south-east corner, as counted on photos. The room over the porch is left out', WIKI + 'St._John%27s_Cathedral,_Nicosia'),
+    'hadjigeorgakis-mansion': ('House of Hadjigeorgakis Kornesios', 'Αρχοντικό Χατζηγεωργάκη Κορνέσιου', 'Hacıyorgakis Kornesios Konağı', 'Mansion of 1793, the house of the dragoman Hadjigeorgakis Kornesios; the Ethnological Museum today', 10, 'Outline 31 by 26 m, two floors (OpenStreetMap)',
+                               'all heights (8.2 m to the eaves); the number of windows, the place of the door and of the closed balcony over it, and the arches towards the garden, as seen on photos. One roof of tiles is drawn over the whole house. The bath in the garden is not drawn: its place is not in OpenStreetMap', WIKI + 'Hadjigeorgakis_Kornesios_Mansion'),
+    'apostle-barnabas-cathedral': ('Cathedral of Apostle Barnabas', 'Καθεδρικός Ναός Αποστόλου Βαρνάβα', 'Aziz Barnabas Katedrali', 'Cathedral of the Church of Cyprus beside the Archbishop\'s Palace, consecrated on 11 June 2021: a domed cross with four bell towers', 23,
+                                   'Dome 14 m across and 22.3 m high, bell towers 18 m (Petit Futé). Outline 32 by 35 m (OpenStreetMap)', 'the height of the walls (11.3 m) and of the roofs; the windows, 16 in the drum; the porch of five arches in the west, as seen on one photo. The apse is not drawn',
+                                   'https://www.nicosia.org.cy/el-GR/discover/religion/15888/'),
+    'axiothea-mansion': ('Axiothea Mansion', 'Αρχοντικό Αξιοθέας', 'Aksiotea Konağı', 'Mansion of the 18th century in the shape of the Greek letter Π, the cultural centre of the University of Cyprus', 9, 'Outline 21 by 38 m, two floors (OpenStreetMap; Municipality of Nicosia)',
+                         'all heights (7.4 m to the eaves), every window and door, the open balcony over the door and the arches of the yard: no photo of the yard was found, so they are those of this kind of house. One roof of tiles is drawn over the whole house', 'https://www.nicosia.org.cy/en-GB/discover/sights/archontiko-axiothea/'),
+    'trypiotis-church': ('Archangel Michael Trypiotis', 'Ναός Αρχαγγέλου Μιχαήλ Τρυπιώτη', 'Başmelek Mikail Tripiotis Kilisesi', 'Church of three aisles with a dome, built in 1695', 21, 'Outline 21 by 17 m (OpenStreetMap)',
+                         'all heights (walls 8.6 m, tower about 21 m); the dome on its low drum, the porch of four arches along the south side, the three open storeys of the bell tower and its place on the south side, as seen on photos and on the satellite picture. One apse is drawn, there are three', WIKI + 'Archangel_Michael_Trypiotis_Church'),
+    'kasteliotissa': ('Kasteliotissa Hall', 'Καστελιώτισσα', 'Kastelyotissa', 'Medieval hall in the area of the second royal palace of the Lusignans, a place for exhibitions and concerts since 1996', 5, 'Height 4 m, one floor; outline 27 by 13 m (OpenStreetMap)',
+                      'the buttresses, the openings and the low roof, from one photo and the satellite picture. The gate with steps at its end is not drawn', 'https://www.nicosia.org.cy/en-GB/discover/sights/22249/'),
+    'chrysaliniotissa': ('Panagia Chrysaliniotissa', 'Παναγία η Χρυσαλινιώτισσα', 'Panayia Hrisaliniotissa Kilisesi', 'Parish church built at several periods, with two domes and arcades of pointed arches', 11, 'Outline 21 by 23 m (OpenStreetMap)',
+                         'all heights (walls 6.4 m); two domes ten metres apart as on the satellite picture; four and three arches for the porch and the pier with one bell, as seen on photos; one round apse is assumed', WIKI + 'Chrysaliniotissa'),
+    'agios-kassianos': ('Agios Kassianos', 'Άγιος Κασσιανός', 'Aziz Kasyanos Kilisesi', 'Church of two aisles built in 1854, the only one in Cyprus dedicated to Saint Kassianos', 12, 'Outline 32 by 16 m (OpenStreetMap)',
+                        'all heights (walls 6.8 m); four bays with a small gable each, the apse, the porch and the lower wing in the west, as seen on photos. The place of the belfry, at the north-west corner, is not sure', 'https://www.nicosia.org.cy/en-GB/discover/religion/49842/'),
+    'agios-antonios-nicosia': ('Agios Antonios', 'Άγιος Αντώνιος', 'Aziz Antonios Kilisesi', 'Church of one aisle with a tall bell tower of dressed stone', 21, 'Outline 31 by 9 m (OpenStreetMap)',
+                               'all heights (walls 8 m, tower about 21 m); six buttresses and five windows a side, the round roof, and the tower at the north-west corner with two open storeys and a lantern, as counted on photos', WIKI + 'Ayios_Antonios,_Nicosia'),
+    'omeriye-mosque': ('Ömeriye Mosque', 'Τέμενος Ομεριέ', 'Ömeriye Camii', 'Mosque on the site of the Augustinian church of Saint Mary of the 14th century, with a minaret of two balconies', 31, 'Hall 53 by 18 m with its buttresses; six outlines (OpenStreetMap)',
+                       'all heights (walls 10.4 m, minaret 31 m), the windows and buttresses, the roof; the minaret, the stair turret and the low annexes stand where OpenStreetMap maps them', WIKI + '%C3%96meriye_Mosque'),
+    'tahtakale-mosque': ('Taht-el-Kale Mosque', 'Τέμενος Ταχτ-ελ-Καλέ', 'Tahtakale Camii', 'Small mosque of 1826 with a porch of three arches; its minaret was rebuilt in 1948', 15, 'Outline 19 by 12 m (OpenStreetMap). Three round arches in front and two at the sides (Wikipedia)',
+                         'all heights (hall 5.8 m, minaret 14.5 m), the windows, and that the porch looks north with the minaret at its eastern end, as read from a photo and the satellite picture', WIKI + 'Taht-el-kale,_Nicosia'),
+    'bayraktar-mosque': ('Bayraktar Mosque', 'Τέμενος Μπαϊρακτάρ', 'Bayraktar Camii', 'Mosque on the Constanza bastion of the city walls, beside the tomb of the standard-bearer who fell there in 1570', 26, 'Outline 18 by 14 m (OpenStreetMap). A porch of three arches, the minaret beside the tomb (Wikipedia)',
+                         'all heights (hall 6 m, minaret 19 m), the windows, the size of the domed tomb, and that porch, tomb and minaret are on the west-north-west side, as read from photos and the satellite picture. It stands on the bastion: the model is lifted 7 m, to the top of the wall as the map draws it', WIKI + 'Bayraktar_Mosque'),
+    'araplar-mosque': ('Araplar Mosque', 'Τέμενος Αραπλάρ', 'Araplar Camii', 'Small domed church of the first half of the 16th century, Timios Stavros tou Missirikou, that became a mosque under Ottoman rule', 12, 'Outline 9 by 9 m (OpenStreetMap)',
+                       'all heights (walls 5.6 m, minaret 12 m), the dome and its drum, the windows; the corner where the minaret stands is not sure. The dome is drawn wider than it is', 'https://www.visitcyprus.com/wp-content/uploads/files/cultural_routes/Cyprus_island_of_saints_EN.pdf'),
+    'omeriye-hamam': ('Ömeriye Hamam', 'Χαμάμ Ομεριέ', 'Ömeriye Hamamı', 'Ottoman bath of the 1570s beside the Ömeriye Mosque, restored from 2002 to 2004 and still a bath', 11, 'Outline 40 by 18 m (OpenStreetMap)',
+                      'all heights (walls 5.2 m); one large dome and two small ones where the satellite picture shows them, the door in the south. More small domes and the yard walls are left out', WIKI + '%C3%96meriye_Hamam'),
+    'agios-savvas': ('Agios Savvas', 'Άγιος Σάββας', 'Aziz Savvas Kilisesi', 'Church built in 1851, probably on the site of an earlier one that belonged to the Patriarchate of Jerusalem', 16, 'Outline 26 by 13 m (OpenStreetMap)',
+                     'all heights (walls 7.4 m); the arcade of five arches along the south side and the belfry at the south-east corner, as seen on photos. It is drawn with one aisle and one roof; the small gables across the roof are left out', 'https://publications.gov.cy/assets/user/publications/2026/2026_141/HTML/26/'),
 }
 VIEWS = {  # where Blender's two pictures are taken from, if south-west and north-east do not show the front: east, north, and how near (1 is the usual distance)
     'famagusta-gate': ((-.95, .45, 1.3), (.9, -.35, 1.1)), 'kamares': ((.45, -.6, .32), (-.6, .25, .5)), 'agia-kyriaki': ((-.75, -.8, .3), (.8, .7, .3)), 'archbishops-palace': ((.9, -.5), (-.6, .8)), 'agia-napa-cathedral': ((-.9, -.3), (.6, .8)), 'faneromeni': ((-.8, -.6), (.9, .2)),
     'larnaca-castle': ((.6, -.9), (-.5, .9)),
     'haydarpasa-mosque': ((-.55, -.9), (.9, .45)), 'iplik-pazari-mosque': ((-.75, .75), (.8, -.6)), 'kumarcilar-han': ((.25, -.95), (-.7, .75)), 'one-limassol': ((-.7, -.75), (.8, .55, .45)),
+    'paphos-gate': ((-.9, .1, 1.4), (.95, -.25, 1.4)), 'hadjigeorgakis-mansion': ((-.35, .95), (.3, -.95)), 'agios-ioannis-theologos': ((-.8, -.6), (.75, -.65)), 'apostle-barnabas-cathedral': ((-.95, -.3), (.6, .8)), 'axiothea-mansion': ((-.95, -.3), (.9, .35)), 'trypiotis-church': ((-.45, -.9), (.9, .3)),
+    'chrysaliniotissa': ((-.75, -.75), (.8, .6)), 'agios-kassianos': ((-.6, -.85), (.75, .7)), 'agios-antonios-nicosia': ((-.7, .75), (.8, -.6)),
+    'omeriye-mosque': ((-.5, .9), (.7, -.75)), 'tahtakale-mosque': ((.5, .9), (-.75, -.7)), 'bayraktar-mosque': ((-.9, .45), (.85, -.5)), 'araplar-mosque': ((-.7, .75), (.8, -.6)), 'omeriye-hamam': ((-.4, -.9), (.6, .8)), 'agios-savvas': ((.3, -.95), (-.6, .8)),
 }
-HIDE = {'gsp-stadium': [[(-150, -64), (-150, 24), (-60, 24), (-52, -64)]]}               # more buildings that a model stands for, besides its own outline
+HIDE = {'gsp-stadium': [[(-150, -64), (-150, 24), (-60, 24), (-52, -64)]], 'omeriye-mosque': OSM['omeriye-mosque']['o'][1:]}               # more buildings that a model stands for, besides its own outline
 WALLS = {  # the ring, how high it is drawn, how thick, the places where a street passes (metres from the anchor, half its width), and the texts
     'nicosia-walls': (7.0, 15, [(-664, -205, 11), (-655, -224, 5), (-528, 424, 22), (-459, -519, 24), (-197, 649, 7), (-181, 655, 7), (55, -696, 11), (188, 652, 9), (405, -569, 8), (526, 435, 7), (700, -12, 12), (418, -562, 5), (-430, -540, 3), (329, 618, 3), (692, 60, 3)],
                       ('City walls of Nicosia', 'Ενετικά τείχη Λευκωσίας', 'Lefkoşa Surları', 'Venetian walls with eleven bastions', 'Height 12 m from the bottom of the moat', 'the thickness. The ground of the map has no moat, so only the upper 7 m are drawn', WIKI + 'Venetian_walls_of_Nicosia')),

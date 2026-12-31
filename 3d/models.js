@@ -67,8 +67,12 @@
   /* Mapbox's buildings under a model: their numbers are found once, when their tile is there. They stay out while the model stands, and are back when it is not there */
   const inside = (x, y, ring) => { let is = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [a, b] = ring[i], [c, d] = ring[j]; if (b > y !== d > y && x < (c - a) * (y - b) / (d - b) + a) is = !is; } return is; };
   const settle = (want, there, look) => {
-    const todo = look ? want.filter(m => !m.under && far(m) < 1500) : [];
+    // Usually this is done when the map rests or a move ends (`look`). But while handfuls of models keep coming the map does not rest, and the list of models may arrive after
+    // the move has ended, when the new tiles are not there yet: in a town with 25 models one stood inside its plain building until the last one had come. So a model that
+    // stands and was never looked under is looked under as soon as the tiles are there: once for each, which is once for a handful at most
+    const near = want.filter(m => !m.under && far(m) < 1500), todo = look || near.some(m => there.has(m.id) && !m.looked) ? near : [];
     if (todo.length && map.getZoom() >= 14 && map.isSourceLoaded('streets')) {
+      for (const m of todo) m.looked = true;
       for (const f of map.querySourceFeatures('streets', {sourceLayer: 'building', filter: BUILT})) {
         const all = (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).flatMap(p => p[0]), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
         const x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2;
