@@ -51,7 +51,8 @@
     const p = await picture(await r.arrayBuffer());
     if (p.w !== 256 || p.h !== 256 || String(p.colour(0)) !== '0,255,0,0' || p.colour(1)[3] !== 255 || p.colour(100)[3] !== 255) throw Error('a picture of another kind');
     const kind = Array.from({length: 256}, (_, i) => { const c = p.colour(i), rgb = c.slice(0, 3).join(); return i === 0 ? 'bare' : i <= 100 ? 'snow' : c[3] ? 'other' : rgb === '35,35,117' || rgb === '0,0,255' ? 'water' : 'unseen'; });
-    const w = X1 - X0, h = Y1 - Y0, canvas = el('canvas', {width: w, height: h}), g = canvas.getContext('2d'), image = g.createImageData(w, h); let land = 0, seen = 0, snow = 0;
+    const w = X1 - X0, h = Y1 - Y0, canvas = el('canvas', {width: w, height: h}), g = canvas.getContext('2d', {willReadFrequently: true}), image = g.createImageData(w, h);      // kept in memory, not with the graphics chip: reading it back there waits for the map's picture, seconds on a slow computer
+    let land = 0, seen = 0, snow = 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = p.out[(Y0 + y) * 256 + X0 + x], k = kind[i];
       if (k === 'water') continue;

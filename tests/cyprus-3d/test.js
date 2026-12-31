@@ -1877,7 +1877,7 @@ T('shared bikes: asked once a minute and not while the tab is hidden; numbers th
 const radarList = (newest, n = 13) => ({version: '2.0', generated: Math.floor(newest / 1000), host: 'https://tilecache.rainviewer.com', radar: {past: Array.from({length: n}, (_, i) => { const t = Math.floor(newest / 1000) - (n - 1 - i) * 600; return {time: t, path: '/v2/radar/' + t.toString(16)}; }), nowcast: []}, satellite: {infrared: []}});
 const WET = rgba(256, 256, () => [40, 120, 220, 200]), FAINT = rgba(256, 256, () => [102, 99, 90, 25]), DRY = rgba(256, 256, () => [0, 0, 0, 0]);
 const radarOf = R => (kind, u) => kind === 'radar' ? (R.lists = (R.lists || 0) + 1, R.down ? null : R.empty ? radarList(0, 0) : radarList((R.clock ?? NOON) - (R.age ?? 6) * 60000))
-  : kind === 'radar-tile' ? ((R.tiles ||= []).push(u), /\/256\/7\/75\/50\//.test(u) ? WET : /\/256\/7\/76\/50\//.test(u) ? FAINT : DRY) : null;
+  : kind === 'radar-tile' ? ((R.tiles ||= []).push(u), R.dry ? DRY : /\/256\/7\/75\/50\//.test(u) ? WET : /\/256\/7\/76\/50\//.test(u) ? FAINT : DRY) : null;
 const R1 = {}, R2 = {};
 T('rain radar: off until switched on; the newest picture as a soft layer; the row and the line say how old it is; play goes through the two hours; drops fall only where the radar has rain', {before: CLOCKED, files: {'data/live.json': liveWith()}, daily: radarOf(R1)}, async (page, log) => {
   assert.equal(asks(log, 'rainviewer'), 0, 'asked before the layer was switched on'); assert.equal(await rowOf(page, 'Rain radar'), 'Rain radar | the last two hours'); assert.equal(await page.isVisible('#radar'), false);
@@ -1961,7 +1961,7 @@ T('the daily layers when their sources do not answer at all: each row says so, t
 });
 const ALL = (...of) => (kind, u) => { for (const f of of) { const a = f(kind, u); if (a != null) return a; } return null; };
 T('the daily layers on a phone: five rows that a finger can hit, the radar line fits above the places, nothing is wider than the screen', {before: CLOCKED, size: {width: 320, height: 568}, touch: true, files: {'data/live.json': liveWith(DAMS)},
-  daily: ALL(radarOf({}), snowOf({days: {0: 'snowy'}}), bikesOf({}), kind => kind === 'quakes' ? QUAKES : null)}, async page => {
+  daily: ALL(radarOf({dry: true}), snowOf({days: {0: 'snowy'}}), bikesOf({}), kind => kind === 'quakes' ? QUAKES : null)}, async page => {      // a radar without rain: these are about what stands where, and falling rain makes this browser slow
   await page.tap('#fold'); const names = ['Dams', 'Earthquakes', 'Shared bikes', 'Rain radar', 'Snow on Troodos'];
   for (const name of names) {      // the rows are written anew whenever something changes: measured in one go, and tapped by name
     const box = await page.evaluate(n => { const b = [...document.querySelectorAll('.layer')].find(b => b.querySelector('b').textContent === n); if (!b) return null; b.scrollIntoView({block: 'nearest'}); const r = b.getBoundingClientRect(); return {x: r.x, width: r.width, height: r.height}; }, name);
@@ -1993,7 +1993,7 @@ T('the daily layers read the real answers of 31 December 2026: RainViewer\'s lis
   await rowIs(page, 'Snow on Troodos', /^Snow on Troodos \| Wed 30 Dec, yesterday: snow on about 5 km²; cloud since( \|)?$/); seen = await page.evaluate(() => LAYERS.snow.seen()); assert.deepEqual([seen.snow, seen.tried.map(t => +t.seen.toFixed(3))], [20, [.357, .982]]);
 });
 T('the daily layers on a laptop and a tablet: the credits of all five stand on the map, in reach and clear of the list of layers', {before: CLOCKED, size: {width: 1280, height: 800}, files: {'data/live.json': liveWith(DAMS)},
-  daily: ALL(radarOf({}), snowOf({days: {0: 'snowy'}}), bikesOf({}), kind => kind === 'quakes' ? QUAKES : null)}, async page => {
+  daily: ALL(radarOf({dry: true}), snowOf({days: {0: 'snowy'}}), bikesOf({}), kind => kind === 'quakes' ? QUAKES : null)}, async page => {      // a radar without rain: these are about what stands where, and falling rain makes this browser slow
   for (const name of ['Earthquakes', 'Shared bikes', 'Rain radar', 'Snow on Troodos']) await press(page, name);
   await rowIs(page, 'Rain radar', /picture of 11:54/); await rowIs(page, 'Snow on Troodos', /today: snow on/); await rowIs(page, 'Shared bikes', /\| 3$/); await rowIs(page, 'Earthquakes', /\| 3$/);
   for (const [width, height] of [[1280, 800], [1024, 768], [760, 1000]]) {

@@ -112,13 +112,22 @@ The second full run found two more of the same kind, and again the page was mend
 the map's own credits are three lines high (`--credits-over`), and the dams' credit names OpenStreetMap without a second link to its copyright page, because the
 test of the landmarks counts those links. That page is linked from the same line by Mapbox's own credit, and by the landmarks' credit while they are on.
 
-## One older test that fails now and then, with and without this task
+## Two older tests that fail now and then, with and without this task
+
+"forecast on a phone: one line above the places; on a tablet and a laptop it stays clear of the layers and the card" (task M4) failed in the fourth full run ("the
+card covers the slider") after passing in the first three. Run three times next to a second browser, as the full run does, it failed once on the commit before this
+task (813e11a) with the same words, and not on this branch. It waits 300 ms after opening a card and then measures. It was not changed either.
+
 
 "forecast: play runs through the 24 hours in about 20 seconds, and touching the map stops it" (task M4) failed in the third full run of 31 December ("the hours it
 went through: 3,7,19,24") after passing in the first two. Run alone it failed three times of six on this branch, and three times of six on the commit before this
 task (813e11a): "after 2.6 s it stands on +1 h", "the hours it went through: 3,10,15,21,24". It counts how many hours it can see while the slider plays, and the test
 browser, which draws without a graphics chip, sometimes needs more than a second for a picture. The test was not changed. One thing was mended on the way: the
 earthquakes' depth sheet and its hook into the map's pictures are now there only while that layer is on, so a layer that is off costs nothing.
+
+The fourth full run also failed "the daily layers on a laptop and a tablet", a test of this task: the snow's row came after more than 15 seconds. That one was a fault
+of the page and is mended: `3d/snow.js` read its small picture back from a canvas that the browser keeps with the graphics chip, and that waits for the map's own
+picture (6 to 16 seconds in the test browser with every layer on). The canvas now stays in memory.
 
 ## Not checked
 
