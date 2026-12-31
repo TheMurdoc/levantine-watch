@@ -11,7 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; sys.path.insert(0, str(HERE))
 from shapes import Frame, Shape, anticlockwise, arc, area, bake, fresh, glb, inset, mesh, opening, photograph, triangles, PLAIN  # noqa: E402
-from kinds import write, FOOT, Lay, arcade, edge, even, bell_tower, church, civic, face, gothic, grow, house, mansion, minaret, moved, mosque, office, out, oval, panes, podium, porch, rounded, row, simpler, stack, start, base, tower, watchtower, yard  # noqa: E402, F401  (the common kinds of building, and their parts)
+from kinds import write, FOOT, Lay, arcade, edge, even, bell_tower, church, civic, face, gothic, grow, house, mansion, minaret, moved, mosque, office, out, oval, panes, podium, porch, rounded, row, simpler, stack, start, base, tower, watchtower, yard, room, round_tower, ruins, wing  # noqa: E402, F401  (the common kinds of building, and their parts)
 
 
 def outlines():
@@ -1813,6 +1813,278 @@ HIDE.update({'limassol-del-mar': [part('limassol-del-mar-2', 'limassol-del-mar')
              'olympic-residence': [part(n, 'olympic-residence') for n in ('olympic-residence-2', 'olympic-residence-3')], 'cedar-oasis-tower': [part('cedar-oasis-tower-2', 'cedar-oasis-tower')]})
 
 
+# ---------- task L5: castles and abbeys of the north ----------
+# A castle on a rock is several files (PIECES), each at a place of its own on the ground that the map has there, and its curtain walls are flat rings that follow the
+# ground (CASTLE), as the town walls do. The outline of a castle in OpenStreetMap is its whole site. Where OpenStreetMap maps a wall or a room, its place is from there;
+# everything else was placed by eye from above, and the card says so.
+HILARION_WALLS = {'south': [(65.3, -76.8), (25.7, -87.5), (23.3, -93.1), (-9.3, -84.1)], 'west': [(-9.3, -84.1), (-21.1, -19.0), (-25.0, 6.4), (-37.1, 15.9), (-41.0, 25.2), (-39.2, 29.9)],      # way/204181167
+                  'gate': [(89.6, -61.9), (84.4, -65.1), (65.3, -76.8)], 'east': [(107.1, 31.7), (110.1, 14.4), (114.4, -2.8), (110.1, -40.3), (106.5, -48.0), (91.4, -56.1), (89.6, -61.9)],      # ways/204181145 and 204181161
+                  'upper': [(-39.2, 29.9), (-64.0, 29.9), (-79.7, 34.0), (-93.7, 27.1), (-109.8, 35.4)]}                                                                                         # way/204181158
+
+
+# Saint Hilarion. Seen on photos and from above: a lower ward behind a long wall with half-round towers (nine were counted along the south and the west) and battlements, a square gate tower
+# of two floors in the south-east; a middle ward on the north-east with a roofless Byzantine church (four tall arches), a hall that has a tiled roof again, and rooms of several floors beyond;
+# the upper ward between the two peaks, with a long building of two floors whose Gothic windows look west (the "Queen's window" has two lights and a quatrefoil), a kitchen and a gate;
+# a square tower alone on a crag below it. No domes are left.
+def saint_hilarion():                                # the middle ward: the file that carries the name
+    hall = [(94.5, 31.4), (93.4, 23.5), (74.4, 26.1), (75.4, 33.9)]                                    # way/204181131: the hall with its new roof
+    return ruins('saint-hilarion-castle', STAND['saint-hilarion-castle'], [
+        (84.4, 28.7, -7.8, 19.2, 7.9, 6.4, {'roof': 'tiles', 'wall': 'stone', 'kind': 'round', 'holes': {'s': [(m, 3.4, 1.0, 1.9) for m in (.14, .38, .62, .86)] + [(m, 0, 1.3, 2.4) for m in (.26, .74)], 'n': [(m, 3.4, 1.0, 1.9) for m in (.2, .5, .8)]}}),
+        (68.0, 33.8, -26, 9.4, 5.5, 4.6, {'roof': 'vault', 'kind': 'round', 'holes': {'s': [(.3, 0, 2.2, 3.4), (.72, 0, 2.2, 3.4)], 'n': [(.5, 0, 2.2, 3.4)]}}),      # way/204181137: the vaulted passage beside the hall
+        (88.0, 12.5, -7.8, 12.0, 11.0, 9.0, {'broken': .4, 'thick': 1.0, 'kind': 'round', 'holes': {'s': [(.5, 0, 5.2, 6.6)], 'n': [(.5, 0, 5.2, 6.6)], 'w': [(.5, 0, 4.6, 6.2)]}}),      # the church of the tenth century, without its dome
+        (70.5, 16.0, -7.8, 6.2, 6.2, 10.0, {'roof': 'terrace', 'teeth': True, 'holes': {'s': [(.5, 0, 2.0, 3.4)], 'n': [(.5, 0, 2.0, 3.4)], 'w': [(.5, 6.2, .8, 1.6, 'flat')]}}),            # the gate of the middle ward
+        (103.0, 37.0, 80, 12.0, 6.4, 11.5, {'broken': .3, 'kind': 'flat', 'holes': {'s': [(m, z, .9, 1.5) for m in (.25, .75) for z in (2.0, 5.2, 8.2)], 'n': [(m, z, .9, 1.5) for m in (.3, .7) for z in (2.0, 5.2)]}}),      # rooms on four floors on the north-east edge
+    ], towers=[(94.0, 12.5, 4.2, 6.2, {'start': -98, 'sweep': 180, 'teeth': False})])                                                                                                # the apse of the church
+
+
+def saint_hilarion_gate():                           # the gate of the lower ward: a square tower of two floors over the gatehouse (way/204181132), and the wall of the barbican with its arch (way/204181148)
+    o = PIECES['saint-hilarion-castle'][0][1]; s = ruins('saint-hilarion-castle-2', o, [
+        (76.2, -65.7, 31.8, 10.8, 4.8, 5.6, {'roof': 'terrace', 'teeth': True, 'holes': {'s': [(.3, 0, 2.2, 3.4)], 'n': [(.3, 0, 2.2, 3.4)]}}),
+        (79.2, -63.8, 31.8, 5.2, 5.0, 10.4, {'roof': 'terrace', 'teeth': True, 'kind': 'flat', 'holes': {'s': [(.5, 6.6, .9, 1.6)], 'e': [(.5, 6.6, .9, 1.6)]}})])
+    p, q = (65.3 - o[0], -76.8 - o[1]), (74.5 - o[0], -91.3 - o[1]); n = math.dist(p, q)
+    s.slab(p, q, [(0, -8), (n, -8), (n, 5.6), (0, 5.6)], 'old', 1.2, [opening(n * .56, 0, 2.6, 4.0)]); s.merlons([p, q], 5.6, 'old', 1.2, 1.0, .5, 1.1, closed=False, inside=.1)
+    return s
+
+
+def saint_hilarion_upper():                          # the upper ward: the royal rooms on two floors (four Gothic windows to the west, counted on photos), the kitchen across the court, the gate below
+    lights = [(m, 5.0, 1.9, 3.2) for m in (.14, .38, .62, .86)]
+    return ruins('saint-hilarion-castle-3', PIECES['saint-hilarion-castle'][1][1], [
+        (-102.0, 76.0, 70, 26.0, 8.0, 9.6, {'broken': .22, 'holes': {'n': lights + [(m, 1.2, .5, 1.6, 'flat') for m in (.26, .5, .74)], 's': [(m, 0, 1.6, 2.9) for m in (.2, .5, .8)] + [(m, 5.2, 1.2, 2.2) for m in (.35, .65)], 'e': [(.5, 5.0, 1.9, 3.2)]}}),
+        (-88.5, 81.0, 70, 9.0, 6.0, 4.4, {'broken': .45, 'holes': {'n': [(.5, 0, 1.4, 2.6)]}}),
+        (-91.0, 59.0, 160, 6.5, 3.4, 6.6, {'roof': 'terrace', 'teeth': True, 'holes': {'s': [(.5, 0, 2.4, 3.8)], 'n': [(.5, 0, 2.4, 3.8)]}})])
+
+
+def saint_hilarion_tower():                          # Prince John's tower, alone on its crag
+    return ruins('saint-hilarion-castle-4', PIECES['saint-hilarion-castle'][2][1], [(-76.0, 38.0, 20, 6.6, 6.6, 12.0, {'broken': .2, 'kind': 'flat', 'holes': {'s': [(.5, 7.0, .9, 1.7)], 'e': [(.5, 3.2, .8, 1.5)], 'n': [(.5, 0, 1.3, 2.4, 'pointed')]}})], foot=-10.0)
+
+
+# Buffavento. Seen from above and on photos: a lower group on the south slope (four or five square rooms of one and two floors and a gatehouse below them, reached by steps) and an
+# upper group along the crest (a row of rooms some 60 m long, one larger building with a flat roof at the north-east, one more room at the east end). Walls with battlements; no tower, no dome.
+BUFFA = lambda px, py: (round((px - 450) * .3215, 1), round((450 - py) * .3215 - 6, 1))             # a place read from above, 6 m south so that the rooms lie inside the outline of OpenStreetMap
+def buffavento():                                    # the lower group
+    return ruins('buffavento-castle', STAND['buffavento-castle'], [
+        (*BUFFA(328, 455), 84, 12.5, 10.0, 5.6, {'broken': .4, 'holes': {'s': [(.5, 0, 1.4, 2.6)], 'e': [(.5, 2.4, .8, 1.5, 'flat')]}}),
+        (*BUFFA(380, 460), -6, 9.4, 9.0, 7.4, {'roof': 'terrace', 'teeth': True, 'holes': {'s': [(.5, 0, 1.5, 2.7), (.25, 4.4, .8, 1.5, 'flat'), (.75, 4.4, .8, 1.5, 'flat')], 'w': [(.5, 4.4, .8, 1.5, 'flat')]}}),
+        (*BUFFA(432, 482), -20, 8.0, 10.5, 5.4, {'broken': .35, 'holes': {'s': [(.5, 0, 1.4, 2.5)]}}),
+        (*BUFFA(463, 490), -12, 10.5, 9.0, 4.8, {'broken': .5, 'holes': {'s': [(.3, 1.6, .8, 1.5, 'flat')]}})])
+
+
+def buffavento_gate():
+    return ruins('buffavento-castle-2', PIECES['buffavento-castle'][0][1], [(*BUFFA(402, 545), -8, 10.5, 8.0, 5.6, {'roof': 'vault', 'holes': {'s': [(.5, 0, 2.0, 3.3)], 'n': [(.5, 0, 2.0, 3.3)]}})])
+
+
+def buffavento_upper():                              # the row of rooms along the crest
+    return ruins('buffavento-castle-3', PIECES['buffavento-castle'][1][1], [
+        (*BUFFA(340, 365), 4, 12.0, 9.0, 5.0, {'broken': .45, 'holes': {'s': [(.5, 0, 1.4, 2.5)]}}),
+        (*BUFFA(415, 360), 2, 34.0, 6.2, 5.6, {'broken': .35, 'holes': {'s': [(m, 0, 1.4, 2.5) for m in (.15, .5, .85)] + [(m, 2.6, .7, 1.4, 'flat') for m in (.32, .68)]}}),
+        (*BUFFA(485, 358), 2, 9.0, 8.0, 6.6, {'roof': 'terrace', 'teeth': True, 'holes': {'s': [(.5, 0, 1.4, 2.6)], 'e': [(.5, 3.6, .8, 1.5, 'flat')]}})])
+
+
+def buffavento_top():                                # the highest building and the room at the east end
+    return ruins('buffavento-castle-4', PIECES['buffavento-castle'][2][1], [
+        (*BUFFA(517, 328), 28, 13.0, 10.5, 7.0, {'roof': 'terrace', 'teeth': True, 'holes': {'s': [(.3, 0, 1.5, 2.7), (.7, 3.8, .9, 1.6, 'flat')], 'e': [(.5, 3.8, .9, 1.6, 'flat')], 'n': [(.5, 3.8, .9, 1.6, 'flat')]}}),
+        (*BUFFA(588, 380), 0, 17.0, 6.0, 4.4, {'broken': .5, 'holes': {'s': [(.3, 0, 1.3, 2.4)]}})])
+
+
+# Kantara. Seen from above and on photos: the gate in the north-east between two towers; a tall horseshoe tower at the south-east (some 12 m, the tallest part), a long straight
+# range with battlements along the south (the vaulted barracks, about 28 m), rooms along the north, a walled yard at the north-west, a square building at the far south-west end, and
+# one small room with a Gothic window on the summit. No dome.
+KANT = lambda px, py: (round((px - 450) * .3215, 1), round((450 - py) * .3215, 1))
+def kantara():                                       # the south-east tower and the rooms behind it
+    s = ruins('kantara-castle', (0, 0), [
+        (*KANT(462, 458), 0, 9.0, 12.0, 9.6, {'roof': 'terrace', 'teeth': True, 'kind': 'flat', 'holes': {'w': [(.5, 0, 1.4, 2.6, 'pointed')], 'n': [(.5, 5.6, .8, 1.5)]}}),
+        (*KANT(440, 490), 20, 9.0, 9.5, 6.0, {'roof': 'terrace', 'holes': {'n': [(.5, 0, 1.4, 2.6)], 'w': [(.5, 2.8, .8, 1.5, 'flat')]}})],
+        towers=[(KANT(476, 458)[0] + 2.2, KANT(476, 458)[1], 6.0, 12.0, {'start': -90, 'sweep': 180, 'corners': 10})])
+    return s
+
+
+def kantara_gate():                                  # the gate between its two towers, and the rooms along the north wall
+    o = PIECES['kantara-castle'][0][1]; a, b = KANT(522, 300), KANT(556, 326)
+    s = ruins('kantara-castle-2', o, [(*KANT(478, 362), 20, 26.0, 7.0, 5.4, {'broken': .4, 'holes': {'s': [(m, 0, 1.4, 2.5) for m in (.2, .5, .8)]}})],
+              towers=[(*a, 4.2, 9.0), (*b, 4.2, 9.0)])
+    p, q = (a[0] - o[0], a[1] - o[1]), (b[0] - o[0], b[1] - o[1]); n = math.dist(p, q)
+    s.slab(p, q, [(0, -8), (n, -8), (n, 6.6), (0, 6.6)], 'old', 1.4, [opening(n / 2, 0, 2.4, 3.8)]); s.merlons([p, q], 6.6, 'old', 1.2, 1.0, .5, 1.1, closed=False, inside=.1)
+    return s
+
+
+def kantara_barracks():                              # the long range along the south: slits to the outside, doors to the yard
+    return ruins('kantara-castle-3', PIECES['kantara-castle'][1][1], [(*KANT(443, 567), 53.7, 28.0, 8.0, 6.6, {'roof': 'terrace', 'teeth': True, 'holes': {'s': [(m, 2.4, .5, 1.6, 'flat') for m in row(0, 1, 6)], 'n': [(m, 0, 1.4, 2.6) for m in row(0, 1, 4)]}})])
+
+
+def kantara_west():                                  # the building at the south-west end, and the room on the summit
+    return ruins('kantara-castle-4', PIECES['kantara-castle'][2][1], [(*KANT(163, 670), 112, 25.0, 15.0, 5.6, {'broken': .35, 'holes': {'s': [(m, 0, 1.4, 2.6) for m in (.3, .7)], 'n': [(m, 2.4, .7, 1.5, 'flat') for m in (.25, .5, .75)]}})])
+
+
+def kantara_summit():
+    return ruins('kantara-castle-5', PIECES['kantara-castle'][3][1], [(*KANT(365, 540), 30, 6.5, 5.0, 5.2, {'broken': .3, 'holes': {'n': [(.5, 1.4, 1.5, 2.6)], 's': [(.5, 0, 1.2, 2.4)]}})])
+
+
+# Bellapais Abbey. Counted on photos, from above and on the plan of 1918: a cloister with arcades on all four sides (18 pointed arches: 5 north, 5 south, 4 east, 4 west) and four
+# cypresses; the refectory along the north, on the edge of the cliff, with six windows to the north, seven buttresses and a round window in the east wall; the church along the south, with a
+# flat roof, a porch of three pointed arches in the west and, over the west front, a belfry that is a wall with four openings (three in a row, one above); the east range without its
+# upper floor and roof; the west range in ruins. One floor everywhere but in the east range, which had two. No dome.
+def bellapais():
+    s, look = start('bellapais-abbey', 1024); ring, hole = OSM['bellapais-abbey']['o'][0], OSM['bellapais-abbey']['i'][0]; N, C, A = 11.4, 9.6, 6.2
+    s.prism(ring, -12, .02, 'old', holes=[hole]); s.filled(hole, [], lambda x, y: (x, y, .03), 'grass')
+    # the refectory: 30 by 10 m inside
+    s.hall(-20.2, 13.2, 20.9, 32.5, 0, N, 'stone', 'terrace', north=[(m, 4.4, 1.5, 4.8) for m in row(0, 33.4, 6)], south=[(4.0, 0, 2.0, 3.4)] + [(m, 7.4, 1.0, 2.2) for m in row(6, 33.4, 4)], west=[(5.8, 0, 1.6, 2.8)], parapet=.6, deep=.5)
+    panes(s, (13.2, 20.9), (13.2, 32.5), [oval(5.8, 7.6, 2.8, 2.8, 12)], MAP)
+    for k in range(7): x = 13.2 - .6 - k * (33.4 - 1.2) / 6; s.box(x - .55, x + .55, 32.45, 33.9, -12, N * .8, 'stone'); s.face([(x - .55, 33.9, N * .8), (x + .55, 33.9, N * .8), (x + .55, 32.5, N * .94), (x - .55, 32.5, N * .94)], 'stone')
+    # the church: nave and two aisles under flat roofs, the nave a little higher
+    s.hall(-19.7, 15.0, -30.8, -12.2, 0, C, 'stone', 'terrace', south=[(m, 3.4, 1.3, 3.8) for m in row(0, 34.7, 5)], west=[(9.3, 0, 2.2, 3.8), (9.3, 5.4, 1.6, 2.6)], east=[(9.3, 3.4, 1.6, 4.2)], parapet=.5, deep=.5)
+    s.box(-19.3, 9.0, -24.7, -18.3, C - .3, C + 2.0, 'stone', 'terrace')
+    for a, b in (((-19.3, -24.7), (9.0, -24.7)), ((9.0, -18.3), (-19.3, -18.3))): panes(s, a, b, [opening(m, C + .5, .9, 1.2) for m in row(0, 28.3, 4)], MAP)
+    porch(s, 'w', 3, 4.2, 5.6, (-19.7, 15.0, -30.8, -12.2), MAP, 'stone', 'terrace', 'pointed')
+    s.slab((-19.7, -17.4), (-19.7, -25.6), [(0, C + .02), (8.2, C + .02), (8.2, C + 4.8), (5.7, C + 4.8), (5.7, C + 7.2), (4.1, C + 8.3), (2.5, C + 7.2), (2.5, C + 4.8), (0, C + 4.8)], 'stone', .9,
+           [opening(m, C + .9, 1.5, 3.1) for m in (1.6, 4.1, 6.6)] + [opening(4.1, C + 5.1, 1.4, 2.2)])
+    # the east range: undercroft and chapter house stand, the dormitory over them is gone; the west range is low walls
+    room(s, look, Frame(22.3, 3.7, 90), 35.2, 10.4, 8.6, broken=.3, foot=-12, wall='stone', holes={'s': [(m, 1.0, 1.1, 2.4) for m in row(0, 1, 6)] + [(m, 5.2, 1.2, 2.4) for m in row(0, 1, 6)], 'n': [(m, 0, 1.7, 3.2) for m in (.2, .5, .8)]})
+    room(s, look, Frame(-19.2, 7.5, 90), 26.4, 5.4, 4.2, broken=.5, foot=-4, wall='stone', holes={'n': [(.5, 0, 1.6, 2.8)]})
+    # the cloister: its walks lie between the yard of OpenStreetMap and the ranges
+    for p, q, n, far in (((-13.1, 14.4), (11.4, 14.4), 5, (11.4, 20.9)), ((11.4, 14.4), (11.4, -7.8), 4, (17.1, -7.8)), ((11.4, -7.8), (-13.1, -7.8), 5, (-13.1, -12.2)), ((-13.1, -7.8), (-13.1, 14.4), 4, (-16.5, 14.4))):
+        arcade(s, p, q, 0, A, n, MAP, 'stone', 'pointed', thick=.7); (x0, y0), (x1, y1) = p, far
+        s.face([(min(x0, x1, q[0]), min(y0, y1, q[1]), A + .04), (max(x0, x1, q[0]), min(y0, y1, q[1]), A + .04), (max(x0, x1, q[0]), max(y0, y1, q[1]), A + .04), (min(x0, x1, q[0]), max(y0, y1, q[1]), A + .04)], 'terrace')
+    for x, y in ((-6.5, -1.5), (4.5, -1.5), (-6.5, 8.5), (4.5, 8.5)): s.turned([(.9, 0), (1.5, 2.2), (1.2, 8), (0, 13)], x, y, 'green', 6)
+    return s
+
+
+# Agios Mamas, Morphou. Counted on two photos and from above: three aisles, the nave higher, with a gable to the west; one dome on a high round drum with eight windows; an open
+# porch with a tiled roof along the north (six arches) and the west (four arches); a slender bell tower of three open storeys at the north-east corner. One floor.
+def agios_mamas_morphou():
+    lay = Lay(OSM['agios-mamas-morphou']['o'][0], u='e', along=True); d, L, W = 4.6, lay.long, lay.wide
+    body = [lay.at(u, v)[:2] for u, v in ((-L / 2 + d, -W / 2), (L / 2, -W / 2), (L / 2, W / 2), (-L / 2 + d, W / 2))]
+    s = church(body, 'agios-mamas-morphou', aisles=3, roof='domes', domes=1, porch_at='n', arches=6, depth=d, belfry='ne', stages=(3.2, 2.9, 2.6), wall='stone', cap='stone', high=9.2, drum=4.4, dome=.6, arch='pointed')
+    lay = Lay(body, u='e', along=True); north = lay.side('n')                                # the porch along the west, round the corner of the one in the north
+    porch(s, 'w', 4, d, 4.3, (-lay.long / 2, lay.long / 2, -lay.wide / 2, lay.wide / 2), lay.at, 'stone', 'tiles', 'pointed')
+    return s
+
+
+# Agios Panteleimon, Myrtou. Seen from above, and read on the page of its source (no photo was found in time): a long church under two tiled roofs side by side, the nave and the
+# older chapel of the saint south of it; along the south a covered walk of pointed arches; a small belfry at the south-east. One floor. The arches (six) are a guess.
+def agios_panteleimon():
+    return church(OSM['agios-panteleimon-myrtou']['o'][0], 'agios-panteleimon-myrtou', aisles=1, roof='gable', porch_at='s', arches=6, depth=3.6, belfry='se', wall='stone', high=7.2, arch='pointed')
+
+
+# Panagia Kanakaria. Counted on two photos from the south and from above: three aisles under tiled roofs; a dome on a high round drum over the middle of the nave and a low dome
+# on each side of it, west and east; a narthex across the west end; a square porch with one arch and a small dome before the south door; the apse in the east. All roofs are tiled.
+def kanakaria():
+    lay = Lay(OSM['kanakaria']['o'][0], u='e', along=True); d, L, W = 3.4, lay.long, lay.wide; at = lay.at
+    body = [at(u, v)[:2] for u, v in ((-L / 2 + d, -W / 2), (L / 2, -W / 2), (L / 2, W / 2), (-L / 2 + d, W / 2))]
+    s = church(body, 'kanakaria', aisles=3, roof='domes', domes=1, belfry=None, wall='rubble', cap='tiles', high=7.6, drum=2.6, dome=.7)
+    mid = d / 2 - W * .1                                                                    # the middle of the nave, where the kind put the dome
+    for u in (mid - 5.0, mid + 4.6): s.turned([(2.3, 7.5), (2.3, 8.0)], u, 0, 'rubble', 10, at); s.dome(u, 0, 2.4, 8.0, 1.5, 'tiles', 10, 3, at)
+    s.box(-L / 2, -L / 2 + d + .05, -W / 2 + .4, W / 2 - .4, FOOT, 4.6, 'rubble', 'terrace', at); s.hip(-L / 2, -L / 2 + d, -W / 2 + .4, W / 2 - .4, 4.6, 1.3, 'tiles', at, over=.3)       # the narthex
+    panes(s, (-L / 2, W / 2 - .4), (-L / 2, -W / 2 + .4), [opening(W / 2 - .4, 0, 1.4, 2.6, 'round', 2)], at, 'door')
+    v = -W / 2 if lay.side('s') == 's' else W / 2; out = -1 if v < 0 else 1                  # the porch before the south door
+    lo, hi = sorted((v - out * .05, v + out * 3.4)); s.box(mid - 2.2, mid + 2.2, lo, hi, FOOT, 5.0, 'rubble', 'terrace', at)
+    p, q = ((mid - 2.2, v + out * 3.4), (mid + 2.2, v + out * 3.4)) if out < 0 else ((mid + 2.2, v + out * 3.4), (mid - 2.2, v + out * 3.4))
+    panes(s, p, q, [opening(2.2, 0, 2.4, 3.6, 'round', 3)], at, 'shade'); s.dome(mid, v + out * 1.7, 1.7, 5.0, 1.1, 'tiles', 8, 3, at)
+    return s
+
+
+# Apostolos Andreas. Counted on five photos and from above: the church of 1867 with three aisles under a pale vault; a walk of arches along its south side under tiles (the wooden
+# gallery over it is left out); a block of two floors with a tiled roof across the west, its entrance a gabled front with three arches; a small white belfry of two open storeys over
+# the south-east corner; a lower stone building of two floors east of the church, towards the sea, where the old chapel is; and one of the long low guest houses, with ten arches.
+def apostolos_andreas():
+    ring = OSM['apostolos-andreas-monastery']['o'][0]; lay = Lay(ring, u='e'); at = lay.at; L, W = lay.long, lay.wide       # u runs east along the church, not along the west block, which is the longest side
+    us = sorted(u for u, v in lay.ring); split = us[5]; cut = [(u, v) for u, v in lay.ring if u > split + 1]; v0, v1 = min(v for u, v in cut), max(v for u, v in cut)       # where the west block ends, and how wide the church is
+    body = [at(u, v)[:2] for u, v in ((split, v0), (L / 2, v0), (L / 2, v1), (split, v1))]
+    s = church(body, 'apostolos-andreas-monastery', aisles=3, roof='vault', cover='lime', porch_at='s', arches=7, depth=3.6, belfry=None, wall='stone', high=8.2)
+    # the block across the west, two floors
+    s.box(-L / 2, split + .05, -W / 2, W / 2, FOOT, 7.0, 'stone', 'terrace', at); s.hip(-L / 2, split, -W / 2, W / 2, 7.0, 2.2, 'tiles', at, over=.45)
+    for side in 'swn':
+        p, q = edge(side, -L / 2, split, -W / 2, W / 2); n = math.dist(p, q); k = max(3, round(n / 3.6))
+        panes(s, p, q, [opening(m, z, 1.0, 1.7, 'flat') for z in (1.1, 4.4) for m in row(0, n, k) if side != 'w' or abs(m - n / 2) > 3.4 or z > 4], at, 'window')
+    s.slab((-L / 2 - 2.6, 3.6), (-L / 2 - 2.6, -3.6), [(0, FOOT), (7.2, FOOT), (7.2, 6.0), (3.6, 7.6), (0, 6.0)], 'stone', .6, [opening(m, 0, 1.5, 3.4, 'round', 3) for m in (1.4, 3.6, 5.8)], at=at)
+    s.face([at(-L / 2 - 2.7, -3.7, 6.05), at(-L / 2, -3.7, 6.05), at(-L / 2, 3.7, 6.05), at(-L / 2 - 2.7, 3.7, 6.05)], 'tiles')
+    # the belfry over the south-east corner, the lower building to the east, one guest house
+    bell_tower(s, L / 2 - 3.2, v0 + 5.6, 1.5, 10.2, (2.4, 2.0), 'lime', at, cap='lime', lantern=False)
+    east = part('apostolos-andreas-monastery-2', 'apostolos-andreas-monastery'); s.prism(east, -9, 3.4, 'old', 'terrace'); p, q = (38.3, -11.3), (37.9, 11.2)
+    panes(s, p, q, [opening(m, z, 1.0, 1.4, 'flat') for z in (-3.6, .2) for m in row(0, 22.5, 4)] + [opening(11.2, -8.5, 3.4, 3.6, 'round', 3)], MAP, 'pane')
+    guest = part('apostolos-andreas-monastery-3', 'apostolos-andreas-monastery'); g = Lay(guest, u='e', along=True)
+    wing(s, look_of(s), Frame(*g.at(0, 1.6)[:2], g.turn), g.long, g.wide - 3.2, 4.2, arches=10, walk=3.2, roof='tiles', wall='stone')
+    return s
+
+
+# Monastery of Saint Barnabas. Counted on two photos of the west front and from above: a church with three aisles and two flat domes on round drums, a round window and three
+# arched ones in the west front; a square bell tower that stands apart, north-west of the front, with one open storey; and a yard west of the church with rooms on three sides
+# (west, north, south) behind walks of pointed arches. One floor. The south wing is not in OpenStreetMap: its place and size are from above.
+def saint_barnabas():
+    ring = OSM['saint-barnabas-monastery']['o'][0]; lay = Lay(ring, u='e', along=True); at = lay.at; L, W = lay.long, lay.wide
+    s = church(simpler(ring, 4), 'saint-barnabas-monastery', aisles=3, roof='domes', domes=2, belfry=None, wall='stone', cap='stone', high=9.4, drum=2.4, dome=.5, lean='terrace')
+    x, y, half, foot = -L / 2 - 4.5, W / 2 + 5.0, 2.3, 11.0                                 # the bell tower
+    s.box(x - half, x + half, y - half, y + half, FOOT, foot, 'stone', at=at); s.belfry(x, y, half - .1, foot, foot + 3.6, 'stone', at, wide=half * .8, thick=.5, sill=.8)
+    s.turned([(half * 1.2, foot + 3.6), (0, foot + 5.0)], x, y, 'stone', 4, at, start=45); s.cross(x, y, foot + 5.0, .9, 'white', at)
+    look = look_of(s)
+    for a, b, arches in (((-45.9, -27.8), (-53.2, 5.5), 8), ((-56.5, 6.9), (-18.5, 19.2), 9), ((14.0, -23.5), (-44.0, -30.5), 13)):   # the middle line of the rooms. West and north: way/646828083; south: by eye
+        m = Frame((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])))                            # the yard is on the right of each line
+        wing(s, look, m, math.dist(a, b), 6.4, 4.4, arches=arches, walk=3.0, roof='terrace', wall='stone', kind='pointed')
+    return s
+
+
+def look_of(s):
+    """Something to draw lit windows with, for parts that are added to a building of a kind."""
+    import random
+    class L: r = random.Random(len(s.points))
+    L.lit = lambda self, share: 'window' if self.r.random() < share else 'pane'
+    return L()
+
+
+STAND = {'saint-hilarion-castle': (84.0, 26.0), 'buffavento-castle': BUFFA(398, 470)}               # where the file that carries the name stands, if not at the pin
+PIECES = {'saint-hilarion-castle': [('saint-hilarion-castle-2', (75.0, -72.0)), ('saint-hilarion-castle-3', (-98.0, 74.0)), ('saint-hilarion-castle-4', (-76.0, 38.0))],
+          'buffavento-castle': [('buffavento-castle-2', BUFFA(402, 545)), ('buffavento-castle-3', BUFFA(410, 362)), ('buffavento-castle-4', BUFFA(535, 345))],
+          'kantara-castle': [('kantara-castle-2', KANT(520, 335)), ('kantara-castle-3', KANT(443, 567)), ('kantara-castle-4', KANT(163, 670)), ('kantara-castle-5', KANT(365, 540))]}
+CASTLE = {  # walls that follow the ground: (what, height, thickness, line) and towers on them: (what, height, radius, place)
+    'saint-hilarion-castle': [('wall', 5.5, 1.7, HILARION_WALLS[k]) for k in ('south', 'west', 'gate', 'east')] + [('ruin', 3.6, 1.4, HILARION_WALLS['upper'])]
+                             + [('tower', 8.0, 3.6, p) for p in ((-9.3, -84.1), (-15.2, -51.5), (-21.1, -19.0), (-25.0, 6.4), (-37.1, 15.9), (23.3, -93.1), (45.5, -82.2), (106.5, -48.0), (114.4, -2.8))],
+    'kantara-castle': [('wall', 5.0, 1.5, [KANT(556, 326), KANT(520, 400), KANT(490, 440)]), ('wall', 5.0, 1.5, [KANT(476, 480), KANT(470, 528)]),
+                       ('wall', 4.4, 1.5, [KANT(415, 605), KANT(350, 600), KANT(300, 615), KANT(200, 650)]), ('ruin', 3.2, 1.3, [KANT(330, 425), KANT(210, 440), KANT(215, 500), KANT(325, 520)]),
+                       ('wall', 4.4, 1.5, [KANT(522, 300), KANT(440, 335), KANT(400, 370), KANT(330, 425)])],
+}
+
+
+# ---------- task L5: what the lists above need to know ----------
+LANDMARKS.update({'saint-hilarion-castle': saint_hilarion, 'saint-hilarion-castle-2': saint_hilarion_gate, 'saint-hilarion-castle-3': saint_hilarion_upper, 'saint-hilarion-castle-4': saint_hilarion_tower,
+                  'buffavento-castle': buffavento, 'buffavento-castle-2': buffavento_gate, 'buffavento-castle-3': buffavento_upper, 'buffavento-castle-4': buffavento_top,
+                  'kantara-castle': kantara, 'kantara-castle-2': kantara_gate, 'kantara-castle-3': kantara_barracks, 'kantara-castle-4': kantara_west, 'kantara-castle-5': kantara_summit})
+BY_EYE = 'Lit windows are made up'
+INFO.update({
+    'saint-hilarion-castle': ('Saint Hilarion Castle', 'Κάστρο του Αγίου Ιλαρίωνα', 'Saint Hilarion Kalesi', 'Castle in three wards on a rock of the Kyrenia mountains', 11.5,
+                              'Site 211 by 220 m, the walls of the lower ward, the hall and the gatehouse (OpenStreetMap). The summit is 732 m above the sea (Wikipedia)',
+                              'all heights of walls and rooms (the tallest is drawn 11.5 m high); the nine wall towers and where they stand; the place of the church, of the royal rooms, of the kitchen and of Prince John\'s tower, by eye from above; windows and doors, from photos. The model is in four pieces, so that each stands on the rock where it is', WIKI + 'Saint_Hilarion_Castle'),
+    'buffavento-castle': ('Buffavento Castle', 'Κάστρο Βουφαβέντο', 'Bufavento Kalesi', 'Ruined castle on a peak of the Kyrenia mountains, in a lower and an upper group of rooms', 8.4,
+                          'Site 110 by 97 m (OpenStreetMap), about 950 m above the sea (Wikipedia)',
+                          'everything but the site: the place and size of each room, by eye from above; all heights (5 to 8 m); which rooms kept a roof; doors and windows. The model is in four pieces, so that each stands on the rock where it is', WIKI + 'Buffavento_Castle'),
+    'kantara-castle': ('Kantara Castle', 'Κάστρο της Καντάρας', 'Kantara Kalesi', 'Castle on a rock at the eastern end of the Kyrenia mountains', 13,
+                       'Site 99 by 49 m in OpenStreetMap, which draws only its eastern part. The castle stands about 630 m above the sea (Wikipedia)',
+                       'everything but the place: walls, towers and rooms were placed by eye from above, over some 150 m from the gate to the south-west end; all heights (the south-east tower 13 m); doors, windows and battlements. The model is in five pieces, so that each stands on the rock where it is', WIKI + 'Kantara_Castle'),
+})
+VIEWS.update({'saint-hilarion-castle': ((.2, -1.0, .8), (-.8, .6, .8)), 'saint-hilarion-castle-3': ((-.9, .45), (.9, -.4)), 'kantara-castle': ((.8, -.6), (-.7, .7))})
+GROUND.update({'kantara-castle': [(-110, -86), (-70, -92), (16, -56), (46, 34), (40, 56), (14, 58), (-46, 16), (-86, 12), (-112, -50)]})   # OpenStreetMap draws the eastern part only: this is the ground of all its pieces, by eye
+
+
+LANDMARKS.update({'bellapais-abbey': bellapais, 'agios-mamas-morphou': agios_mamas_morphou, 'agios-panteleimon-myrtou': agios_panteleimon, 'kanakaria': kanakaria,
+                  'apostolos-andreas-monastery': apostolos_andreas, 'saint-barnabas-monastery': saint_barnabas})
+INFO.update({
+    'bellapais-abbey': ('Bellapais Abbey', 'Αββαείο Μπελαπάις', 'Bellapais Manastırı', 'Ruin of a Gothic monastery above Kyrenia: church, cloister and refectory', 18,
+                        'Outline 65 by 55 m, yard 25 by 22 m (OpenStreetMap). The refectory is 30 m long and 10 m wide inside, with six windows to the north and a round one in the east wall (Wikipedia)',
+                        'all heights (refectory 11.4 m, church 9.6 m, belfry 18 m, cloister 6.2 m); how deep the walks of the cloister are; the arches, counted on photos and on a plan of 1918; how much of the east and west ranges stands. The forecourt and its gate are left out', WIKI + 'Bellapais_Abbey'),
+    'agios-mamas-morphou': ('Agios Mamas, Morphou', 'Άγιος Μάμας, Μόρφου', 'Aziz Mamas Kilisesi, Güzelyurt', 'Church of the monastery of Saint Mamas in Morphou, with a dome on a high drum', 19,
+                            'Outline 25 by 19 m (OpenStreetMap)', 'all heights (walls 9 m, dome 17 m, bell tower 19 m); that the porch runs along the north and the west, with six and four arches, and that the bell tower stands at the north-east corner, from two photos and from above; windows and doors. ' + BY_EYE, 'https://www.mcw.gov.cy/dmculture/DA/DA.nsf/All/5C63072411078AB9C22572750055D67D?OpenDocument&print'),
+    'agios-panteleimon-myrtou': ('Agios Panteleimon, Myrtou', 'Άγιος Παντελεήμονας, Μύρτου', 'Aziz Panteleimon Manastırı, Çamlıbel', 'Church of the former monastery of Saint Panteleimon', 12,
+                                 'Outline 25 by 13 m (OpenStreetMap). A covered walk of pointed arches runs along the south side (Wikipedia)', 'all heights; the number of arches; the place of the belfry, from above; windows and doors. No photo was looked at: it is drawn from the picture from above and from the description. The buildings of the monastery round it are not part of the model. ' + BY_EYE, WIKI + 'St._Panteleimon_Monastery,_Myrtou'),
+    'kanakaria': ('Panagia Kanakaria', 'Παναγία Κανακαριά', 'Kanakarya Kilisesi, Boltaşlı', 'Church with several domes in Lythrangomi', 14,
+                  'Outline 21 by 16 m (OpenStreetMap)', 'all heights (walls 7.6 m, the high dome 14 m); the size and place of the three domes, the narthex and the south porch, from two photos and from above; windows. ' + BY_EYE, 'https://el.wikipedia.org/wiki/%CE%A0%CE%B1%CE%BD%CE%B1%CE%B3%CE%AF%CE%B1_%CE%9A%CE%B1%CE%BD%CE%B1%CE%BA%CE%B1%CF%81%CE%B9%CE%AC'),
+    'apostolos-andreas-monastery': ('Apostolos Andreas Monastery', 'Μονή Αποστόλου Ανδρέα', 'Apostolos Andreas Manastırı', 'Monastery at the tip of the Karpas peninsula: church, belfry, the old chapel towards the sea, a guest house', 16,
+                                    'Outlines of the church with its west block (28 by 42 m), of the building east of it and of one guest house (OpenStreetMap)', 'all heights (church 11 m, belfry 16 m); the arches of the walk and of the guest house, counted on photos; the wooden gallery over the south walk is left out; windows and doors. The other guest houses are not part of the model. ' + BY_EYE, WIKI + 'Apostolos_Andreas_Monastery'),
+    'saint-barnabas-monastery': ('Monastery of Saint Barnabas', 'Μονή Αποστόλου Βαρνάβα', 'St. Barnabas Manastırı ve İkon Müzesi', 'Church with two domes, a bell tower and a yard with rooms on three sides', 16,
+                                 'Outlines of the church (31 by 19 m) and of the west and north wings (OpenStreetMap)', 'all heights (church walls 9.4 m, domes 14 m, bell tower 16 m); the place of the bell tower, from photos; the south wing, which is not in OpenStreetMap: its place and length are from above; the arches of the walks. ' + BY_EYE, WIKI + 'Monastery_of_Saint_Barnabas'),
+})
+VIEWS.update({'bellapais-abbey': ((-.6, -.85), (.5, .9)), 'agios-mamas-morphou': ((-.8, .65), (.7, -.75)), 'saint-barnabas-monastery': ((-.9, -.4, .8), (.6, .8, .8)), 'apostolos-andreas-monastery': ((-.7, -.75, .8), (.9, .3, .8)), 'kanakaria': ((.1, -1.0), (-.8, .6))})
+HIDE.update({'apostolos-andreas-monastery': [part('apostolos-andreas-monastery-2', 'apostolos-andreas-monastery'), part('apostolos-andreas-monastery-3', 'apostolos-andreas-monastery')],
+             'saint-barnabas-monastery': [part('saint-barnabas-monastery-2', 'saint-barnabas-monastery')]})
+
+
 def world(name, ring):
     """Metres from the anchor to longitude and latitude."""
     lon, lat = OSM[name]['at']; k = 111319.49 * math.cos(math.radians(lat))
@@ -1837,6 +2109,16 @@ def walls(name):
     return {**told(name, texts, high), 'parts': parts}
 
 
+def castle_walls(name):
+    """The curtain walls and wall towers of a castle as flat rings with a height: the page draws them on the ground as it is at each corner, so they follow the rock."""
+    from shapely.geometry import LineString, Point
+    parts = []
+    for what, high, size, where in CASTLE[name]:
+        g = Point(where).buffer(size, 5) if what == 'tower' else LineString(where).buffer(size / 2, cap_style='flat', join_style='mitre')
+        parts.append({'what': what, 'high': high, 'rings': [world(name, list(g.exterior.coords)[:-1])]})
+    return parts
+
+
 def footprint(name):
     """The ground that a model stands on: its outline, or 2 m to both sides of a line, or 2.5 m around a single point. A click finds the model there, and Mapbox's building leaves."""
     if name in GROUND: return GROUND[name]                                # our own ground: for a point, or where the outline in OpenStreetMap is more than the buildings
@@ -1853,6 +2135,9 @@ def index():
         f = ROOT / f'3d/models/{name}.glb'
         if not f.exists(): continue
         models.append({**told(name, (en, el, tr, kind, size, guessed, more), high), 'kb': round(f.stat().st_size / 1024), 'hide': [world(name, r) for r in [footprint(name), *HIDE.get(name, [])]]})
+        if name in STAND: models[-1]['stand'] = world(name, [STAND[name]])[0]
+        if name in PIECES: models[-1]['pieces'] = [{'id': i, 'at': world(name, [at])[0]} for i, at in PIECES[name] if (ROOT / f'3d/models/{i}.glb').exists()]
+        if name in CASTLE: models[-1]['walls'] = castle_walls(name)
         if name == 'agia-kyriaki':  # a separate click target, not a 58 m strip across the ruins
             models[-1]['pillar'] = world('pauls-pillar', footprint('pauls-pillar'))
     photos = ROOT / 'tools/photos/models.json'                            # made from photos of your own: tools/photos/build.py
@@ -1867,6 +2152,7 @@ def main():
     asked = [a for a in sys.argv[1:] if not a.startswith('--') and sys.argv[sys.argv.index(a) - 1] != '--pictures']; unknown = [a for a in asked if a not in LANDMARKS]
     if unknown: sys.exit('No such landmark: ' + ', '.join(unknown) + '. Nothing was built.')          # a misspelt name must not build all of them again
     wanted = asked or list(LANDMARKS)
+    wanted = [n for w in wanted for n in [w] + [i for i, _ in PIECES.get(w, []) if i not in wanted]]       # a castle in pieces is built with all of them
     pictures = Path(sys.argv[sys.argv.index('--pictures') + 1]) if '--pictures' in sys.argv else None
     out = ROOT / '3d/models'; out.mkdir(parents=True, exist_ok=True)
     for name in wanted:

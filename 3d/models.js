@@ -28,7 +28,7 @@
   }).catch(() => { asked = null; L.lost = !L.items; L.note = L.lost ? undefined : L.note; rows(); });
   const far = m => { const c = map.getCenter(); return Math.hypot((m.lon - c.lng) * Math.cos(c.lat * Math.PI / 180), m.lat - c.lat) / METRE; };
   L.most = () => L.on ? Math.round(MOST * [1, 5 / 6, 2 / 3, 1 / 2, 1 / 3, 0][SPEED.level]) : 0;      // 90, 75, 60, 45, 30 and none; on a phone 30, 25, 20, 15, 10 and none
-  const standing = () => new Set((map.getSource('models')?.getModels?.() || []).map(m => m.id));       // the models that are really there, as the map library says
+  const standing = () => new Set((map.getSource('models')?.getModels?.() || []).map(m => m.id).filter(id => !id.includes('+')));       // the models that are really there, as the map library says; a piece of one (below) is not counted
   L.standing = () => [...standing()];
   /* The models that should stand now, in the order in which they come. */
   const wanted = L.wanted = () => {
@@ -57,8 +57,11 @@
     if (key !== placed) {
       const [lit, flood] = NIGHT[preset()];
       placed = key; sent = list; sentAt = now; fresh = list.some(m => !there.has(m.id));
-      source.setModels(Object.fromEntries(list.map(m => [m.id, {uri: here(`models/${m.id}.glb`), position: m.at, orientation: [0, 0, 0],
-        materialOverrides: {window: {'model-color': '#ffcf87', 'model-color-mix-intensity': lit ? 1 : 0, 'model-emissive-strength': lit}, body: {'model-emissive-strength': flood}}}])));
+      // A castle on a rock is several files, because one stiff model cannot follow the ground: its own file stands at `stand` (or at `at`, where its pin is), and each of
+      // its `pieces` at a place of its own, on the ground that the map has there. A piece comes and goes with its landmark; its key has a + in it, which no id has
+      const file = (id, at) => ({uri: here(`models/${id}.glb`), position: at, orientation: [0, 0, 0],
+        materialOverrides: {window: {'model-color': '#ffcf87', 'model-color-mix-intensity': lit ? 1 : 0, 'model-emissive-strength': lit}, body: {'model-emissive-strength': flood}}});
+      source.setModels(Object.fromEntries(list.flatMap(m => [[m.id, file(m.id, m.stand || m.at)], ...(m.pieces || []).map(p => [m.id + '+' + p.id, file(p.id, p.at)])])));
     }
     if (list.some(m => !there.has(m.id))) later();
     settle(want, standing(), look);
@@ -101,7 +104,7 @@
   const shape = (rings, i, more) => feature('Polygon', rings, {i, ...more});
   const fill = () => {
     if (!L.items || !map.getSource('models-wall')) return;
-    map.getSource('models-wall').setData(collection(L.items.flatMap((w, i) => (w.parts || []).map(p => shape(p.rings, i, {what: p.what, high: p.high})))));
+    map.getSource('models-wall').setData(collection(L.items.flatMap((w, i) => (w.parts || w.walls || []).map(p => shape(p.rings, i, {what: p.what, high: p.high})))));       // `walls`: the walls of a castle, which follow the ground as the town walls do
     map.getSource('models-hit').setData(collection(L.items.flatMap((m, i) => {
       if (!m.hide) return [];
       const hits = [shape([m.hide[0]], i, {high: m.high * .7})];
@@ -114,7 +117,7 @@
     for (const id of ['models-wall', 'models-hit', 'models-names']) map.getSource(id) || map.addSource(id, {type: 'geojson', data: collection([])});
     map.getSource('models') || map.addSource('models', {type: 'model', models: {}});
     const terrain = {'fill-extrusion-height-alignment': 'terrain', 'fill-extrusion-base-alignment': 'terrain'};
-    add({id: 'models-wall', slot: 'middle', type: 'fill-extrusion', source: 'models-wall', minzoom: FROM, paint: {...terrain, 'fill-extrusion-height': ['get', 'high'], 'fill-extrusion-color': ['match', ['get', 'what'], 'bank', '#b9ad82', 'slope', '#c9ab78', '#d6b985'],
+    add({id: 'models-wall', slot: 'middle', type: 'fill-extrusion', source: 'models-wall', minzoom: FROM, paint: {...terrain, 'fill-extrusion-height': ['get', 'high'], 'fill-extrusion-color': ['match', ['get', 'what'], 'bank', '#b9ad82', 'slope', '#c9ab78', 'ruin', '#c2a97c', 'tower', '#ccb083', '#d6b985'],
       'fill-extrusion-ambient-occlusion-intensity': .4, 'fill-extrusion-cast-shadows': true, 'fill-extrusion-vertical-gradient': true}});
     add({id: 'models', slot: 'middle', type: 'model', source: 'models', minzoom: FROM, paint: {'model-cast-shadows': true, 'model-receive-shadows': true, 'model-opacity': 1}});
     add({id: 'models-hit', slot: 'middle', type: 'fill-extrusion', source: 'models-hit', minzoom: FROM, paint: {'fill-extrusion-height': ['get', 'high'], 'fill-extrusion-opacity': 0}});           // unseen: what a click finds
