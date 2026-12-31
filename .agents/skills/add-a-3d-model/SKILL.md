@@ -53,6 +53,8 @@ Most landmarks are one of a few kinds of building. Do not write a function with 
    ```
    Read the docstring of the kind for the rest. What a kind cannot say, add to the `Shape` it gives back (`s = church(...); s.box(...); return s`) or give the kind a new
    measure with a default that leaves the buildings that exist as they are. The parts are there to use: `minaret`, `bell_tower`, `oval`, `arcade`, `porch`, `face`, `panes`, `broken` (a wall of a ruin with an uneven upper edge), `apse` (a round or many-sided east end).
+   `block(s, look, ring, high, rows=((sill, width, height, every), ...), sides='ew', doors=(('w', .3, 1.3, 2.4, 'pointed'),))` is a plain building on any outline with a flat roof behind a low wall and
+   rows of small windows: a manor of several wings is several blocks of different heights that do not overlap (see `kouklia_manor()` of task L9), a bath house is one block with domes on it.
    An ancient site is mostly low: `footings(s, look, lines)` draws the lines of walls that are left, each (from, to) or (from, to, height), `pillars(s, look, p, q, n, r, high, stand=.3)`
    a row of columns of which only a part stands (the rest are stumps; `gone=` leaves some out, `beam=` lays a beam on those that stand), `steps(s, p, q, deep, high, n)` a flight of steps.
    `theatre(name, centre, turn, orchestra, rows, outer, ...)` is a half bowl: it draws every third row of seats (give `rows` as that third) and paints the others, cuts `stairs`
