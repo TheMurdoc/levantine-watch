@@ -89,6 +89,8 @@ dialog button{margin-top:16px;min-height:44px;padding:0 20px;border:0;border-rad
 
 @media (max-width:720px){
   #side{width:auto;right:52px;padding:8px 10px}
+  /* Keep the scrollable list above the places, wrapped credits and attribution. */
+  #side:not(.closed){max-height:calc(100vh - 68px - var(--credit,0px) - max(34px, env(safe-area-inset-bottom) + 30px, var(--credits,0px) + 16px))}
   #side h1{font-size:16px} #side .home{display:none}
   #fold{display:block;position:absolute;top:0;right:0;min-height:40px;padding:0 14px;border:0;background:none;color:var(--accent);font-weight:500}
   #side.closed .layers,#side.closed .note{display:none}

@@ -1968,6 +1968,8 @@ T('the daily layers on a phone: five rows that a finger can hit, the radar line 
     assert(box && box.height >= 34 && box.x >= 0 && box.x + box.width <= 320, name + ': ' + JSON.stringify(box)); if (name !== 'Dams') await page.locator('.layer', {hasText: name}).tap(); }
   await rowIs(page, 'Rain radar', /picture of 11:54/); await rowIs(page, 'Snow on Troodos', /today: snow on/); await rowIs(page, 'Shared bikes', /\| 3$/); await rowIs(page, 'Earthquakes', /\| 3$/);
   assert.deepEqual(await page.evaluate(n => [...document.querySelectorAll('.layer')].filter(b => n.includes(b.querySelector('b').textContent)).map(b => b.ariaPressed), names), ['true', 'true', 'true', 'true', 'true']);
+  await page.waitForFunction(() => $('#side').getBoundingClientRect().bottom <= $('#credit').getBoundingClientRect().top, null, {timeout: 5000})
+    .catch(() => assert.fail('the credits cover the open layer list at 320px'));
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await page.tap('#fold'); await page.waitForTimeout(300);
   const box = q => page.evaluate(q => { const e = document.querySelector(q); if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return {top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height}; }, q);
   const bar = await box('#radar'), places = await box('#places'), top = await box('#light'); assert(bar && places, 'the radar line or the places are gone'); assert(bar.left >= 0 && bar.right <= 320 && bar.height <= 46, JSON.stringify(bar)); assert(bar.bottom <= places.top, 'the radar line lies on the places');
