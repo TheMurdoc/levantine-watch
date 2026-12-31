@@ -71,6 +71,18 @@ pictures showed, and what was changed after them:
 `python3 tools/landmarks/places.py` (with the network) found nothing wrong: every pin is at its OpenStreetMap object, and Wikidata is within 46 m of all but
 Apostolos Andreas.
 
+| Landmark | Pin (lon, lat) | OpenStreetMap | Wikidata | Apart |
+|---|---|---|---|---|
+| Saint Hilarion Castle | 33.28058, 35.31218 | relation/2740924 | Q2302532 | 46 m |
+| Buffavento Castle | 33.41002, 35.2874 | way/102190298 | Q301376 | 11 m |
+| Kantara Castle | 33.92328, 35.40639 | way/102187375 | Q1271457 | 2 m |
+| Bellapais Abbey | 33.3555, 35.30734 | relation/2747685 | Q3014390 | 13 m |
+| Agios Mamas, Morphou | 32.991157, 35.200374 | way/187995076 | Q104923543 | 3 m |
+| Agios Panteleimon, Myrtou | 33.076163, 35.309104 | way/1267441052 | Q45226226 | 12 m |
+| Panagia Kanakaria | 34.165237, 35.478494 | way/679506994 | Q2048868 | 18 m |
+| Apostolos Andreas Monastery | 34.57422, 35.65935 | way/193187864 | Q2578745 | 257 m |
+| Monastery of Saint Barnabas | 33.880408, 35.174775 (was 33.88114, 35.17451, the middle of the site way/906948896) | way/291731797 | Q16677642 | 12 m |
+
 ## The texts
 
 Seven texts state what the English Wikipedia page says. Kanakaria has no English page: its text states what the Greek page says. Agios Mamas has no
