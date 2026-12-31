@@ -94,7 +94,9 @@ The sources say "North Nicosia, Northern Cyprus", "Green Line", "Kıbrıs Harek�
 - **A phone**, and a computer with a graphics chip: all pictures are from the test browser, which draws in software.
 - **Every height.**
 - **The inside of the yards** of Mevlevi Tekke, Laleli Mosque and the Armenian monastery: the satellite picture shows trees there.
-- NIGHT
+- **The night from the second side.** By day every new model was looked at from two opposite sides on the real map, at night from one. On those fourteen night pictures
+  each model stands, no dark block is inside one, and windows are lit.
+- **A second photo** of Akkavuk Mosque (none found), of the ruin of the old Yeni Cami, of the rebuilt Dükkânlar Önü Mosque and of Agios Loukas (one each).
 
 ## The three that the owner should look at first
 1. **Sarayönü Mosque**: is the building with the tiled roof (way/400056651) the mosque, and the small outline north-west of it its yard? If not, model and pin must move 15 m, and the yard must come back.
