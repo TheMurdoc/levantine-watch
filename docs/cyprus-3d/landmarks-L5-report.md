@@ -101,4 +101,16 @@ Queen's Window"; neither says that the castle is called the queen's.
 
 ## Checks
 
-See the end of the task's report: the four commands of the task, the kinds test and the whole of `bash tests/cyprus-3d/run.sh`.
+Run from the top of the checkout after the last commit of models and page, with what they printed:
+
+| Command | Printed |
+|---|---|
+| `for f in $(find 3d -name '*.js'); do node --check "$f"; done` | nothing, exit 0 |
+| `node tests/cyprus-3d/test.js landmark` | `23 of 23 passed` |
+| `python3 tools/landmarks/places.py --offline` | `115 landmarks, 4 tours, 1 stops that are not landmarks, 95 landmarks with a model` |
+| `python3 tools/landmarks/owner.py L5` | `L5: 9 of 9 stand`, `nothing is missing` |
+| `bash tests/cyprus-3d/run.sh` | `landmark source hosts: ok`, `13 of 13 kinds passed`, `142 of 142 passed`, `test_cyprus3d: ok` |
+
+`places.py` without `--offline` was run once before and found nothing wrong; the distances to Wikidata are in the table above.
+
+Not checked: a real phone or laptop (the tests run in a browser that draws in software), and the night picture of Bellapais, which missed its target.
