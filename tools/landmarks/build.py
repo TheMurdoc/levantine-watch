@@ -2578,11 +2578,11 @@ KOURION_DOA = 'https://www.culture.gov.cy/dmculture/da/da.nsf/All/CB2E60AEDED0A2
 INFO.update({
     'kourion-eustolios': ('House of Eustolios', 'Οικία Ευστολίου', 'Eustolios Evi', 'A large shelter over the mosaic floors of a late Roman house with its own baths', 7.5,
                           'Outline of the roof 61 by 46 m (OpenStreetMap)', 'the height of the roof (5.2 m at its edge, 7.5 m in the middle) and its slope; the posts; the low walls, the two floors with mosaics and the raised walk under it, which only stand for what is there', KOURION_DOA),
-    'kourion-basilica': ('Basilica of Kourion', 'Βασιλική Κουρίου', 'Kurion Bazilikası', "Ruin of the bishop's church of Kourion: low walls, the feet of two rows of columns, the apse", 4.2,
+    'kourion-basilica': ('Basilica of Kourion', 'Βασιλική Κουρίου', 'Kourion Bazilikası', "Ruin of the bishop's church of Kourion: low walls, the feet of two rows of columns, the apse", 4.2,
                          'Outline 30 by 17 m (OpenStreetMap): the nave and its aisles. The baptistery and the yards north-west of it are not in the model', 'all heights (walls 0.6 to 1.5 m, the two columns that stand 4.2 m); which columns stand and how many feet are left; the apse', KOURION_DOA),
-    'kourion-agora': ('Agora of Kourion', 'Αγορά Κουρίου', 'Kurion Agorası', 'The Roman market place with a row of columns, and the rooms of the baths and the water house (nymphaeum) beside it', 4.4,
+    'kourion-agora': ('Agora of Kourion', 'Αγορά Κουρίου', 'Kourion Agorası', 'The Roman market place with a row of columns, and the rooms of the baths and the water house (nymphaeum) beside it', 4.4,
                       'A point only (OpenStreetMap). The model covers about 60 by 65 m round it', 'everything: the lines of walls and the rows of columns were placed by eye from above, their heights (walls 1.2 to 3.2 m, columns 3.6 and 4.4 m) are estimates, and which rooms are the baths and which the water house could not be told', KOURION_DOA),
-    'kourion-stadium': ('Stadium of Kourion', 'Στάδιο Κουρίου', 'Kurion Stadyumu', 'A long track inside a low ring of large stone blocks, round at its west end', 2.9,
+    'kourion-stadium': ('Stadium of Kourion', 'Στάδιο Κουρίου', 'Kourion Stadyumu', 'A long track inside a low ring of large stone blocks, round at its west end', 2.9,
                         'Outline 246 by 34 m (OpenStreetMap)', 'the height of the ring (0.3 to 1.3 m in three steps); the seven rows of seats that were built up again, 22 m long and 2.9 m high: where they stand along the ring is a guess. The gaps in the middle of the long sides are left out', KOURION_DOA),
     'apollo-hylates-temple': ('Temple of Apollo Hylates', 'Ναός του Απόλλωνα Υλάτη', 'Apollon Hylates Tapınağı', 'Small temple on a platform with steps; a corner of its front with two columns was put up again', 9.2,
                               'Outline 16 by 12 m (OpenStreetMap). The platform in it is drawn 11 by 8 m', 'all heights (platform 1.7 m, columns 5.6 m, the corner of the gable 9.2 m); the eight steps; how much of the walls stands', KOURION_DOA),
@@ -2613,7 +2613,7 @@ def soli_basilica():
 LANDMARKS.update({'soli-theatre': soli_theatre, 'soli-basilica': soli_basilica})
 INFO.update({
     'soli-theatre': ('Theatre of Soloi', 'Θέατρο Σόλων', 'Soli Tiyatrosu', 'Roman theatre in the slope above the sea: the rows of seats were rebuilt up to the walk', 9.4,
-                     'The outline is a half circle of 31 m radius (OpenStreetMap)', 'all heights (the walk 7.7 m above the orchestra, the outer wall 10.4 m above it); the radius of the orchestra (8.5 m); the stairways; the foot of the stage. Every third row of seats is drawn, the others are painted on. Seen from above the theatre lies about 12 m north of the outline: the model follows the outline', SOLI_LEFKE),
+                     'The outline is a half circle of 31 m radius (OpenStreetMap)', 'all heights (the walk 7.7 m above the orchestra, the outer wall 10.4 m above it); the radius of the orchestra (8.5 m); the stairways; the foot of the stage. Every third row of seats is drawn, the others are painted on. The bank of earth behind the outer wall stands for the hill, which the ground of the map does not show. Seen from above the theatre lies about 12 m north of the outline: the model follows the outline', SOLI_LEFKE),
     'soli-basilica': ('Basilica of Soloi', 'Βασιλική Σόλων', 'Soli Bazilikası', 'A large roof on posts over the mosaic floors and low walls of an early Christian basilica', 8.2,
                       'Outline of the roof 77 by 44 m (OpenStreetMap)', 'the height of the roof (6 m at its edge, 8.2 m along the middle) and its posts; the low walls, the feet of the columns, the apse and the raised walk under it, which only stand for what is there', SOLI_LEFKE),
 })
@@ -2707,7 +2707,7 @@ INFO.update({
     'salamis-campanopetra': ('Basilica of Kampanopetra', 'Βασιλική Καμπανόπετρας', 'Kampanopetra Bazilikası', 'Low walls of an early Christian basilica and its yards above the shore of Salamis, with a few columns put up again', 4.2,
                              'Outline 127 by 47 m (OpenStreetMap)', 'all heights (walls 0.6 to 1.7 m, columns 4.2 m); the cross walls, the three apses and the rows of columns, placed by eye from above; which columns stand', SALAMIS_VISIT),
     'salamis-epiphanios': ('Basilica of Saint Epiphanios', 'Βασιλική Αγίου Επιφανίου', 'Aziz Epiphanios Bazilikası', 'Low walls and rows of broken columns of the largest basilica of Salamis', 3.2,
-                           'Outline 97 by 46 m (OpenStreetMap)', 'all heights (walls 0.6 to 3.2 m, column stumps up to 1.9 m); the four rows of columns, the apse and the narrower part in the south, placed by eye from above. No photo of it was found', SALAMIS_VISIT),
+                           'Outline 97 by 46 m (OpenStreetMap)', 'all heights (walls 0.6 to 3.2 m, column stumps up to 1.9 m); the four rows of columns (the source speaks of three aisles on each side of the nave, which would be six rows), the apse and the narrower part in the south, placed by eye from above. No photo of it was found', SALAMIS_VISIT),
     'paphos-odeon': ('Odeon of Paphos', 'Ωδείο Πάφου', 'Baf Odeonu', 'Small Roman theatre: a half circle of twelve rows of seats that were laid again', 5.8,
                      'The outline is a half circle of 24 m radius (OpenStreetMap)', 'the height (5.8 m); the radius of the orchestra (11 m); the stairways; the foot of the stage. Every third row of seats is drawn, the others are painted on', PAPHOS_DOA),
 })
