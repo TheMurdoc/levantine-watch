@@ -311,7 +311,9 @@ STONE = {'stone': ('#dcc08d', '#c5a370', (1.1, .5)), 'old': ('#cdb284', '#a98e63
          'bronze': ('#7a6238', '#63502c', None), 'earth': ('#b9ad82', '#a99d74', None),
          # task L0, for kinds.py: plaster and limewash, wood, shutters, the slabs of a tower block, a plain flag
          'plaster': ('#ead8b4', '#dcc69c', None), 'lime': ('#f3ecdc', '#e6dcc6', None), 'wood': ('#7d5636', '#614027', None), 'shutter': ('#56705f', '#4a6252', None), 'slabs': ('#f0ebe0', '#e2dccd', None),
-         'flag': ('#efe9da', '#e6dfcd', None), 'rubble': ('#d2b98c', '#b99c6c', (.6, .32))}
+         'flag': ('#efe9da', '#e6dfcd', None), 'rubble': ('#d2b98c', '#b99c6c', (.6, .32)),
+         # task L7, for the ancient sites: the deck of a shelter over a dig, the red-brown steel of its frame, bare rock, a mosaic floor
+         'roofing': ('#d8d6cf', '#c6c4bc', (1.2, 30)), 'rust': ('#8e4a36', '#7c3f2e', None), 'rock': ('#d6b983', '#bfa06a', None), 'mosaic': ('#cdbfa6', '#a89074', (.5, .5))}
 PLAIN = {'window': '#33414c', 'pane': '#2a343d'}                  # each stays a material of its own: the page lights `window` at night, and `pane` is a window that stays dark
 
 

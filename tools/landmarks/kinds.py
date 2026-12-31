@@ -12,6 +12,9 @@
     stack       the floors of a tower that is no straight box: each floor has its own outline and its own balconies (with `podium`, `rounded`, `out`, `moved`)
     watchtower  sloping foot, corbels, parapet or battlements, a door high up
     ruins       rooms (`room`) and round towers (`round_tower`) of a castle on a rock, whole or broken, as a group that stands at a place of its own
+    theatre     the half bowl of an ancient theatre or odeon: orchestra, seats in steps, stairways, the walk above them, the walls at both ends, the foot of the stage
+    shelter     a light roof on posts over the floors of a dig, on any outline
+    (ancient sites, task L7: `pillars` is a row of columns of which some stand and some are stumps, `footings` are the low walls of a dig, `steps` a flight of stairs)
 
 How an outline is laid out (`Lay`): its frame comes from its longest side. `u` runs along that side and `v` to the left of it; length and width are the box round the outline in
 that frame, and the middle of the box is the origin. Sides and corners are named by the compass ('n', 'se', ...): the nearest side or corner of the box is taken.
@@ -27,7 +30,8 @@ from shapes import Frame, Shape, STONE, anticlockwise, arc, area, inset, opening
 FOOT = -4.0                                          # every wall starts this far below the ground: the ground of the map is not level
 HERE = Frame()
 COMPASS = {'e': 0, 'ne': 45, 'n': 90, 'nw': 135, 'w': 180, 'sw': 225, 's': 270, 'se': 315}
-WEATHERED = ('stone', 'old', 'ochre', 'cream', 'pale', 'plaster', 'lime', 'rubble', 'white', 'slabs', 'terrace', 'tiles', 'concrete')       # surfaces that the rain stains
+WEATHERED = ('rock', 'roofing', 'stone', 'old', 'ochre', 'cream', 'pale', 'plaster', 'lime', 'rubble', 'white', 'slabs', 'terrace', 'tiles', 'concrete')       # surfaces that the rain stains
+LATER = ('roofing', 'rust', 'rock', 'mosaic')                    # surfaces of task L7
 row = lambda a, b, n: [a + (b - a) * (i + .5) / n for i in range(n)]                    # n places evenly along a wall
 grow = lambda ring, by: inset(ring, -by)
 
@@ -54,13 +58,15 @@ def tint(code, hue, light, sat):
     return '#' + ''.join(f'{round(255 * c):02x}' for c in colorsys.hls_to_rgb((h + hue) % 1, min(.97, max(.03, l * (1 + light))), min(1, max(0, s * (1 + sat)))))
 
 
-def start(name, skin=512, **own):
-    """A new shape and its `Look`. Every surface gets this building's own shade and stains. own: plaster='#e8cfa0' paints a surface in a colour of your choice."""
-    s, look = Shape(), Look(name); s.look, s.skin = {}, skin
+def start(name, skin=512, stone=None, **own):
+    """A new shape and its `Look`. Every surface gets this building's own shade and stains. own: plaster='#e8cfa0' paints a surface in a colour of your choice.
+    stone='salamis': the shade and the stains are drawn from that name and not from the building's: the buildings of one ancient city are of the same stone."""
+    s, look = Shape(), Look(name); s.look, s.skin = {}, skin; tone = Look(stone) if stone else look
     for key, (a, b, stones) in STONE.items():
         if key in own: a, b = own[key], tint(own[key], 0, -.07, 0)
-        shift = (look.r.uniform(-.012, .012), look.r.uniform(-.045, .045), look.r.uniform(-.12, .12))
-        s.look[key] = (tint(a, *shift), tint(b, *shift), stones, .12, {'seed': look.r.uniform(1, 90), 'stain': look.r.uniform(.3, .65) if key in WEATHERED else 0.0})
+        r = Look((stone or name) + key).r if key in LATER else tone.r              # a surface that came later draws its own numbers: the buildings that stood before stay as they were
+        shift = (r.uniform(-.012, .012), r.uniform(-.045, .045), r.uniform(-.12, .12))
+        s.look[key] = (tint(a, *shift), tint(b, *shift), stones, .12, {'seed': r.uniform(1, 90), 'stain': r.uniform(.3, .65) if key in WEATHERED else 0.0})
     return s, look
 
 
@@ -860,3 +866,75 @@ def wing(s, look, at, long, wide, high, arches=0, walk=3.2, roof='terrace', wall
         for u, turn in ((u0, True), (u1, False)): p, q = ((u, v0), (u, front)) if turn else ((u, front), (u, v0)); arcade(s, p, q, 0, high, 1, at, wall, kind, thick=.5)
     if roof == 'tiles': s.gable(u0, u1, front, v1, high + .04, (v1 - front) * .22, 'tiles', wall, at, over=.4)
     elif arches: s.face([at(u0, front, high + .04), at(u1, front, high + .04), at(u1, v0, high + .04), at(u0, v0, high + .04)], 'terrace')
+
+
+# ---------- ancient sites (task L7): what stands of a city that fell down ----------
+def pillars(s, look, p, q, n, r, high, stand=1.0, name='marble', at=HERE, corners=6, ends=True, low=(.4, 1.6), gone=0.0, foot=-2.0, beam=0.0):
+    """A row of n columns of a ruin from p to q. A share `stand` of them stands to its full height with its head; the others are stumps between low[0] and low[1] m,
+    and a share `gone` is missing. The name of the building decides which. beam: how thick a beam lies on two neighbours that both stand (0: none). Gives the places of those that stand."""
+    up, last = [], None
+    for i in range(n):
+        t = (i / (n - 1) if n > 1 else .5) if ends else (i + .5) / n; x, y = p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t; lot = look.r.random()
+        if lot < gone: last = None; continue
+        if lot < gone + (1 - gone) * stand:
+            s.turned([(r * 1.08, foot), (r * .9, high * .92), (r * 1.4, high * .97), (r * 1.4, high)], x, y, name, corners, at); up.append((x, y))
+            if beam and last: s.prism([(last[0], last[1] - r), (x, y - r), (x, y + r), (last[0], last[1] + r)] if abs(x - last[0]) > abs(y - last[1]) else [(last[0] - r, last[1]), (last[0] + r, last[1]), (x + r, y), (x - r, y)], high, high + beam, name, at=at, floor=True)
+            last = (x, y)
+        else: s.turned([(r * 1.1, foot), (r, look.r.uniform(*low))], x, y, name, corners, at); last = None
+    return up
+
+
+def footings(s, look, lines, high=(.5, 1.2), thick=.7, wall='rubble', at=HERE, foot=-2.0):
+    """The low walls of a dig: each line is ((x, y), (x, y)) and gets a height of its own between high[0] and high[1], and may have a third part: its own height."""
+    for p, q, *own in lines:
+        n = math.dist(p, q); h = own[0] if own else look.r.uniform(*high); ux, uy = (q[0] - p[0]) / n, (q[1] - p[1]) / n; t = thick / 2 * (1 + look.r.uniform(-.2, .2))
+        s.prism([(p[0] + uy * t, p[1] - ux * t), (q[0] + uy * t, q[1] - ux * t), (q[0] - uy * t, q[1] + ux * t), (p[0] - uy * t, p[1] + ux * t)], foot, h, wall, at=at)
+
+
+def steps(s, p, q, deep, high, n, name='pale', at=HERE, foot=FOOT):
+    """A flight of n steps as wide as the line from p to q: it climbs `high` over `deep` metres, to the left of that way."""
+    d = math.dist(p, q); ux, uy = (q[0] - p[0]) / d, (q[1] - p[1]) / d
+    for k in range(n):
+        a = deep * k / n; s.prism([(p[0] - uy * a, p[1] + ux * a), (q[0] - uy * a, q[1] + ux * a), (q[0] - uy * deep, q[1] + ux * deep), (p[0] - uy * deep, p[1] + ux * deep)], foot if k == 0 else high * k / n, high * (k + 1) / n, name, at=at)
+
+
+def theatre(name, centre, turn, orchestra, rows, outer, run=2.1, rise=1.2, sweep=180.0, stairs=(), walk=2.0, rim=.9, edge=None, stage=None, corners=30, stone=None, seats='pale', wall='old', floor='terrace',
+            z=0.0, deep=2 * FOOT, skin=512, rough=0, back=None):
+    """The half bowl of an ancient theatre round `centre` (metres from the anchor). turn: the way in which the seats rise, in degrees; sweep: how far round they go.
+    orchestra: its radius. rows: the steps that are drawn, each `run` deep and `rise` high: every third row of the real seats, the skin shows the others. stairs: the pieces of the
+    ring (0 to corners - 1) that are stairways. Above the seats a walk, `walk` wide, and a wall `rim` high; from there the back runs out to the radius `outer`, where it is `edge` high
+    (None: as high as the rim; lower: a bank of rubble that falls outwards). rough: so many of the upper rows have lost their seats and show the rubble (`back`) under them. stage: (depth, half its width, height) of what is left of the stage building.
+    z: lifts or sinks all of it, for a theatre in a slope. deep: how far the walls reach down. Gives the shape, its look and its frame, to add what this theatre has besides."""
+    s, look = start(name, skin, stone=stone); at = Frame(*centre, turn, z); half = sweep / 2; r0 = orchestra + .8
+    s.filled(([] if sweep == 180 else [(0, 0)]) + arc(0, 0, orchestra, -half, half, corners), [], lambda x, y: at(x, y, .05), floor)
+    s.turned([(orchestra, .05), (orchestra, .5), (r0, .5)], 0, 0, seats, corners, at, start=-half, sweep=sweep)                         # the low wall round the orchestra
+    r, high = s.tiers(0, 0, r0, run, rise, rows - rough, seats, at, .5, start=-half, sweep=sweep, steps=corners, stairs=set(stairs), stair=wall)
+    if rough: r, high = s.tiers(0, 0, r, run, rise, rough, back or wall, at, high, start=-half, sweep=sweep, steps=corners)      # the upper rows that lost their seats: the rubble under them
+    top = high + rim; far = top if edge is None else edge
+    s.turned([(r, high), (r + walk, high), (r + walk, top), (r + walk + .7, top)] + ([(outer, far)] if outer > r + walk + .7 else []) + [(max(outer, r + walk + .7), deep)], 0, 0, back or wall, corners, at, start=-half, sweep=sweep)
+    side = [(r0, deep), (r0, .5)] + [(r0 + k * run, .5 + (k + (1 if j else 0)) * rise) for k in range(rows) for j in (0, 1)] + [(r, high), (r + walk, high), (r + walk, top), (r + walk + .7, top)] + ([(outer, far)] if outer > r + walk + .7 else []) + [(max(outer, r + walk + .7), deep)]
+    for sign in (-1, 1):                                                                                                               # the two walls that hold the seats at the ends
+        a = math.radians(sign * half); s.filled(side, [], lambda d, h, a=a: at(d * math.cos(a), d * math.sin(a), h), wall, back=sign > 0)
+    if stage: d, w, h = stage; s.box(-d - .6, -.6, -w, w, deep, h, wall, floor, at)
+    return s, look, at
+
+
+def shelter(ring, name, high, posts=3.0, roof='roofing', frame='wood', pitch=.12, thick=.35, stone=None, skin=512, ridge=None):
+    """A light roof over the floors of a dig, on any outline: a deck that rises from `high` at its edge by `pitch` of the way to the middle line, on posts along the edge every
+    `posts` metres. Nothing closes its sides. ridge: the two ends of the middle line in metres from the anchor; else the long axis of the outline. Gives the shape, its look and the frame of the outline."""
+    lay = Lay(ring); s, look = start(name, skin, stone=stone); ring = anticlockwise(lay.map)
+    (ax, ay), (bx, by) = ridge or (lay.at(-lay.long / 2, 0)[:2], lay.at(lay.long / 2, 0)[:2]); n = math.dist((ax, ay), (bx, by)); ux, uy = (bx - ax) / n, (by - ay) / n
+    def up(x, y):                                                                # how high the deck is over this place: highest over the middle line
+        t = max(0.0, min(n, (x - ax) * ux + (y - ay) * uy)); return high + pitch * (lay.wide / 2 - min(lay.wide / 2, math.hypot(x - ax - ux * t, y - ay - uy * t)))
+    from shapely.geometry import LineString, Polygon
+    shape = Polygon(ring); line = LineString([(ax - ux * 200, ay - uy * 200), (bx + ux * 200, by + uy * 200)]).buffer(.01, cap_style='flat')
+    for half in getattr(shape.difference(line), 'geoms', [shape]):               # two slopes, one on each side of the middle line
+        r = anticlockwise(list(half.exterior.coords)[:-1])
+        s.filled(r, [], lambda x, y: (x, y, up(x, y)), roof); s.filled(r, [], lambda x, y: (x, y, up(x, y) - thick), frame, back=True)
+    for i in range(len(ring)):
+        p, q = ring[i], ring[(i + 1) % len(ring)]; s.face([(*p, up(*p) - thick), (*q, up(*q) - thick), (*q, up(*q)), (*p, up(*p))], frame)
+        d = math.dist(p, q); m = max(1, round(d / posts))
+        for k in range(m):
+            x, y = p[0] + (q[0] - p[0]) * k / m, p[1] + (q[1] - p[1]) * k / m; cx, cy = shape.centroid.x, shape.centroid.y; f = .5 / max(1, math.hypot(cx - x, cy - y)); x, y = x + (cx - x) * f, y + (cy - y) * f
+            s.box(x - .14, x + .14, y - .14, y + .14, FOOT, up(x, y) - thick + .02, frame)
+    return s, look, lay
