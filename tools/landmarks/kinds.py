@@ -15,6 +15,7 @@
     theatre     the half bowl of an ancient theatre or odeon: orchestra, seats in steps, stairways, the walk above them, the walls at both ends, the foot of the stage
     shelter     a light roof on posts over the floors of a dig, on any outline
     (ancient sites, task L7: `pillars` is a row of columns of which some stand and some are stumps, `footings` are the low walls of a dig, `steps` a flight of stairs)
+    block       a plain building on any outline with a flat roof behind a low wall and rows of small windows: the wings of a manor, a bath house (task L9)
 
 How an outline is laid out (`Lay`): its frame comes from its longest side. `u` runs along that side and `v` to the left of it; length and width are the box round the outline in
 that frame, and the middle of the box is the origin. Sides and corners are named by the compass ('n', 'se', ...): the nearest side or corner of the box is taken.
@@ -945,3 +946,26 @@ def shelter(ring, name, high, posts=3.0, roof='roofing', frame='wood', pitch=.12
             x, y = p[0] + (q[0] - p[0]) * k / m, p[1] + (q[1] - p[1]) * k / m; cx, cy = shape.centroid.x, shape.centroid.y; f = inset / max(1, math.hypot(cx - x, cy - y)); x, y = x + (cx - x) * f, y + (cy - y) * f
             s.box(x - post, x + post, y - post, y + post, FOOT, up(x, y) - thick + .02, frame)
     return s, look, lay
+
+
+# ---------- task L9: plain blocks of any outline, for manors and baths ----------
+def looks_to(p, q):
+    """The compass direction, in degrees, that the wall from p to q looks to (its outside is on the right of that way)."""
+    return math.degrees(math.atan2(-(q[0] - p[0]), q[1] - p[1]))
+
+
+def block(s, look, ring, high, wall='stone', top='terrace', parapet=.5, rows=(), sides=None, lit=.5, at=HERE, foot=FOOT, doors=()):
+    """A plain building on any outline: walls up to `high`, a flat roof behind a low wall (parapet=0: none), and rows of small windows.
+    rows: (sill, width, height, one every so many metres) and, as a fifth, the kind ('flat', 'round', 'pointed'). sides: the compass sides that have windows ('ew'), or all.
+    doors: (compass side, place along that wall from 0 to 1 seen from outside, width, height) and, as a fifth, the kind. A manor of several wings is several blocks of different heights."""
+    ring = anticlockwise(ring)
+    if parapet: s.prism(ring, foot, high + parapet, wall, holes=[inset(ring, .45)], at=at); s.filled(inset(ring, .45), [], lambda x, y: at(x, y, high), top)
+    else: s.prism(ring, foot, high, wall, top, at=at)
+    faces = lambda c, p, q: math.cos(math.radians(looks_to(p, q) - COMPASS[c])) > .64
+    for i in range(len(ring)):
+        p, q = ring[i], ring[(i + 1) % len(ring)]; n = math.dist(p, q)
+        if sides is None or any(faces(c, p, q) for c in sides):
+            for sill, wide, tall, every, *kind in rows:
+                k = max(1, round(n / every)); panes(s, p, q, [opening(m, sill, wide, tall, kind[0] if kind else 'flat') for m in row(0, n, k)], at, [look.lit(lit) for _ in range(k)])
+        for c, where, wide, tall, *kind in doors:
+            if faces(c, p, q) and n > wide * 2: panes(s, p, q, [opening(n * where, 0, wide, tall, kind[0] if kind else 'flat')], at, 'door', out=.06)

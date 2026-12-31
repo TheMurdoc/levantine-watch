@@ -11,7 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; sys.path.insert(0, str(HERE))
 from shapes import Frame, Shape, anticlockwise, arc, area, bake, fresh, glb, inset, mesh, opening, photograph, triangles, PLAIN  # noqa: E402
-from kinds import write, FOOT, Lay, arcade, edge, even, bell_tower, church, civic, face, gothic, grow, house, mansion, minaret, moved, mosque, office, out, oval, panes, podium, porch, rounded, row, simpler, stack, start, base, tower, watchtower, yard, room, round_tower, ruins, wing, broken, apse, pillars, footings, steps, theatre, shelter  # noqa: E402, F401  (the common kinds of building, and their parts)
+from kinds import write, FOOT, Look, Lay, arcade, edge, even, bell_tower, church, civic, face, gothic, grow, house, mansion, minaret, moved, mosque, office, out, oval, panes, podium, porch, rounded, row, simpler, stack, start, base, tower, watchtower, yard, room, round_tower, ruins, wing, broken, apse, pillars, footings, steps, theatre, shelter, block, looks_to  # noqa: E402, F401  (the common kinds of building, and their parts)
 
 
 def outlines():
@@ -2712,6 +2712,168 @@ INFO.update({
                      'The outline is a half circle of 24 m radius (OpenStreetMap)', 'the height (5.8 m); the radius of the orchestra (11 m); the stairways; the foot of the stage. Every third row of seats is drawn, the others are painted on', PAPHOS_DOA),
 })
 VIEWS.update({'salamis-campanopetra': ((-.3, -.95, .4), (.8, .6, .4)), 'salamis-epiphanios': ((-.3, -.95, .5), (.8, .6, .5)), 'paphos-odeon': ((.9, -.4), (-.7, .7))})
+
+
+
+# ---------- task L9: what else the Franks left ----------
+# The Royal Chapel at Pyrga. Counted on eight photos from all four sides and on the plan that Enlart drew: one small room under a roof of tiles with two slopes; walls of dark
+# field stones with pale dressed corners; a door in the west, the north and the south wall, each under a pointed arch that is walled up above the lintel; one small pointed
+# window over the west door; three narrow windows in the east wall, the middle one higher; no apse; a small gabled belfry with one opening on the eaves of the south wall,
+# above the south door. One floor, no dome, no arches outside.
+def pyrga_royal_chapel():
+    lay = Lay(OSM['pyrga-royal-chapel']['o'][0], u='e', along=True); at, L, W = lay.at, lay.long, lay.wide; s, look = start('pyrga-royal-chapel', rubble='#a98f6c')
+    u0, u1, v0, v1, H = -L / 2, L / 2, -W / 2, W / 2, 4.6; base(s, lay.ring, at)
+    for (p, q), holes in ((edge('s', u0, u1, v0, v1), [opening(L * .42, 0, 1.0, 2.1, 'flat')]), (edge('e', u0, u1, v0, v1), []), (edge('n', u0, u1, v0, v1), [opening(L * .58, 0, 1.0, 2.1, 'flat')]), (edge('w', u0, u1, v0, v1), [opening(W / 2, 0, 1.1, 2.2, 'flat')])):
+        s.wall(p, q, 0, H, 'rubble', holes, .4, 'door', at)
+        for o in holes: m = sum(x for x, _ in o) / 4; panes(s, p, q, [opening(m, 2.1, 1.3, .95, 'pointed', 3)], at, 'stone', out=.05)       # the walled-up arch over each door
+    panes(s, *edge('w', u0, u1, v0, v1), [opening(W / 2, 3.5, .42, .9)], at, 'window')
+    panes(s, *edge('e', u0, u1, v0, v1), [opening(W / 2, 2.7, .5, 1.7, 'round', 3), opening(W / 2 - 1.0, 2.6, .45, 1.3, 'round', 3), opening(W / 2 + 1.0, 2.6, .45, 1.3, 'round', 3)], at, 'window')
+    for su in (-1, 1):                                                                                                # the dressed stones of the four corners
+        for sv in (-1, 1): a0, a1 = sorted((su * (L / 2 + .05), su * (L / 2 - .45))); b0, b1 = sorted((sv * (W / 2 + .05), sv * (W / 2 - .45))); s.box(a0, a1, b0, b1, FOOT, H + .02, 'stone', at=at)
+    s.gable(u0, u1, v0, v1, H, 1.45, 'tiles', 'rubble', at, over=.3)
+    x = u0 + L * .42; s.slab((x - .75, v0 - .02), (x + .75, v0 - .02), [(0, H - .3), (1.5, H - .3), (1.5, H + 1.0), (.75, H + 1.75), (0, H + 1.0)], 'stone', .5, [opening(.75, H + .2, .5, .95)], at=at)
+    return s
+
+
+# The Lusignan manor of Kouklia. Counted on fourteen photos, most of them of the east side, and from above: four wings round a yard of 46 by 41 m. The east wing is the high
+# one: two rows of small square windows towards the slope, a taller square block at its south end (three rows), a lower part at its north end. The gate tower stands in the
+# north wing and comes forward from it: two floors, a pointed gateway, one window above it. The south wing has a walk behind pointed arches towards the yard (five show on
+# the photos; eight are drawn on its length). North and west wings are low, one floor, under flat roofs. No dome. Floors: one, two in the east wing and the gate tower.
+def kouklia_manor():
+    o, i = OSM['kouklia-manor']['o'][0], OSM['kouklia-manor']['i'][0]; s, look = start('kouklia-manor', skin=1024)
+    A, B, C, D, E, F, G, Hh = [min(o, key=lambda p: math.dist(p, c)) for c in ((-19, 35), (-1, 28), (32, 12), (16, -31), (9, -28), (6, -35), (-32, -22), (-31, -10))]
+    a, b, c, d, e = [min(i, key=lambda p: math.dist(p, x)) for x in ((-16, 26), (-4, 21), (21, 10), (7, -26), (-26, -13))]
+    mix = lambda p, q, t: (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t); small = (4.9, .8, 1.0, 3.6)
+    block(s, look, [E, D, mix(D, C, .19), mix(d, c, .19), d], 10.4, rows=((2.2, .7, .9, 4.0), (5.4, .8, 1.0, 4.0), (8.2, .8, 1.0, 4.0)), sides='es', lit=.4)             # the tall block at the south end of the east wing
+    block(s, look, [mix(d, c, .19), mix(D, C, .19), mix(D, C, .82), mix(d, c, .82)], 7.6, rows=((1.9, .6, .7, 7.0), small), sides='ew', lit=.4, doors=(('w', .3, 1.3, 2.4, 'pointed'), ('w', .7, 1.3, 2.4, 'pointed')))
+    block(s, look, [mix(d, c, .82), mix(D, C, .82), C, c], 5.2, rows=((2.0, .8, 1.0, 4.0),), sides='ew', lit=.4)
+    block(s, look, [c, C, B, A, a, b], 4.3, rows=((1.5, .8, 1.1, 5.0),), sides='s', lit=.3, doors=(('s', .35, 1.1, 2.2),))                                    # the north wing
+    block(s, look, [A, Hh, e, a], 3.7, rows=((1.4, .8, 1.0, 5.0),), sides='e', lit=.3, doors=(('e', .5, 1.1, 2.2),))                                           # the west wing: hardly more than a wall with rooms against it
+    n = (lambda k: ((d[1] - e[1]) / k, -(d[0] - e[0]) / k))(math.dist(e, d)); deep = 3.2; e2, d2 = (e[0] + n[0] * deep, e[1] + n[1] * deep), (d[0] + n[0] * deep, d[1] + n[1] * deep)
+    block(s, look, [Hh, G, F, E, d2, e2, e], 4.8, rows=((1.6, .8, 1.0, 5.5),), sides='s', lit=.3)                                                              # the south wing, and the walk in front of its rooms
+    arcade(s, d, e, 0, 5.3, 8, Frame(), 'stone', 'pointed', thick=.6); panes(s, d2, e2, [opening(m, 0, 1.2, 2.3, 'pointed') for m in row(0, math.dist(d2, e2), 4)], name='door')
+    s.face([(*e, 5.0), (*e2, 5.0), (*d2, 5.0), (*d, 5.0)], 'terrace'); s.face([(*e, .12), (*e2, .12), (*d2, .12), (*d, .12)], 'pale')
+    T = Frame(*mix(A, C, .345), math.degrees(math.atan2(C[1] - A[1], C[0] - A[0])))                                                                             # the gate tower: u along the north wall, v out of the yard
+    s.hall(-3.3, 3.3, -4.0, 5.0, FOOT, 9.4, 'stone', 'terrace', T, north=[(3.3, 0, 3.2, 4.4, 'pointed')], deep=2.2, inside='shade', parapet=.6)
+    panes(s, (3.3, 5.0), (-3.3, 5.0), [opening(3.3, 6.2, .9, 1.3, 'flat')], T, look.lit(.6)); panes(s, (-3.3, -4.0), (3.3, -4.0), [opening(3.3, 6.2, .9, 1.3, 'flat')], T, look.lit(.6))
+    g = T(0, -8.9)[:2]; k = math.dist(c, b); p = min(max(.1, ((g[0] - c[0]) * (b[0] - c[0]) + (g[1] - c[1]) * (b[1] - c[1])) / k / k), .9)
+    if math.dist(g, mix(c, b, p)) < 3: panes(s, b, c, [opening(k * (1 - p), 0, 3.0, 4.0)], name='shade', out=.07)                                                    # the gateway as it opens to the yard
+    s.filled(anticlockwise(i), [], lambda x, y: (x, y, .05), 'earth')
+    return s
+KOUKLIA_TOWER = [tuple(round(v, 1) for v in Frame(-19.0 + 50.7 * .345, 35.3 - 23.2 * .345, math.degrees(math.atan2(-23.2, 50.7)))(u, v)[:2]) for u, v in ((-3.3, -1), (3.3, -1), (3.3, 5.0), (-3.3, 5.0))]   # the part of the gate tower that stands in front of the outline
+
+
+# The manor of Potamia. Seen from above, on five photos and in the paper of Illampas and others (2021): two parts. The west part, which OpenStreetMap draws, was a farm of
+# the Ottoman time and is restored: rooms on one floor under tiles round a garden of 15 m, a block against its south side, and a long building along the south with an open
+# walk on its north side. The medieval part stands east of it and is a ruin: a block without a roof, and one building that kept its height of two floors under a roof with
+# two slopes. Floors: one in the west part, two in the east. No dome. Arches: those of the walks, which are drawn as the kind has them.
+POTAMIA_EAST = Frame(22.4, -6.2, 75), Frame(38.0, -3.2, 75)                                                  # the two parts of the ruin, read by eye from above: u runs north-north-east
+def potamia_manor():
+    o = OSM['potamia-manor']['o']; main = [(-11.0, 26.2), (-15.6, -1.1), (14.7, -5.3), (17.5, 0.2), (18.3, 13.8), (17.1, 19.9)]
+    s = yard(main, OSM['potamia-manor']['i'][0], 'potamia-manor', floors=1, top='tiles', gate='n', chimneys=False, kind='round', wall='rubble', high=3.9, walk=1.4); look = Look('potamia-manor-2')
+    for ring, high in (([(-9.9, -2.3), (-9.9, -7.2), (5.3, -9.0), (5.8, -4.5)], 3.5), ([(17.2, 19.8), (18.4, 13.9), (22.5, 14.7), (22.9, 20.8)], 3.4)):   # the block against the south side, the room at the north-east corner
+        lay = Lay(ring); s.box(-lay.long / 2, lay.long / 2, -lay.wide / 2, lay.wide / 2, FOOT, high, 'rubble', at=lay.at); s.hip(-lay.long / 2, lay.long / 2, -lay.wide / 2, lay.wide / 2, high, 1.2, 'tiles', lay.at)
+    lay = Lay(o[1], front='n'); wing(s, look, Frame(*lay.at(0, 1.5)[:2], lay.turn), lay.long, lay.wide - 3.0, 4.3, arches=7, walk=3.0, roof='tiles', wall='rubble', lit=.3)
+    Y, M = POTAMIA_EAST
+    room(s, look, Y, 15.0, 11.0, 6.2, broken=.55, wall='old', foot=FOOT, holes={'s': [(.3, 0, 1.4, 2.4), (.7, 3.4, .9, 1.2, 'flat')], 'n': [(.5, 0, 2.6, 3.4)], 'w': [(.5, 3.2, .9, 1.2, 'flat')]})
+    room(s, look, M, 13.5, 9.0, 8.2, roof='tiles', wall='old', foot=FOOT, holes={'s': [(.25, 4.9, .9, 1.3, 'flat'), (.75, 4.9, .9, 1.3, 'flat'), (.5, 0, 1.3, 2.4, 'flat')], 'n': [(.3, 4.9, .9, 1.3, 'flat'), (.7, 1.2, .8, 1.0, 'flat')], 'e': [(.5, 5.2, .9, 1.2, 'flat')], 'w': [(.5, 0, 2.4, 3.6)]})
+    return s
+def potamia_ground():
+    from shapely.geometry import MultiPoint
+    Y, M = POTAMIA_EAST; points = [p for r in OSM['potamia-manor']['o'] for p in r] + [Y(u, v)[:2] for u in (-8, 8) for v in (-6, 6)] + [M(u, v)[:2] for u in (-7.3, 7.3) for v in (-5, 5)]
+    return [(round(x, 1), round(y, 1)) for x, y in MultiPoint(points).convex_hull.exterior.coords[:-1]]
+
+
+LANDMARKS.update({'pyrga-royal-chapel': pyrga_royal_chapel, 'kouklia-manor': kouklia_manor, 'potamia-manor': potamia_manor})
+INFO.update({
+    'pyrga-royal-chapel': ('Royal Chapel, Pyrga', 'Βασιλικό Παρεκκλήσιο, Πυργά', 'Kraliyet Şapeli, Pirga', 'Small chapel of the Lusignan time: one room of field stone under a roof of tiles', 6.4,
+                           'Outline 8 by 5 m (OpenStreetMap). A single aisle under a vault, without an apse (Visit Cyprus)',
+                           'all heights (walls 4.6 m, ridge 6.1 m), judged from photos against the doors; the size and place of the three doors, of the three east windows and of the small belfry on the south wall, from photos', 'https://www.gov.cy/culturalheritage/en/monuments/royal-chapel-of-agia-aikaterini-st-catherine-pyrga/'),
+    'kouklia-manor': ('Lusignan Manor House, Kouklia', 'Έπαυλη των Λουζινιανών, Κούκλια', 'Lüzinyan Konağı, Kukla', 'Four wings round a yard, with a gate tower; today the museum of Palaipafos', 10.9,
+                      'Outline 62 by 55 m, yard 46 by 41 m (OpenStreetMap). Four wings round an open court; parts of the gate tower and of the east and south wings are medieval (Department of Antiquities). The Gothic hall in the east wing is 27.3 by 6.8 m and 5.7 m high inside (Visit Cyprus)',
+                      'all heights outside (east wing 7.6 m, its south block 10.4 m, gate tower 9.4 m, the other wings 4 to 5 m); the place and size of the gate tower (6.6 by 9 m), read from above, where it stands 5 m in front of the outline; eight arches in the south wing, where five show on photos; windows and doors; the ground is drawn level, while the east side really stands on a slope. ' + BY_EYE, 'https://www.culture.gov.cy/dmculture/DA/DA.nsf/All/C855DCAB4B3DD03BC225719B00359F05?OpenDocument'),
+    'potamia-manor': ('Royal Manor, Potamia', 'Βασιλική Έπαυλη, Ποταμιά', 'Kraliyet Konağı, Bodamya', 'A restored farm of the Ottoman time round a garden, and east of it the ruin of the medieval manor', 10.9,
+                      'Outlines 35 by 35 m with a yard of 15 m, and 39 by 9 m (OpenStreetMap): the west part, added in the Ottoman time and restored. The medieval east part is mainly one storey high, of the 14th to 16th century, and in ruins (Illampas and others 2021)',
+                      'the whole east part: OpenStreetMap does not draw it, so its two blocks (15 by 11 m without a roof, 13.5 by 9 m with one) were placed by eye from above, and what else lies in ruins there is left out, as are the sheet roofs south of it; all heights (west part 4 m to the eaves, the building that kept its roof 8.2 m, from the look of photos); arches all round the garden, where the paper names one open walk and a portico; seven arches along the south building. ' + BY_EYE, 'https://www.scipedia.com/wd/images/d/db/Draft_Content_802849018p696.pdf'),
+})
+VIEWS.update({'kouklia-manor': ((.8, -.7, .8), (-.5, .9, .8)), 'potamia-manor': ((.8, -.7, .8), (-.7, .75, .8)), 'pyrga-royal-chapel': ((-.8, -.65), (.8, .6))})
+GROUND.update({'potamia-manor': potamia_ground()})
+HIDE.update({'kouklia-manor': [KOUKLIA_TOWER]})
+
+
+
+# Panagia Stazousa. Counted on eleven photos from all sides and from above: one tall plain nave of pale dressed stone, no aisles, no tower, no dome over the nave; a flat
+# east wall with a round window high up, and below it a low apse of three sides that show, under a half dome; the west front plain, one door under a pointed arch with a
+# hood; three buttresses on each long side, none at the west corners; a pointed window high in each of the two eastern bays, a small one low in the west bay; a door in the
+# south side. One floor. The roof has two low slopes behind the wall tops. Of the rooms of the abbey north of the church only low walls are left: they are not drawn.
+def stazousa_abbey():
+    lay = Lay(OSM['stazousa-abbey']['o'][0], u='e', along=True); at, L, W = lay.at, lay.long, lay.wide; s, look = start('stazousa-abbey')
+    r = 2.7; w, e, b, H = -L / 2, L / 2 - r, W / 2, 9.0; n = e - w; base(s, lay.ring, at)
+    bays = [n * .19, n * .53, n * .83]                                                              # the middle of each bay, from the west
+    s.hall(w, e, -b, b, 0, H, 'stone', 'terrace', at, deep=.5, inside='door', west=[(b, 0, 1.6, 2.9, 'pointed')], south=[(bays[1], 0, 1.3, 2.6, 'pointed')])
+    s.gable(w + .02, e - .02, -b + .02, b - .02, H, .75, 'terrace', 'stone', at, over=0)
+    for side in 'sn':
+        p, q = edge(side, w, e, -b, b); m = (lambda x: x) if side == 's' else (lambda x: n - x)
+        panes(s, p, q, [opening(m(bays[k]), 4.6 if side == 's' or k else 4.9, .95, 2.5) for k in (1, 2)] + [opening(m(bays[0]), 1.5, .6, 1.3)], at, ['window', 'window', 'pane'])
+    panes(s, *edge('w', w, e, -b, b), [opening(b, 2.95, 2.3, 1.5, 'pointed', 3)], at, 'pale', out=.05)                    # the field under the arch over the west door
+    panes(s, *edge('e', w, e, -b, b), [oval(b, 7.3, 1.1, 1.1, 10)], at, 'window')
+    for u in (w + n * .36, w + n * .69, e - .55):                                                    # buttresses: a foot, and a narrower upper part
+        for sign in (-1, 1):
+            a0, a1 = sorted((sign * (b - .03), sign * (b + 1.15))); c0, c1 = sorted((sign * (b - .03), sign * (b + .7)))
+            s.box(u - .55, u + .55, a0, a1, FOOT, H * .55, 'stone', at=at); s.box(u - .5, u + .5, c0, c1, H * .55, H * .9, 'stone', at=at)
+    apse(s, e, 0, r, 4.7, at, 'stone', 'terrace', corners=5)
+    c = r * math.cos(math.radians(18)) + .05; s.filled(opening(0, 1.7, .6, 1.5), [], lambda d, z: at(e + c, d, z), 'window')
+    s.cross(e, 0, H + .75, .7, 'white', at)
+    return s
+
+
+# The old church of Agia Aikaterini at Potamia. No photo of it was found. Seen from above only: no roof and no wall that throws a shadow, only pale lines of walls and
+# heaps of stone under trees, inside an outline of 23 by 14 m. Drawn as that: the feet of four walls, of an apse in the east and of buttresses. Floors, domes, arches: none.
+def agia_aikaterini_potamia():
+    lay = Lay(OSM['agia-aikaterini-potamia']['o'][0], u='e', along=True); at, L, W = lay.at, lay.long, lay.wide; s, look = start('agia-aikaterini-potamia')
+    r = 3.4; w, e, b = -L / 2 + 1.2, L / 2 - r - .6, W / 2 - 2.2                                    # the walls stand inside the outline, which takes in the heaps of fallen stone
+    broken(s, look, (w, -b), (e, -b), .5, 2.3, [opening((e - w) * .3, 0, 1.4, 1.6, 'flat')], 1.0, 'old', at, (1.9, 1.4))
+    broken(s, look, (e, b), (w, b), .4, 1.7, (), 1.0, 'old', at, (1.2, 2.1))
+    broken(s, look, (w, b - .02), (w, -b + .02), .6, 2.6, [opening(b, 0, 1.8, 1.9, 'flat')], 1.0, 'old', at, (2.1, 1.9))
+    for sign in (-1, 1): a0, a1 = sorted((sign * r, sign * b)); broken(s, look, (e, a0) if sign > 0 else (e, a1), (e, a1) if sign > 0 else (e, a0), .5, 1.6, (), 1.0, 'old', at)
+    s.turned([(r, FOOT), (r, 1.5), (r - .9, 1.5), (r - .9, .1)], e, 0, 'old', 7, at, start=-90, sweep=180)
+    for k in range(5):
+        for sign in (-1, 1): u = w + (e - w) * k / 4; a0, a1 = sorted((sign * (b - .02), sign * (b + 1.2))); s.box(u - .6, u + .6, a0, a1, FOOT, look.r.uniform(.5, 1.9), 'old', at=at)
+    for _ in range(9): x, y, d = look.r.uniform(w + 1, e), look.r.uniform(-b + 1.2, b - 1.2), look.r.uniform(.3, .6); s.box(x - d, x + d, y - d * .7, y + d * .7, 0, d * .9, 'old', at=at)   # fallen blocks
+    s.filled([(-L / 2, -W / 2), (L / 2, -W / 2), (L / 2, W / 2), (-L / 2, W / 2)], [], lambda x, y: at(x, y, .05), 'earth')
+    return s
+
+
+# The medieval baths of Paphos, by Agia Kyriaki. Counted on twelve photos from three sides and from above: a low block of rough stone without a second floor; three low
+# domes, two large ones in the west and a smaller one in the north-east, and a small fourth over the room in the south-east; in the north wall a door at its east end and
+# five small round-headed openings in a row; a door under a flat lintel in the east wall; a round-headed recess at the north end of the west wall, where a vault is
+# broken open. South and west of the block only the feet of walls are left. Floors: one. Domes: four. Arches: none outside.
+BATHS = [(-3.7, 7.9), (-4.4, -4.0), (7.8, -5.2), (8.8, 3.2), (7.4, 6.7)]                              # the block that stands: the outline without the low walls in the south-west
+def paphos_medieval_baths():
+    s, look = start('paphos-medieval-baths', stone='paphos'); H = 4.0
+    block(s, look, BATHS, H, wall='old', top='terrace', parapet=.3)
+    north, east, west = (BATHS[4], BATHS[0]), (BATHS[2], BATHS[3]), (BATHS[0], BATHS[1])
+    panes(s, *north, [opening(1.4, 0, 1.0, 1.9, 'flat')] + [opening(m, 1.1, .8, 1.3, 'round', 3) for m in row(2.8, math.dist(*north) - .6, 5)], name=['door'] + ['pane'] * 5, out=.06)
+    panes(s, *east, [opening(math.dist(*east) * .45, 0, 1.0, 1.9, 'flat')], name='door', out=.06); panes(s, *west, [opening(1.9, .7, 1.5, 2.2, 'round', 3)], name='shade', out=.06)
+    for x, y, r in ((-.9, 4.3, 2.6), (4.3, 4.3, 2.1), (-1.5, -1.4, 2.6), (4.9, -1.2, 1.3)):
+        s.turned([(r + .25, H - .02), (r + .25, H + .4), (r, H + .4)], x, y, 'old', 12); s.dome(x, y, r, H + .4, r * .55, 'terrace', 12, 3)
+    footings(s, look, [((-8.8, -6.8), (-8.7, -2.8)), ((-8.7, -2.8), (-4.6, -3.1)), ((-8.8, -6.8), (2.1, -7.9)), ((2.1, -7.9), (2.5, -4.9)), ((-3.2, -4.6), (-3.4, -7.3)), ((-6.2, -3.0), (-6.3, -7.0))], (.4, 1.4), .7, 'old')
+    s.filled([(-8.8, -6.8), (2.1, -7.9), (2.5, -4.6), (-4.4, -4.0), (-4.3, -3.1), (-8.7, -2.8)], [], lambda x, y: (x, y, .05), 'earth')
+    return s
+
+
+LANDMARKS.update({'stazousa-abbey': stazousa_abbey, 'agia-aikaterini-potamia': agia_aikaterini_potamia, 'paphos-medieval-baths': paphos_medieval_baths})
+INFO.update({
+    'stazousa-abbey': ('Panagia Stazousa', 'Παναγία Σταζούσα', 'Panaya Stazusa Manastırı', 'Gothic church of a Latin abbey: one tall nave with buttresses and a low apse', 10.5,
+                       'Outline 20 by 8 m (OpenStreetMap)', 'all heights (walls 9 m, apse 4.7 m), judged from photos against the doors; three buttresses on each long side, the windows and the two doors, counted on photos; the low roof with two slopes, seen from above. The low walls of the rooms north of the church are left out', 'https://larnakaregion.com/directory/product/panagia-stazousa'),
+    'agia-aikaterini-potamia': ('Old Church of Agia Aikaterini, Potamia', 'Παλαιός Ναός Αγίας Αικατερίνης, Ποταμιά', 'Azize Katerina Kilisesi, Bodamya', 'Ruin of a church near the manor of Potamia: only the feet of its walls', 2.6,
+                                'Outline 23 by 14 m (OpenStreetMap), which names it a ruined church',
+                                'everything else: no photo of it was found. From above only lines of walls and heaps of stone show under trees, and nothing that throws a shadow. The walls are drawn 0.5 to 2.6 m high inside the outline, with an apse in the east, a door in the west and one in the south, and the feet of buttresses: all of that is assumed', 'https://www.visitcyprus.com/wp-content/uploads/files/11000%20YEARS/11000_YEARS_ENG_WEB_15.01.20.pdf'),
+    'paphos-medieval-baths': ('Medieval Baths, Paphos', 'Μεσαιωνικά Λουτρά, Πάφος', 'Orta Çağ Hamamı, Baf', 'Small bath house under low domes, with the feet of more walls beside it', 5.9,
+                              'Outline 17 by 15 m (OpenStreetMap), of which the block that stands takes 12 by 12 m',
+                              'all heights (walls 4 m, domes 1.4 m more), judged from photos against the door; the places and sizes of the four domes, read from above; the door and five openings of the north wall and the door of the east wall, from photos; which part of the outline is the standing block. The small glass lights in the domes are left out', 'https://www.wikidata.org/wiki/Q106859520'),
+})
+VIEWS.update({'stazousa-abbey': ((-.8, -.65), (.85, .55)), 'paphos-medieval-baths': ((-.3, .95), (-.8, -.6)), 'agia-aikaterini-potamia': ((-.75, -.8, 1.2), (.8, .7, 1.2))})
 
 
 def world(name, ring):
