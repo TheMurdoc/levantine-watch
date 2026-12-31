@@ -9,6 +9,7 @@
     office      office of the British time: dressed stone, arcade, cornice, flags of no country
     civic       office, court or school of the British time on any outline, also round a yard: arcades with a verandah above on chosen sides, tiles over wide eaves
     tower       tower block: floors as slabs, balconies in a pattern, glass between them, a lower building at its foot, plant room or garden on top; any outline, also curved
+    stack       the floors of a tower that is no straight box: each floor has its own outline and its own balconies (with `podium`, `rounded`, `out`, `moved`)
     watchtower  sloping foot, corbels, parapet or battlements, a door high up
 
 How an outline is laid out (`Lay`): its frame comes from its longest side. `u` runs along that side and `v` to the left of it; length and width are the box round the outline in
@@ -663,6 +664,87 @@ def tower(ring, name, floors, high, foot=(2, 3.0), top='plant', pattern='bands',
         for i in range(n): j = (i + 1) % n; s.face([at(*last[i], roof), at(*last[j], roof), at(*last[j], roof + 1.1), at(*last[i], roof + 1.1)], 'slabs'); s.face([at(*inner[j], roof + .02), at(*inner[i], roof + .02), at(*last[i], roof + 1.1), at(*last[j], roof + 1.1)], 'slabs')
         s.box(-L * .18, L * .18, -W * .16, W * .16, roof, roof + 2.9, 'wood', 'slabs', at)
     return s
+
+
+# ---------- towers whose floors differ: each floor has its own outline ----------
+def moved(ring, by):
+    """The outline moved by (east, north) metres: for a part of a landmark that has its own anchor in outlines.txt."""
+    return [(x + by[0], y + by[1]) for x, y in ring]
+
+
+def out(ring, depths):
+    """The outline with each side moved out by its own depth: side i runs from corner i to the next. For the balconies of a box: out(box, (2.2, .14, 2.2, .14)).
+    Where two sides are nearly in line, their corner moves out by the mean of both."""
+    ring = list(ring); n = len(ring); lines = []
+    for i in range(n):
+        (x0, y0), (x1, y1) = ring[i], ring[(i + 1) % n]; d = math.hypot(x1 - x0, y1 - y0) or 1e-9; nx, ny = (y1 - y0) / d, -(x1 - x0) / d
+        lines.append((x0 + nx * depths[i], y0 + ny * depths[i], (x1 - x0) / d, (y1 - y0) / d, nx, ny))
+    got = []
+    for i in range(n):
+        ax, ay, adx, ady, anx, any_ = lines[i - 1]; bx, by, bdx, bdy, bnx, bny = lines[i]; cross = adx * bdy - ady * bdx
+        if abs(cross) < .2:
+            m = (depths[i - 1] + depths[i]) / 2; kx, ky = anx + bnx, any_ + bny; k = math.hypot(kx, ky) or 1; got.append((ring[i][0] + kx / k * m, ring[i][1] + ky / k * m))
+        else:
+            t = ((bx - ax) * bdy - (by - ay) * bdx) / cross; got.append((ax + adx * t, ay + ady * t))
+    return got
+
+
+def even(ring, n, soft=1):
+    """The outline as n corners at even distances along it, with its sharp corners cut `soft` times before: for balconies that run round a curved tower."""
+    ring = anticlockwise(ring)
+    for _ in range(soft): ring = [q for i in range(len(ring)) for a, b in [(ring[i], ring[(i + 1) % len(ring)])] for q in ((a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25), (a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75))]
+    lengths = [math.dist(ring[i], ring[(i + 1) % len(ring)]) for i in range(len(ring))]; whole = sum(lengths); got, i, done = [], 0, 0.0
+    for k in range(n):
+        want = whole * k / n
+        while done + lengths[i] < want: done += lengths[i]; i += 1
+        f = (want - done) / lengths[i]; a, b = ring[i], ring[(i + 1) % len(ring)]; got.append((a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f))
+    return got
+
+
+def rounded(long, wide, corners=12, power=2.0, turn=0.0):
+    """An oval (power=2) or a box with round corners (power=4 and more) of that size round the middle, anticlockwise, the first corner just past +u."""
+    e = 2 / power; sign = lambda v: 1 if v >= 0 else -1
+    return [(long / 2 * abs(math.cos(a)) ** e * sign(math.cos(a)), wide / 2 * abs(math.sin(a)) ** e * sign(math.sin(a))) for a in (math.tau * (k + .5) / corners + turn for k in range(corners))]
+
+
+def stack(s, look, at, plan, floors, z0, fh, edge=None, lit=.45, solid=None, chunk=1, open=(), roof='terrace', rail=.85, under=.25, slab='slabs', lid=None):
+    """The floors of a tower, one above the other, for a tower that is no straight box: plan(k) is the outline of the glass of floor k (0 is the lowest; always the same
+    number of corners, anticlockwise), edge(k) the outline of its slab with the balconies (left out: the plan and 14 cm). The slab shows as a white edge as high as its
+    rail; the glass leans from that edge to the foot of the next slab, so that no gap shows from above. open: the floors (a set, or a function of k) that have a real
+    terrace instead: there the glass stands upright on the plan and the slab is a floor. solid(k, i): the name of a surface where side i of floor k is a wall and no
+    glass. slab: the surface of the edges, or a function of k. chunk: how many floors one piece of glass stands for, to save triangles. lid(x, y): the height of the roof
+    there, for a roof that slopes. Gives the height of the roof and its outline, for what stands on top.
+
+        stack(s, look, lay.at, lambda k: rounded(30 - k * .2, 18, 10), 24, 8.0, 3.6, edge=lambda k: grow(rounded(30 - k * .2, 18, 10), 1.6 if k % 2 else .14))"""
+    n = len(plan(0)); edge = edge or (lambda k: grow(plan(k), .14)); z = lambda k: z0 + k * fh; is_open = open if callable(open) else (lambda k: k in open)
+    name = slab if callable(slab) else (lambda k: slab)
+    for k in range(floors + 1):
+        e = edge(min(k, floors - 1)); a, b = z(k) - under, z(k) + (rail if k < floors else .5)
+        for i in range(n): j = (i + 1) % n; s.face([at(*e[i], a), at(*e[j], a), at(*e[j], b), at(*e[i], b)], name(min(k, floors - 1)))
+    k = 0
+    while k < floors:
+        if is_open(k):
+            m = k + 1; r = plan(k); s.filled(edge(k), [], lambda x, y: at(x, y, z(k) + .02), 'terrace'); low, high, a = r, r, z(k)
+        else:
+            m = k + 1
+            while m < floors and m - k < chunk and not is_open(m): m += 1
+            low, high, a = edge(k), grow(plan(m), -.05) if m < floors else plan(m - 1), z(k) + rail
+        for i in range(n):
+            j = (i + 1) % n; wall = solid(k, i) if solid else None
+            s.face([at(*low[i], a), at(*low[j], a), at(*high[j], z(m) - under), at(*high[i], z(m) - under)], wall or look.lit(lit))
+        k = m
+    top = z(floors) + .5; last = edge(floors - 1)
+    if roof: s.filled(last, [], (lambda x, y: at(x, y, lid(x, y))) if lid else (lambda x, y: at(x, y, top)), roof)
+    return top, last
+
+
+def podium(s, look, at, ring, high, lit=.8, top='terrace', slab='slabs', foot=.7):
+    """The lower building at the foot of a tower: glass between a foot and an edge of its own colour, and a flat roof. It stands down into the ground."""
+    ring = anticlockwise(ring); n = len(ring); base(s, ring, at)
+    for i in range(n):
+        j = (i + 1) % n; d = math.dist(ring[i], ring[j])
+        if d > .3: panes(s, ring[i], ring[j], [[(0, foot), (d, foot), (d, high - .9), (0, high - .9)]], at, look.lit(lit), out=0)
+    s.prism(grow(ring, .12), 0, foot, slab, at=at); s.prism(grow(ring, .12), high - .9, high, slab, top, at=at)
 
 
 def watchtower(ring, name, high, top='parapet', door='s', door_high=None, floors=3, wall='stone'):

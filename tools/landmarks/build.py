@@ -11,7 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; sys.path.insert(0, str(HERE))
 from shapes import Frame, Shape, anticlockwise, arc, area, bake, fresh, glb, inset, mesh, opening, photograph, triangles, PLAIN  # noqa: E402
-from kinds import write, FOOT, Lay, arcade, edge, bell_tower, church, civic, face, gothic, house, mansion, minaret, mosque, office, oval, panes, porch, row, start, base, tower, watchtower, yard  # noqa: E402, F401  (the common kinds of building, and their parts)
+from kinds import write, FOOT, Lay, arcade, edge, even, bell_tower, church, civic, face, gothic, grow, house, mansion, minaret, moved, mosque, office, out, oval, panes, podium, porch, rounded, row, simpler, stack, start, base, tower, watchtower, yard  # noqa: E402, F401  (the common kinds of building, and their parts)
 
 
 def outlines():
@@ -1221,6 +1221,261 @@ def bandabulya():
     return s
 
 
+# ---------- task L4: Limassol. The towers stand on `stack()` of kinds.py: every floor has its own outline ----------
+MAP = Frame()                                                                            # metres east and north of the anchor, as they are
+
+
+def part(name, main):
+    """The outline of a part of a landmark that has a block of its own in outlines.txt, in metres from the anchor of the landmark itself."""
+    (lon0, lat0), (lon, lat) = OSM[main]['at'], OSM[name]['at']
+    return moved(OSM[name]['o'][0], ((lon - lon0) * 111319.49 * math.cos(math.radians(lat0)), (lat - lat0) * 111319.49))
+
+
+def about(ring, p, k, l=None):
+    """The outline made larger or smaller round a point that stays where it is."""
+    return [(p[0] + (x - p[0]) * k, p[1] + (y - p[1]) * (k if l is None else l)) for x, y in ring]
+
+
+def waves(ring, k, deep=1.3, swing=1.0, turns=2.0, per=7.0):
+    """The edge of a floor whose balconies swell and narrow along the wall, and a little further along on every floor: waves."""
+    g = grow(ring, 1.0); n = len(ring)
+    return [(x + (gx - x) * d, y + (gy - y) * d) for i, ((x, y), (gx, gy)) in enumerate(zip(ring, g)) for d in [deep + swing * math.sin(math.tau * (i * turns / n + k / per))]]
+
+
+def sloped(s, last, top, lid, side='slabs', roof='terrace'):
+    """A roof that slopes over the last floor: the wall under it, and the roof itself. lid(x, y) gives its height."""
+    n = len(last)
+    for i in range(n): j = (i + 1) % n; s.face([(*last[i], top - .5), (*last[j], top - .5), (*last[j], lid(*last[j])), (*last[i], lid(*last[i]))], side)
+    s.filled(last, [], lambda x, y: (x, y, lid(x, y)), roof)
+
+
+# Library of the Cyprus University of Technology: the court house of 1911. Seen (two photos of the front, satellite): one high floor of yellow stone under tiles that slope
+# to all sides; in the middle of the front, which looks south-east over a square with pines, 3 arches under a raised parapet with the year; arched windows with blue
+# shutters, about 4 to each side of the arches.
+def cut_library():
+    ring = [q for q in OSM['cut-library']['o'][0] if q not in ((11.9, -7.0), (10.8, -5.9), (9.1, -7.7), (10.2, -8.8))]      # without the small step at the door
+    s = civic(ring, 'cut-library', floors=1, high=6.6, shutters=True, ridge=4.4, rise=2.5, bay=3.6, smooth=40.0, eaves=.6, shutter='#4d6c93')
+    m = Frame(9.1, -9.25, 45.4)                                                              # u runs along the front, v into the building
+    s.box(-5.6, 5.6, -.7, .4, 0, 8.1, 'stone', 'terrace', at=m); s.box(-6.0, 6.0, -.85, .5, 6.3, 6.75, 'cream', at=m, floor=True)
+    panes(s, m(-5.6, -.7)[:2], m(5.6, -.7)[:2], [opening(a, .5, 2.5, 4.6, 'round', 5) for a in (2.2, 5.6, 9.0)], name='shade', out=.06)
+    panes(s, m(-5.6, -.7)[:2], m(5.6, -.7)[:2], [opening(5.6, 7.0, 4.6, .8, 'flat')], name='white', out=.06)
+    for k in range(3): s.box(-5.6, 5.6, -1.5 - k * .4, -.7, FOOT, .45 - k * .15, 'cream', at=m)
+    return s
+
+
+# Trilogy, West Tower. Seen (two photos from the shore, the developer's picture from the sea, satellite): glass with a white edge at every floor, narrow at the foot and
+# wider up to about two thirds, the roof slanted and highest towards the sea; a white box of two floors hangs out at about 40 per cent of the height (the "Retreat",
+# levels 17 and 18). 39 floors.
+def trilogy_west():
+    ring = anticlockwise(simpler(OSM['trilogy-west']['o'][0], 8)); s, look = start('trilogy-west', slabs='#f3f1ea'); s.glass = {'window': '#6f8ca3', 'pane': '#5a768d'}
+    F, ph, crown = 37, 9.0, 9.0; fh = (170 - ph - crown - .5) / F; plan = lambda k: about(ring, (2.0, 14.0), .74 + .26 * min(1, k / (F * .62)))
+    podium(s, look, MAP, grow(plan(0), 2.0), ph)
+    top, last = stack(s, look, MAP, plan, F, ph, fh, edge=lambda k: grow(plan(k), 1.3), chunk=2, roof=None, lit=.4)
+    lo, hi = min(y for _, y in last), max(y for _, y in last); sloped(s, last, top, lambda x, y: top + crown * (hi - y) / (hi - lo), side=look.lit(.3))
+    m = Frame(-9.0, -22.0, 111); z = ph + 15 * fh                                              # the box that hangs out towards the sea
+    s.box(-9, 9, -5, 5, z, z + 2 * fh, 'slabs', 'terrace', at=m, floor=True)
+    for a, b in (((-9, -5.05), (9, -5.05)), ((9, 5.05), (-9, 5.05)), ((-9.05, 5), (-9.05, -5))): panes(s, m(*a)[:2], m(*b)[:2], [[(.6, z + 1.0), (math.dist(a, b) - .6, z + 1.0), (math.dist(a, b) - .6, z + 2 * fh - 1.0), (.6, z + 2 * fh - 1.0)]], name=look.lit(.7), out=.05)
+    return s
+
+
+# Trilogy, East Tower. Seen (the same pictures): the same glass and white edges, a little lower, no box; it also widens upwards, and its roof is slanted towards the sea.
+# Its straight side looks east. 37 floors by its architect and the Council on Vertical Urbanism, 35 in Wikipedia.
+def trilogy_east():
+    ring = anticlockwise(simpler(OSM['trilogy-east']['o'][0], 10)); s, look = start('trilogy-east', slabs='#f1efe6'); s.glass = {'window': '#7391a6', 'pane': '#5e7b90'}
+    F, ph, crown = 35, 9.0, 7.0; fh = (160 - ph - crown - .5) / F; plan = lambda k: about(ring, (17.0, 6.0), .78 + .22 * min(1, k / (F * .5)))
+    podium(s, look, MAP, grow(plan(0), 2.0), ph)
+    top, last = stack(s, look, MAP, plan, F, ph, fh, edge=lambda k: grow(plan(k), 1.6 if k % 2 else .9), chunk=2, roof=None, lit=.5)
+    lo, hi = min(y for _, y in last), max(y for _, y in last); sloped(s, last, top, lambda x, y: top + crown * (hi - y) / (hi - lo), side=look.lit(.3), roof='grass')
+    return s
+
+
+# Limassol Del Mar. Seen (five photos from the coast road, satellite): two curved wings on a glass foot with shops. White balconies run round every floor and swell
+# and narrow like waves. The east tower has 27 floors; the west wing has 18 at its eastern end and steps down towards the west (13 floors at its end, by its builder).
+def limassol_del_mar():
+    s, look = start('limassol-del-mar', skin=1024, slabs='#f4f2ec'); s.glass = {'window': '#6d8a9c', 'pane': '#587486'}; ph = 9.0
+    east = even(OSM['limassol-del-mar']['o'][0], 18); F = 25; fh = (107 - ph - .5) / F
+    plan = lambda k: about(east, (0.0, 0.0), 1 if k < F - 3 else 1 - .08 * (k - F + 4))        # the last three floors step back
+    podium(s, look, MAP, grow(east, 1.5), ph)
+    stack(s, look, MAP, plan, F, ph, fh, edge=lambda k: waves(plan(k), k, 1.5, .8, 1.5, 11), lit=.5)
+    lay = Lay(simpler(part('limassol-del-mar-2', 'limassol-del-mar'), 12)); L = lay.long; end = L / 2 if math.cos(math.radians(lay.turn - 45)) > 0 else -L / 2   # the end that looks north-east stays
+    fw = (68 - ph - .5) / 16; low = 11; wing = even(lay.ring, 18)
+    step = lambda k: [(end - (end - u) * (1 if k < 6 else 1 - .05 * (k - 5)), v) for u, v in wing]
+    podium(s, look, lay.at, grow(wing, 1.5), ph)
+    stack(s, look, lay.at, step, low, ph, fw, edge=lambda k: waves(step(k), k, 1.4, .7, 1.5, 9), lit=.5)
+    high = even(part('limassol-del-mar-3', 'limassol-del-mar'), 14); mid = (sum(x for x, _ in high) / len(high), sum(y for _, y in high) / len(high))
+    up = lambda k: about(high, mid, 1 if k < 3 else .88)
+    stack(s, look, MAP, up, 5, ph + low * fw, fw, edge=lambda k: waves(up(k), k + low, 1.4, .7, 1.5, 9), lit=.5)
+    return s
+
+
+# The Icon. Seen (four photos from the street, by day and at night; satellite): a slab that grows wider towards the top between two dark frames that lean outwards,
+# white balconies along both long sides, a dark foot of three floors with upright slats, a dark, set-back double floor with the pool at the 10th floor, a dark frame
+# over the roof. 21 floors: 3 in the foot, 6 below the pool, the pool's two, 10 above.
+def the_icon():
+    lay = Lay(OSM['the-icon']['o'][0]); L, W, at = lay.long, lay.wide, lay.at; s, look = start('the-icon', slabs='#f4f3ee', granite='#3b3d42'); s.glass = {'window': '#5f7486', 'pane': '#4a5d6e'}
+    F, ph, crown = 18, 13.0, 7.0; fh = (125 - ph - crown - .5) / F; pool = (6, 7)
+    half = lambda k: L / 2 * (.74 + .24 * k / F); deep = lambda k: W / 2 * (.78 if k in pool else .9)
+    plan = lambda k: [(-half(k), -deep(k)), (half(k), -deep(k)), (half(k), deep(k)), (-half(k), deep(k))]
+    base(s, lay.ring, at); s.prism(lay.ring, 0, ph, 'granite', 'terrace', at=at)
+    for a, b in ((0, 1), (2, 3)):
+        p, q = lay.ring[a], lay.ring[b]; n = math.dist(p, q); panes(s, p, q, [[(1, .6), (n - 1, .6), (n - 1, 4.6), (1, 4.6)]], at, look.lit(.9), out=.05)
+    top, last = stack(s, look, at, plan, F, ph, fh, edge=lambda k: out(plan(k), (.3 if k in pool else 2.0, .5, .3 if k in pool else 2.0, .5)), solid=lambda k, i: 'granite' if i % 2 else None,
+                      slab=lambda k: 'granite' if k in pool else 'slabs', open=pool, lit=.55)
+    for sign in (-1, 1):                                                                     # the two frames that lean outwards, and the beams over the roof
+        for v in (-W / 2 * .9 - 2.0, W / 2 * .9 + 1.2):
+            s.face([at(sign * (half(0) + .5), v, ph), at(sign * (half(0) + .5), v + .8, ph), at(sign * (half(F) + .5), v + .8, top + crown), at(sign * (half(F) + .5), v, top + crown)], 'granite')
+            s.face([at(sign * (half(0) + .5), v, ph), at(sign * (half(0) + 1.3), v, ph), at(sign * (half(F) + 1.3), v, top + crown), at(sign * (half(F) + .5), v, top + crown)], 'granite')
+    for v in (-W / 2 * .9 - 2.0, W / 2 * .9 + 1.2, -.4): s.box(-half(F) - 1.3, half(F) + 1.3, v, v + .8, top + crown - .9, top + crown, 'granite', at=at, floor=True)
+    s.box(-half(F) * .5, half(F) * .5, -W * .2, W * .2, top - .1, top + 3.2, 'concrete', at=at)
+    return s
+
+
+# The Oval. Seen (three photos from the street, satellite): an egg that stands on its narrow end, seen from the south: narrow at the ground, widest half-way up, round
+# at the top. Glass to the south, a silver skin that runs over the top and down the north side, where the stairs and lifts are. 16 floors.
+def the_oval():
+    lay = Lay(OSM['the-oval']['o'][0]); L, W, at = lay.long, lay.wide, lay.at; s, look = start('the-oval', slabs='#eef0f0', steel='#c9ced2'); s.glass = {'window': '#587a94', 'pane': '#46667f'}
+    F = 16; fh = (75 - .5) / F; zc, b = .4556 * 75, 1.195 * .4556 * 75; north = 1 if math.cos(math.radians(lay.turn)) > 0 else -1
+    half = lambda k: L / 2 * math.sqrt(max(.04, 1 - (((k + .5) * fh - zc) / b) ** 2))
+    plan = lambda k: rounded(2 * half(k), W * (.86 if k < F - 2 else .7), 8, 3.0)
+    back = lambda i: (i in (0, 1, 2)) == (north > 0)                                           # the sides that look north
+    stack(s, look, at, plan, F, 0, fh, edge=lambda k: grow(plan(k), .5), solid=lambda k, i: 'steel' if back(i) else None, slab=lambda k: 'steel' if k >= F - 2 else 'slabs', roof='steel', lit=.6)
+    base(s, plan(0), at)
+    return s
+
+
+# Olympic Residence. Seen (two photos from the sea and the pier, satellite): two towers of cream-coloured concrete with blue-green glass in upright strips and balconies
+# on every floor; the upper floors step back, plant rooms and a mast stand on the roof. Both stand on one low building with gardens, a pool and a tennis court on it.
+# 20 floors each. The neighbours of 7 floors reach a third of their height.
+def olympic_residence():
+    s, look = start('olympic-residence', skin=1024, slabs='#ece2cc', cream='#e6d9bd'); s.glass = {'window': '#5a8c98', 'pane': '#487682'}
+    low = anticlockwise(simpler(OSM['olympic-residence']['o'][0], 22)); base(s, low); s.prism(low, 0, 3.6, 'cream', 'terrace')
+    for i in range(len(low)):
+        p, q = low[i], low[(i + 1) % len(low)]; n = math.dist(p, q)
+        if n > 9: panes(s, p, q, [[(1, .5), (n - 1, .5), (n - 1, 2.9), (1, 2.9)]], name=look.lit(.7), out=.05)
+    F = 20; fh = 3.2
+    for name, corners in (('olympic-residence-2', 12), ('olympic-residence-3', 10)):
+        ring = anticlockwise(simpler(part(name, 'olympic-residence'), corners)); mid = (sum(x for x, _ in ring) / corners, sum(y for _, y in ring) / corners)
+        plan = lambda k: about(ring, mid, 1 if k < F - 4 else .86 if k < F - 2 else .7)
+        top, last = stack(s, look, MAP, plan, F, 3.0, fh, edge=lambda k: grow(plan(k), .9), solid=lambda k, i: 'cream' if i % 2 == 0 else None, open=(F - 4, F - 2), lit=.5)
+        s.prism(about(ring, mid, .36), top - .1, top + 4.2, 'cream', 'terrace'); s.prism(about(ring, mid, .2), top + 4.1, top + 6.6, 'slabs', 'terrace')
+        s.box(mid[0] - .18, mid[0] + .18, mid[1] - .18, mid[1] + .18, top + 6.5, 76, 'steel')
+    return s
+
+
+# City of Dreams Mediterranean. Seen (four photos from the pool and the drive, satellite): a hotel like a hill of white steps. The middle is highest; to both sides the
+# floors step down, and two wings turn towards the pools and step down further. White balconies on every floor, glass between them. 16 floors in the middle (its builder),
+# about 10 where the wings begin and 4 at their ends, as counted on a photo.
+def city_of_dreams():
+    s, look = start('city-of-dreams', skin=1024, slabs='#f5f3ee'); s.glass = {'window': '#5b7d96', 'pane': '#496980'}
+    lay = Lay(OSM['city-of-dreams']['o'][0]); F = 16; fh = (75 - 3.2 - .5) / F
+    wide = lambda k: 1 if k < 9 else 1 - .45 * (k - 8) / (F - 9)
+    plan = lambda k: [(u * wide(k), v) for u, v in lay.ring]
+    base(s, lay.ring, lay.at)
+    top, last = stack(s, look, lay.at, plan, F, 0, fh, edge=lambda k: grow(plan(k), 1.5), lit=.6)
+    s.box(-lay.long * .2, lay.long * .2, -lay.wide * .22, lay.wide * .22, top - .1, top + 3.2, 'slabs', 'terrace', at=lay.at)
+    for name in ('city-of-dreams-2', 'city-of-dreams-3'):
+        w = Lay(part(name, 'city-of-dreams')); ox, oy = w.at(0, 0)[:2]; c, n = math.cos(math.radians(w.turn)), math.sin(math.radians(w.turn))
+        inner = w.long / 2 if (0 - ox) * c + (0 - oy) * n > 0 else -w.long / 2                # the end of the wing that is nearer to the middle of the hotel stays
+        size = lambda k, inner=inner: 1 if k < 3 else 1 - .62 * (k - 2) / 7
+        wing = lambda k, w=w, inner=inner, size=size: [(inner - (inner - u) * size(k), v) for u, v in w.ring]
+        base(s, w.ring, w.at); stack(s, look, w.at, wing, 10, 0, fh, edge=lambda k, wing=wing: grow(wing(k), 1.5), lit=.6)
+    return s
+
+
+# Ritz-Carlton Residences. Seen (one photo from the sea, the developer's pictures, satellite): a plain tower of dark blue glass with thin light lines at every floor and
+# a few upright white lines; the balconies lie behind the glass line. A lower building at its foot, a screen of glass round the roof. 33 floors.
+def ritz_carlton():
+    lay = Lay(OSM['ritz-carlton-residences']['o'][0]); L, W, at = lay.long, lay.wide, lay.at; s, look = start('ritz-carlton-residences', slabs='#e9edf0'); s.glass = {'window': '#3f6088', 'pane': '#324f73'}
+    F, ph, crown = 31, 9.0, 4.0; fh = (130 - ph - crown - .5) / F; a, b, cut = L / 2 * .86, W / 2 * .86, 3.0
+    ring = [(-a + cut, -b), (a - cut, -b), (a, -b + cut), (a, b - cut), (a - cut, b), (-a + cut, b), (-a, b - cut), (-a, -b + cut)]
+    podium(s, look, at, lay.ring, ph)
+    top, last = stack(s, look, at, lambda k: ring, F, ph, fh, chunk=2, rail=.3, under=.15, lit=.5)
+    s.prism(grow(ring, -.6), top - .1, top + crown, look.lit(.3), 'terrace', at=at)
+    for u in (-a * .45, a * .45):
+        for v in (-b - .3, b + .05): s.box(u - .25, u + .25, v, v + .25, ph, top + crown, 'slabs', at=at)
+    for v in (-b * .45, b * .45):
+        for u in (-a - .3, a + .05): s.box(u, u + .25, v - .25, v + .25, ph, top + crown, 'slabs', at=at)
+    return s
+
+
+# Dream Tower. Seen (the developer's four pictures, satellite): a slender tower of cream-coloured stone with upright piers at the corners and glass between them,
+# gardens that hang over the edge on a few floors, two floors that step back at the top. 27 floors.
+def dream_tower():
+    lay = Lay(OSM['dream-tower']['o'][0]); L, W, at = lay.long, lay.wide, lay.at; s, look = start('dream-tower', slabs='#eadcbf', cream='#e3d2ae'); s.glass = {'window': '#6b7f8c', 'pane': '#566a77'}
+    F, ph, crown = 25, 8.0, 4.5; fh = (119 - ph - crown - .5) / F; a, b, pier = L / 2 * .8, W / 2 * .76, 3.2
+    def plan(k):
+        f = 1 if k < F - 2 else .82; x, y, q = a * f, b * f, pier * f
+        return [(-x, -y), (-x + q, -y), (x - q, -y), (x, -y), (x, -y + q), (x, y - q), (x, y), (x - q, y), (-x + q, y), (-x, y), (-x, y - q), (-x, -y + q)]
+    podium(s, look, at, lay.ring, ph, slab='cream')
+    top, last = stack(s, look, at, plan, F, ph, fh, edge=lambda k: grow(plan(k), .9 if k % 8 == 6 else .25), solid=lambda k, i: 'cream' if i % 3 != 1 else None,
+                      slab=lambda k: 'grass' if k % 8 == 6 else 'slabs', chunk=2, rail=.6, lit=.5)
+    s.prism([(u * .5, v * .5) for u, v in plan(0)], top - .1, top + crown, 'cream', 'terrace', at=at)
+    return s
+
+
+# Sky Tower. Seen (the developer's four pictures, satellite): a curved tower, its plan a crescent that opens to the north; pale blue glass, white edges, upright white
+# ribs, and a roof that rises to a point in the middle of the curve. A long pool on the lower building in front of it. 24 floors.
+def sky_tower():
+    ring = anticlockwise(OSM['sky-tower-limassol']['o'][0]); s, look = start('sky-tower-limassol', slabs='#f3f3ef'); s.glass = {'window': '#6f9db4', 'pane': '#5a879e'}
+    F, ph, crown = 23, 5.0, 8.0; fh = (105 - ph - crown - .5) / F
+    podium(s, look, MAP, grow(ring, 3.0), ph)
+    top, last = stack(s, look, MAP, lambda k: ring, F, ph, fh, edge=lambda k: grow(ring, .8), chunk=2, rail=.45, roof=None, lit=.55)
+    far = max(math.hypot(x, y) for x, y in last); rise = lambda x, y: max(0, 1 - math.hypot(x - 3.0, y + 4.0) / far) ** 1.5; peak = max(rise(*q) for q in last)
+    sloped(s, last, top, lambda x, y: top + crown * rise(x, y) / peak, side=look.lit(.4), roof='slabs')
+    for x, y in grow(ring, 1.0): s.box(x - .35, x + .35, y - .35, y + .35, 0, top + 1.2, 'slabs')      # the ribs
+    return s
+
+
+# Only Tower (i100). Seen (one photo from a neighbour's roof, satellite): boxes of two floors pushed out of a narrow slab to one side and the other, like drawers,
+# each in a white frame with dark infill; a black lower building. 24 floors.
+def only_tower():
+    lay = Lay(OSM['only-tower']['o'][0]); L, W, at = lay.long, lay.wide, lay.at; s, look = start('only-tower', slabs='#f1efe9', granite='#2f3033'); s.glass = {'window': '#5a5148', 'pane': '#463f38'}
+    F, ph, crown = 22, 8.0, 3.5; fh = (102 - ph - crown - .5) / F; a, b = L / 2 * .78, W / 2 * .8
+    move = [look.r.choice((-2.4, -1.2, 0, 1.2, 2.4)) for _ in range(F // 2 + 1)]; front = [look.r.choice((.3, .3, 1.8, 2.8)) for _ in range(F // 2 + 1)]; rear = [look.r.choice((.3, 1.8, 2.8)) for _ in range(F // 2 + 1)]
+    plan = lambda k: [(-a + move[k // 2], -b), (a + move[k // 2], -b), (a + move[k // 2], b), (-a + move[k // 2], b)]
+    base(s, lay.ring, at); s.prism(lay.ring, 0, ph, 'granite', 'terrace', at=at)
+    top, last = stack(s, look, at, plan, F, ph, fh, edge=lambda k: out(plan(k), (front[k // 2], .3, rear[k // 2], .3)), solid=lambda k, i: 'slabs' if i % 2 and k % 2 else None,
+                      open=lambda k: k % 2 == 0 and (front[k // 2] > 1 or rear[k // 2] > 1), rail=1.0, lit=.5)
+    s.box(-a * .5, a * .5, -b * .6, b * .6, top - .1, top + crown, 'granite', at=at)
+    return s
+
+
+# Sunmar Residence. Seen (the architect's four pictures, satellite): a slender dark tower: thin dark slabs at every floor, balconies that are deep on one half of a
+# floor and shallow on the other, changing from floor to floor, plants on them, a roof slab that stands out. 25 floors.
+def sunmar():
+    lay = Lay(OSM['sunmar-residence']['o'][0]); L, W, at = lay.long, lay.wide, lay.at; s, look = start('sunmar-residence', slabs='#565a5f', granite='#3a3c40'); s.glass = {'window': '#44525d', 'pane': '#35424c'}
+    F, ph, crown = 24, 6.0, 4.0; fh = (116 - ph - crown - .5) / F; a, b = L / 2 * .84, W / 2 * .8
+    ring = [(-a, -b), (0, -b), (a, -b), (a, b), (0, b), (-a, b)]
+    deep = lambda k: (2.4, .9, .3, 2.4, .9, .3) if k % 2 else (.9, 2.4, .3, .9, 2.4, .3)
+    podium(s, look, at, lay.ring, ph, slab='granite')
+    top, last = stack(s, look, at, lambda k: ring, F, ph, fh, edge=lambda k: out(ring, deep(k)), slab=lambda k: 'green' if k % 6 == 3 else 'slabs', rail=.5, lit=.5)
+    s.prism(grow(ring, 2.6), top - .1, top + .6, 'granite', at=at, floor=True); s.box(-a * .5, a * .5, -b * .5, b * .5, top + .5, top + crown, 'granite', at=at)
+    return s
+
+
+# The Arc-Ship. Seen (two photos from the coast road, one from the sea): white round balconies on the side that looks to the sea; they reach furthest half-way up and
+# draw back towards the top and the foot, like a sail in the wind. A white screen with a pattern runs up one side, a brown lower building stands at the foot,
+# and a curved white fin ends the sail above the roof. 17 floors.
+def arc_ship():
+    lay = Lay(OSM['arc-ship']['o'][0]); L, W, at = lay.long, lay.wide, lay.at; s, look = start('arc-ship', slabs='#f5f4f0', wood='#8a6248'); s.glass = {'window': '#6d8ea5', 'pane': '#58788f'}
+    F, ph, crown = 15, 7.0, 6.0; fh = (66.5 - ph - crown - .5) / F; core = rounded(L * .8, W * .78, 10, 3.0)
+    sx, sy = math.cos(math.radians(-90 - lay.turn)), math.sin(math.radians(-90 - lay.turn))    # where the sea is, in the frame of the tower
+    def edge(k):
+        g = grow(core, 1.0); swell = .3 + 3.4 * math.sin(math.pi * (k + .8) / (F + 1)) ** .7
+        return [(x + (gx - x) * (.2 + swell * max(0, ((x * sx + y * sy) / math.hypot(x, y) + .35) / 1.35)), y + (gy - y) * (.2 + swell * max(0, ((x * sx + y * sy) / math.hypot(x, y) + .35) / 1.35))) for (x, y), (gx, gy) in zip(core, g)]
+    base(s, lay.ring, at); s.prism(lay.ring, 0, ph, 'wood', 'terrace', at=at)
+    for i in range(4): p, q = lay.ring[i], lay.ring[(i + 1) % 4]; n = math.dist(p, q); panes(s, p, q, [[(1, .6), (n - 1, .6), (n - 1, 3.6), (1, 3.6)]], at, look.lit(.8), out=.05)
+    top, last = stack(s, look, at, lambda k: core, F, ph, fh, edge=edge, lit=.5)
+    fin = Frame(*at(0, 0)[:2], -90 - 0 + 0)                                                    # the fin stands across the tower, its high end to the land
+    hi = W * .39
+    s.prism([(-hi * sy - .2 * sx, hi * sx - .2 * sy), (-hi * sy + .2 * sx, hi * sx + .2 * sy), (hi * sy + .2 * sx, -hi * sx + .2 * sy), (hi * sy - .2 * sx, -hi * sx - .2 * sy)], top - .1, top + 1.2, 'slabs', at=at)
+    for j in range(6):
+        f0, f1 = j / 6, (j + 1) / 6; h0, h1 = top + crown * (1 - f0) ** 1.6, top + crown * (1 - f1) ** 1.6
+        p0, p1 = (-sx * hi * (1 - 2 * f0), -sy * hi * (1 - 2 * f0)), (-sx * hi * (1 - 2 * f1), -sy * hi * (1 - 2 * f1))
+        s.face([at(*p0, top), at(*p1, top), at(*p1, h1), at(*p0, h0)], 'slabs'); s.face([at(p1[0] + .25 * sy, p1[1] - .25 * sx, top), at(p0[0] + .25 * sy, p0[1] - .25 * sx, top), at(p0[0] + .25 * sy, p0[1] - .25 * sx, h0), at(p1[0] + .25 * sy, p1[1] - .25 * sx, h1)], 'slabs')
+    return s
+
+
 LANDMARKS = {'kolossi': kolossi, 'selimiye': selimiye, 'lala-mustafa': lala_mustafa, 'paphos-castle': paphos_castle, 'lazarus': lazarus, 'tekke': tekke, 'buyuk-han': buyuk_han, 'kyrenia-castle': kyrenia_castle, 'othello': othello, 'gsp-stadium': gsp_stadium,
              'famagusta-gate': famagusta_gate, 'venetian-column': venetian_column, 'paphos-lighthouse': paphos_lighthouse, 'kamares': kamares, 'kourion-theatre': kourion_theatre,
              'larnaca-castle': larnaca_castle, 'limassol-castle': limassol_castle, 'angeloktisti': angeloktisti, 'agia-kyriaki': agia_kyriaki,
@@ -1409,6 +1664,47 @@ WALLS = {  # the ring, how high it is drawn, how thick, the places where a stree
     'famagusta-walls': (10.0, 8, [(-154, -437, 9), (-155, 378, 5), (521, -232, 5)],
                         ('City walls of Famagusta', 'Ενετικά τείχη Αμμοχώστου', 'Mağusa Surları', 'Walls with fifteen bastions around the old town', '15 m high from the moat and 8 m thick', 'the walk on top. The ground of the map has no moat, so 10 m are drawn', WIKI + 'Fortifications_of_Famagusta')),
 }
+
+
+# ---------- task L4: what the lists above need to know about Limassol ----------
+LANDMARKS.update({'cut-library': cut_library, 'trilogy-west': trilogy_west, 'trilogy-east': trilogy_east, 'limassol-del-mar': limassol_del_mar, 'the-icon': the_icon,
+                  'the-oval': the_oval, 'olympic-residence': olympic_residence, 'city-of-dreams': city_of_dreams, 'ritz-carlton-residences': ritz_carlton,
+                  'dream-tower': dream_tower, 'sky-tower-limassol': sky_tower, 'only-tower': only_tower, 'sunmar-residence': sunmar, 'arc-ship': arc_ship})
+LIGHTS = 'Which windows are lit at night is made up'
+INFO.update({
+    'cut-library': ('Library of the Cyprus University of Technology', 'Βιβλιοθήκη ΤΕΠΑΚ «Βασίλης Μιχαηλίδης»', 'Kıbrıs Teknoloji Üniversitesi Kütüphanesi', 'The court house of Limassol of 1911, a library since 2009', 10, 'Outline 27 by 34 m (OpenStreetMap). Built in 1911 (the library\'s own page)',
+                    'all heights; the roof; the number and place of the windows; the three arches of the door and the parapet over them, as seen on photos', 'https://library.cut.ac.cy/en/vasilis-michailides'),
+    'trilogy-west': ('Trilogy, West Tower', 'Trilogy, Δυτικός Πύργος', 'Trilogy, Batı Kulesi', 'Tower with offices and flats on the seafront of Limassol, finished in 2024', 170, 'Height 170 m and 39 floors (Wikipedia; its structural engineer Thornton Tomasetti also gives 170 m). The Council on Vertical Urbanism gives 163 m and 40 floors, its architect 161 m. Outline 41 by 34 m (OpenStreetMap)',
+                     'how the tower widens towards the top, the slant of the roof, the height of a floor, the balconies, and where the box of the two "Retreat" floors hangs out. ' + LIGHTS, WIKI + 'Trilogy_Limassol'),
+    'trilogy-east': ('Trilogy, East Tower', 'Trilogy, Ανατολικός Πύργος', 'Trilogy, Doğu Kulesi', 'Tower of flats on the seafront of Limassol, finished in 2024', 160, 'Height 160 m (Wikipedia; its structural engineer Thornton Tomasetti gives the same). The Council on Vertical Urbanism gives 156 m. 37 floors (its architect and the Council); Wikipedia counts 35. Outline 41 by 37 m (OpenStreetMap)',
+                     'how the tower widens towards the top, the slant of the roof, the height of a floor and the balconies. ' + LIGHTS, WIKI + 'Trilogy_Limassol'),
+    'limassol-del-mar': ('Limassol Del Mar', 'Limassol Del Mar', 'Limassol Del Mar', 'Two curved blocks of flats over shops on the coast road of Limassol', 107, 'East tower 107 m and 27 floors, west wing 68 m and 18 floors (Wikipedia; Forbes Cyprus also gives 107 m and 27). Its builder counts 13 floors at the western end. Outlines from OpenStreetMap',
+                         'the height of a floor, the waves of the balconies, where the west wing steps down, and the floors that step back at the top. ' + LIGHTS, 'https://www.benoy.com/projects/del-mar-residences'),
+    'the-icon': ('The Icon', 'The Icon', 'The Icon', 'Tower of flats in Germasogeia, Limassol, finished in 2021', 125, '21 floors. 125 m by its developer Imperio, Forbes Cyprus, Wikidata and OpenStreetMap; Wikipedia\'s list of tall buildings gives 100 m. Outline 41 by 21 m (OpenStreetMap)',
+                 'the height: 125 m is the developer\'s number, and with 21 floors it may be too much. How far the tower widens, the height of the foot and of the frame over the roof, the place of the pool floor. ' + LIGHTS, 'https://www.imperioproperties.com/live-in-the-icon-n3/'),
+    'the-oval': ('The Oval', 'The Oval', 'The Oval', 'Office tower in Limassol, finished in 2017', 75, 'Height 75 m, 16 floors (Wikipedia and the Council on Vertical Urbanism). Outline 48 by 24 m (OpenStreetMap)',
+                 'the curve of the egg, drawn by eye from photos; the height of a floor; which sides are glass and which are metal. ' + LIGHTS, WIKI + 'The_Oval_(Limassol)'),
+    'olympic-residence': ('Olympic Residence', 'Olympic Residence', 'Olympic Residence', 'Two towers of flats on the seafront of Limassol, finished in 2012', 76, '20 floors each. 76 m in Wikipedia\'s list of tall buildings; Forbes Cyprus and SKYDB give 63 m, which is what 20 floors of flats come to. Outlines from OpenStreetMap',
+                          'the roofs are drawn at 67 m, and the plant rooms and a mast reach the 76 m of Wikipedia. The height of the lower building, the balconies, the strips of wall and glass, and the floors that step back. ' + LIGHTS, WIKI + 'List_of_tallest_buildings_in_Cyprus'),
+    'city-of-dreams': ('City of Dreams Mediterranean', 'City of Dreams Mediterranean', 'City of Dreams Mediterranean', 'Casino resort with a hotel of 500 rooms in Zakaki, Limassol, opened in 2023', 75, 'Height 75 m (Wikipedia\'s list of tall buildings). 16 floors by its builder GEK Terna; Wikipedia\'s article counts 14. Outlines from OpenStreetMap',
+                       'where and how far the floors step back, counted roughly on photos; the height of a floor; the balconies. The low buildings of the casino round the hotel are not part of the model. ' + LIGHTS, WIKI + 'City_of_Dreams_Mediterranean'),
+    'ritz-carlton-residences': ('Ritz-Carlton Residences', 'Ritz-Carlton Residences', 'Ritz-Carlton Residences', 'Tower of flats in Mouttagiaka, Limassol, finished in 2023', 130, '33 floors (its developer Marfields). 130 m by the Cyprus Business News; Wikipedia\'s list gives 138 m and 34 floors, OpenStreetMap 128 m and 32. Outline 37 by 35 m (OpenStreetMap)',
+                                'how much narrower the tower is than its outline in OpenStreetMap, the cut corners, the upright lines, the screen on the roof and the height of the lower building. ' + LIGHTS, 'https://www.marfields.com/projects/the-ritz-carlton-residences'),
+    'dream-tower': ('Dream Tower', 'Dream Tower', 'Dream Tower', 'Tower of flats in Agios Tychonas, Limassol, finished in 2023', 119, 'Height 119 m, 27 floors (Wikipedia\'s list of tall buildings; its contractor A.R. Hourie gives 27 floors and 120 m). OpenStreetMap: 108 m. Outline 37 by 27 m (OpenStreetMap)',
+                    'how much narrower the tower is than its outline in OpenStreetMap, the piers, the floors with gardens and the two floors that step back. ' + LIGHTS, 'https://www.hourie.com/projects/dream-tower-limassol'),
+    'sky-tower-limassol': ('Sky Tower', 'Sky Tower', 'Sky Tower', 'Tower of flats in Germasogeia, Limassol, finished in 2021', 105, 'Height 105 m (Council on Vertical Urbanism, Forbes Cyprus, OpenStreetMap); Wikipedia\'s list gives 103 m and 24 floors, Forbes Cyprus 23 floors. Outline from OpenStreetMap',
+                           'the height of a floor, the white ribs and how the roof rises to a point. ' + LIGHTS, 'https://www.skyscrapercenter.com/city/limassol'),
+    'only-tower': ('Only Tower', 'Only Tower', 'Only Tower', 'Tower of flats in Germasogeia, Limassol, finished in 2020, also called i100', 102, 'Height 102 m (Wikipedia\'s list and Forbes Cyprus). 24 floors in Wikipedia, 23 in Forbes Cyprus, 21 in OpenStreetMap. Outline 47 by 17 m (OpenStreetMap)',
+                   'which boxes stand out, how far and to which side: their pattern is made up, only its kind was seen on a photo. The height of the black lower building. ' + LIGHTS, WIKI + 'List_of_tallest_buildings_in_Cyprus'),
+    'sunmar-residence': ('Sunmar Residence', 'Sunmar Residence', 'Sunmar Residence', 'Tower of flats in Germasogeia, Limassol, begun as MARR Tower', 116, 'Height 116 m (Council on Vertical Urbanism). 25 floors (Forbes Cyprus, which gave 110 m for the plan of MARR Tower). Outline 30 by 24 m (OpenStreetMap)',
+                         'how much narrower the tower is than its outline, the pattern of the balconies, the roof slab. Seen on the architect\'s pictures only, not on a photo of the finished tower. ' + LIGHTS, 'https://www.skyscrapercenter.com/building/sunmar-residence/49223'),
+    'arc-ship': ('The Arc-Ship', 'The Arc-Ship', 'The Arc-Ship', 'Tower of flats in Mouttagiaka, Limassol, finished in 2018', 66.5, 'Height 66.5 m, 17 floors (Wikipedia\'s list of tall buildings); Forbes Cyprus gives 62 m and 18 floors. Outline 22 by 20 m (OpenStreetMap)',
+                 'the curve of the balconies and of the fin on the roof, drawn by eye; the height of the lower building. ' + LIGHTS, WIKI + 'List_of_tallest_buildings_in_Cyprus'),
+})
+VIEWS.update({'cut-library': ((.75, -.75), (-.7, .75)), 'trilogy-west': ((-.6, -.85, .8), (.8, .5, .8)), 'trilogy-east': ((-.6, -.85, .8), (.8, .5, .8)), 'limassol-del-mar': ((-.2, -1.0, .75), (.6, .85, .75)), 'the-icon': ((.2, -1.0, .8), (-.8, .6, .8)),
+              'the-oval': ((.1, -1.0, .9), (-.6, .8, .9)), 'olympic-residence': ((.3, -.95, 1.0), (-.7, .7, 1.0)), 'city-of-dreams': ((.5, -.85, .8), (-.6, .8, .8))})
+HIDE.update({'limassol-del-mar': [part('limassol-del-mar-2', 'limassol-del-mar'), part('limassol-del-mar-3', 'limassol-del-mar')],
+             'city-of-dreams': [part(n, 'city-of-dreams') for n in ('city-of-dreams-2', 'city-of-dreams-3', 'city-of-dreams-4')]})
 
 
 def world(name, ring):
