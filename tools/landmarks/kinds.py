@@ -899,23 +899,29 @@ def steps(s, p, q, deep, high, n, name='pale', at=HERE, foot=FOOT):
 
 
 def theatre(name, centre, turn, orchestra, rows, outer, run=2.1, rise=1.2, sweep=180.0, stairs=(), walk=2.0, rim=.9, edge=None, stage=None, corners=30, stone=None, seats='pale', wall='old', floor='terrace',
-            z=0.0, deep=2 * FOOT, skin=512, rough=0, back=None):
+            z=0.0, deep=2 * FOOT, skin=512, rough=0, back=None, bank=None):
     """The half bowl of an ancient theatre round `centre` (metres from the anchor). turn: the way in which the seats rise, in degrees; sweep: how far round they go.
     orchestra: its radius. rows: the steps that are drawn, each `run` deep and `rise` high: every third row of the real seats, the skin shows the others. stairs: the pieces of the
     ring (0 to corners - 1) that are stairways. Above the seats a walk, `walk` wide, and a wall `rim` high; from there the back runs out to the radius `outer`, where it is `edge` high
     (None: as high as the rim; lower: a bank of rubble that falls outwards). rough: so many of the upper rows have lost their seats and show the rubble (`back`) under them. stage: (depth, half its width, height) of what is left of the stage building.
+    bank='earth': a bank of that surface falls from the outer edge to the ground, for a theatre in a hill that the ground of the map does not show.
     z: lifts or sinks all of it, for a theatre in a slope. deep: how far the walls reach down. Gives the shape, its look and its frame, to add what this theatre has besides."""
     s, look = start(name, skin, stone=stone); at = Frame(*centre, turn, z); half = sweep / 2; r0 = orchestra + .8
     s.filled(([] if sweep == 180 else [(0, 0)]) + arc(0, 0, orchestra, -half, half, corners), [], lambda x, y: at(x, y, .05), floor)
     s.turned([(orchestra, .05), (orchestra, .5), (r0, .5)], 0, 0, seats, corners, at, start=-half, sweep=sweep)                         # the low wall round the orchestra
     r, high = s.tiers(0, 0, r0, run, rise, rows - rough, seats, at, .5, start=-half, sweep=sweep, steps=corners, stairs=set(stairs), stair=wall)
     if rough: r, high = s.tiers(0, 0, r, run, rise, rough, back or wall, at, high, start=-half, sweep=sweep, steps=corners)      # the upper rows that lost their seats: the rubble under them
-    top = high + rim; far = top if edge is None else edge
+    rim *= look.r.uniform(.8, 1.25); top = high + rim; far = top if edge is None else edge                                           # no two rims are worn alike: the measure is a middle value
     s.turned([(r, high), (r + walk, high), (r + walk, top), (r + walk + .7, top)] + ([(outer, far)] if outer > r + walk + .7 else []) + [(max(outer, r + walk + .7), deep)], 0, 0, back or wall, corners, at, start=-half, sweep=sweep)
     side = [(r0, deep), (r0, .5)] + [(r0 + k * run, .5 + (k + (1 if j else 0)) * rise) for k in range(rows) for j in (0, 1)] + [(r, high), (r + walk, high), (r + walk, top), (r + walk + .7, top)] + ([(outer, far)] if outer > r + walk + .7 else []) + [(max(outer, r + walk + .7), deep)]
     for sign in (-1, 1):                                                                                                               # the two walls that hold the seats at the ends
         a = math.radians(sign * half); s.filled(side, [], lambda d, h, a=a: at(d * math.cos(a), d * math.sin(a), h), wall, back=sign > 0)
-    if stage: d, w, h = stage; s.box(-d - .6, -.6, -w, w, deep, h, wall, floor, at)
+    if bank:
+        out = max(outer, r + walk + .7); wide = (far - deep) * 1.5
+        s.turned([(out, far), (out + wide, deep)], 0, 0, bank, corners, at, start=-half, sweep=sweep)
+        for sign in (-1, 1):
+            a = math.radians(sign * half); s.filled([(out, deep), (out + wide, deep), (out, far)], [], lambda d, h, a=a: at(d * math.cos(a), d * math.sin(a), h), bank, back=sign > 0)
+    if stage: d, w, h = stage; s.box(-d - .6, -.6, -w, w, deep, h * look.r.uniform(.85, 1.15), wall, floor, at)
     return s, look, at
 
 
@@ -923,6 +929,7 @@ def shelter(ring, name, high, posts=3.0, roof='roofing', frame='wood', pitch=.12
     """A light roof over the floors of a dig, on any outline: a deck that rises from `high` at its edge by `pitch` of the way to the middle line, on posts along the edge every
     `posts` metres. Nothing closes its sides. ridge: the two ends of the middle line in metres from the anchor; else the long axis of the outline. Gives the shape, its look and the frame of the outline."""
     lay = Lay(ring); s, look = start(name, skin, stone=stone); ring = anticlockwise(lay.map)
+    inset, post = look.r.uniform(.35, .85), look.r.uniform(.11, .17)             # how far the posts stand in from the edge and how thick they are: not given, so each roof has its own
     (ax, ay), (bx, by) = ridge or (lay.at(-lay.long / 2, 0)[:2], lay.at(lay.long / 2, 0)[:2]); n = math.dist((ax, ay), (bx, by)); ux, uy = (bx - ax) / n, (by - ay) / n
     def up(x, y):                                                                # how high the deck is over this place: highest over the middle line
         t = max(0.0, min(n, (x - ax) * ux + (y - ay) * uy)); return high + pitch * (lay.wide / 2 - min(lay.wide / 2, math.hypot(x - ax - ux * t, y - ay - uy * t)))
@@ -935,6 +942,6 @@ def shelter(ring, name, high, posts=3.0, roof='roofing', frame='wood', pitch=.12
         p, q = ring[i], ring[(i + 1) % len(ring)]; s.face([(*p, up(*p) - thick), (*q, up(*q) - thick), (*q, up(*q)), (*p, up(*p))], frame)
         d = math.dist(p, q); m = max(1, round(d / posts))
         for k in range(m):
-            x, y = p[0] + (q[0] - p[0]) * k / m, p[1] + (q[1] - p[1]) * k / m; cx, cy = shape.centroid.x, shape.centroid.y; f = .5 / max(1, math.hypot(cx - x, cy - y)); x, y = x + (cx - x) * f, y + (cy - y) * f
-            s.box(x - .14, x + .14, y - .14, y + .14, FOOT, up(x, y) - thick + .02, frame)
+            x, y = p[0] + (q[0] - p[0]) * k / m, p[1] + (q[1] - p[1]) * k / m; cx, cy = shape.centroid.x, shape.centroid.y; f = inset / max(1, math.hypot(cx - x, cy - y)); x, y = x + (cx - x) * f, y + (cy - y) * f
+            s.box(x - post, x + post, y - post, y + post, FOOT, up(x, y) - thick + .02, frame)
     return s, look, lay

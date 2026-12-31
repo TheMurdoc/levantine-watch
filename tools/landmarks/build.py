@@ -2479,23 +2479,27 @@ def salamis_agora():
 
 def salamis_temple():
     lay = Lay(OSM['salamis-agora-2']['o'][0]); s, look = start('salamis-agora-2', stone='salamis'); at = Frame(2.5, 1.5, lay.turn + 90)             # u runs from the steps in the north to the back
-    s.box(-11, 11, -8, 8, FOOT, 2.4, 'pale', 'terrace', at); steps(s, (-15, 6.5), (-15, -6.5), 3.98, 2.4, 6, 'pale', at)
-    footings(s, look, [((-3, -6.6), (10, -6.6)), ((10, -6.6), (10, 6.6)), ((10, 6.6), (-3, 6.6)), ((-3, -6.6), (-3, 6.6), 2.8)], (2.9, 3.6), 1.1, 'pale', at, foot=2.3)   # the foot of the room of the god
-    for z_, v in ((2.4, -6.9), (2.4, 6.9)): s.turned([(.55, 2.3), (.55, 2.4 + look.r.uniform(.4, 1.0))], -8, v, 'old', 7, at)
+    s.box(-14, 14, -11, 11, FOOT, 2.4, 'pale', 'terrace', at); steps(s, (-18, 8), (-18, -8), 3.98, 2.4, 6, 'pale', at)                                # 28 by 22 m: the measure of the source
+    footings(s, look, [((-1, -8), (12.5, -8)), ((12.5, -8), (12.5, 8)), ((12.5, 8), (-1, 8)), ((-1, -8), (-1, 8), 2.8)], (2.9, 3.6), 1.1, 'pale', at, foot=2.3)   # the foot of the room of the god
+    for z_, v in ((2.4, -9.5), (2.4, 9.5)): s.turned([(.55, 2.3), (.55, 2.4 + look.r.uniform(.4, 1.0))], -11, v, 'old', 7, at)
     return s
 
 
 LANDMARKS.update({'salamis-gymnasium': salamis_gymnasium, 'salamis-theatre': salamis_theatre, 'salamis-amphitheatre': salamis_amphitheatre, 'salamis-agora': salamis_agora, 'salamis-agora-2': salamis_temple})
-SALAMIS_WIKI = WIKI + 'Salamis,_Cyprus'
+SALAMIS_TOPOS = 'https://topostext.org/place/352339PSal'                                                # the text of the Princeton Encyclopedia of Classical Sites
+SALAMIS_QUAKE = 'https://deadseaquake.info/EarthquakeCatalogOfTheDeadSea/Sites/Archaeo/Salamis.html'
+SALAMIS_VISIT = 'https://www.visitncy.com/discover/salamis-ruins/'
+SOLI_LEFKE = 'https://lefkebelediyesi.com/en/gezilecek-yerler/soli-antik-kenti/'                              # the municipality of Lefka / Lefke
+PAPHOS_DOA = 'https://www.culture.gov.cy/dmculture/DA/DA.NSF/All/59FFC9310818070EC225719B003A2EB8?OpenDocument'  # the Department of Antiquities on Nea Paphos
 INFO.update({
     'salamis-gymnasium': ('Gymnasium of Salamis', 'Γυμνάσιο Σαλαμίνας', 'Salamis Gymnasionu', 'Ruin of the Roman gymnasium and its baths: a yard with marble columns on four sides, and roofless halls east of it', 8.6,
-                          'Outline 130 by 82 m (OpenStreetMap)', 'all heights (columns of the yard 4.8 m, those of the east walk 7.4 m, the walls of the baths 6 to 8.6 m); the yard, about 48 by 35 m, and the place of every hall, read from above; how many columns stand (about 17, 10, 12 and 8 by their shadows) and which are stumps; the arches in the walls; the low rooms north and south of the yard. Pools, statues and the mosaics in the niches are left out', SALAMIS_WIKI),
+                          'Outline 130 by 82 m (OpenStreetMap)', 'all heights (columns of the yard 4.8 m, those of the east walk 7.4 m, the walls of the baths 6 to 8.6 m); the yard, about 48 by 35 m, and the place of every hall, read from above; how many columns stand (about 17, 10, 12 and 8 by their shadows) and which are stumps; the arches in the walls; the low rooms north and south of the yard. Pools, statues and the mosaics in the niches are left out', SALAMIS_TOPOS),
     'salamis-theatre': ('Theatre of Salamis', 'Θέατρο Σαλαμίνας', 'Salamis Tiyatrosu', 'Roman theatre on level ground: the lower rows of seats were laid again, the rubble of the upper ones rises behind them', 9.8,
-                        'The outline is a half circle of 34 m radius round an orchestra of 14 m (OpenStreetMap)', 'the height (9.8 m) and the height of the walls at both ends; how far up the seats were laid again; the stairways; the foot of the stage. Every third row of seats is drawn, the others are painted on', SALAMIS_WIKI),
+                        'The outline is a half circle of 34 m radius round an orchestra of 14 m (OpenStreetMap)', 'the height (9.8 m) and the height of the walls at both ends; how far up the seats were laid again; the stairways; the foot of the stage. Every third row of seats is drawn, the others are painted on', SALAMIS_TOPOS),
     'salamis-amphitheatre': ('Stadium and Amphitheatre of Salamis', 'Στάδιο και Αμφιθέατρο Σαλαμίνας', 'Salamis Stadyumu ve Amfitiyatrosu', 'A long hollow between the gymnasium and the theatre, overgrown: two low banks and a few rows of stone', 2.1,
-                             'Outline 162 by 34 m (OpenStreetMap)', 'nearly all of it: the two banks and their height (1 to 2 m), and the three steps of seats, about 40 m long, where stone shows from above on the north side. No photo of it was found', SALAMIS_WIKI),
+                             'Outline 162 by 34 m (OpenStreetMap)', 'nearly all of it: the two banks and their height (1 to 2 m), and the three steps of seats, about 40 m long, where stone shows from above on the north side (the source speaks of eight rows there). No photo of it was found', SALAMIS_QUAKE),
     'salamis-agora': ('Agora of Salamis', 'Αγορά Σαλαμίνας', 'Salamis Agorası', 'The long market place of the Roman city: two lines of column stumps, and the platform of the temple of Zeus at its south end', 2.4,
-                      'Outline of the market place 200 by 44 m, of the temple 44 by 47 m (OpenStreetMap)', 'the stumps of the columns: their number, their places and their heights (0.4 to 2.4 m); the platform of the temple, about 22 by 16 m and 2.4 m high, placed from above, and its steps, from one photo. A column that may stand in the market place was not found from above and is left out', SALAMIS_WIKI),
+                      'Outline of the market place 200 by 44 m, of the temple 44 by 47 m (OpenStreetMap)', 'the stumps of the columns: their number, their places and their heights (0.4 to 2.4 m); the platform of the temple, drawn 28 by 22 m as the source gives it and 2.4 m high (from above it looks smaller, about 22 by 16 m), and its steps, from one photo. A column that may stand in the market place was not found from above and is left out', SALAMIS_TOPOS),
 })
 VIEWS.update({'salamis-gymnasium': ((-.6, -.85, .6), (.75, .7, .6)), 'salamis-theatre': ((-.8, .7, .8), (.9, -.5, .8)), 'salamis-amphitheatre': ((.3, -.95, .35), (-.5, .9, .35)), 'salamis-agora': ((-.9, -.45, .3), (.9, .4, .3)), 'salamis-agora-2': ((-.4, .9), (.7, -.7))})
 PIECES.update({'salamis-agora': [('salamis-agora-2', tuple(round(c, 1) for c in apart('salamis-agora-2', 'salamis-agora')))]})
@@ -2570,10 +2574,10 @@ def apollo_hylates():
 
 
 LANDMARKS.update({'kourion-eustolios': kourion_eustolios, 'kourion-basilica': kourion_basilica, 'kourion-agora': kourion_agora, 'kourion-stadium': kourion_stadium, 'apollo-hylates-temple': apollo_hylates})
-KOURION_DOA = 'https://www.mcw.gov.cy/mcw/da/da.nsf/All/3D4E1A1FD4E3E4A0C225719B00376ECC?OpenDocument'
+KOURION_DOA = 'https://www.culture.gov.cy/dmculture/da/da.nsf/All/CB2E60AEDED0A248C225719B0038B505'             # the page of the Department of Antiquities on Kourion
 INFO.update({
-    'kourion-eustolios': ('House of Eustolios', 'Οικία Ευστολίου', 'Eustolios Evi', 'A large shelter over the mosaic floors of a late Roman house with its own baths', 7.2,
-                          'Outline of the roof 61 by 46 m (OpenStreetMap)', 'the height of the roof (5.2 m at its edge, 7.2 m in the middle) and its slope; the posts; the low walls, the two floors with mosaics and the raised walk under it, which only stand for what is there', KOURION_DOA),
+    'kourion-eustolios': ('House of Eustolios', 'Οικία Ευστολίου', 'Eustolios Evi', 'A large shelter over the mosaic floors of a late Roman house with its own baths', 7.5,
+                          'Outline of the roof 61 by 46 m (OpenStreetMap)', 'the height of the roof (5.2 m at its edge, 7.5 m in the middle) and its slope; the posts; the low walls, the two floors with mosaics and the raised walk under it, which only stand for what is there', KOURION_DOA),
     'kourion-basilica': ('Basilica of Kourion', 'Βασιλική Κουρίου', 'Kurion Bazilikası', "Ruin of the bishop's church of Kourion: low walls, the feet of two rows of columns, the apse", 4.2,
                          'Outline 30 by 17 m (OpenStreetMap): the nave and its aisles. The baptistery and the yards north-west of it are not in the model', 'all heights (walls 0.6 to 1.5 m, the two columns that stand 4.2 m); which columns stand and how many feet are left; the apse', KOURION_DOA),
     'kourion-agora': ('Agora of Kourion', 'Αγορά Κουρίου', 'Kurion Agorası', 'The Roman market place with a row of columns, and the rooms of the baths and the water house (nymphaeum) beside it', 4.4,
@@ -2589,9 +2593,9 @@ GROUND.update({'kourion-agora': [tuple(round(c, 1) for c in AGORA(u, v)[:2]) for
 
 # The theatre of Soloi. Counted from above and on one photo from the west end: a half circle of seats in the slope of a hill, open to the north, to the sea; the rows
 # were rebuilt up to a walk (17 rows; six steps are drawn for them); stairways between the wedges; above the walk the slope goes on up to an outer wall; a low modern platform
-# stands where the stage was. Seen from above the theatre lies about 12 m north of its outline in OpenStreetMap: the model follows the outline.
+# stands where the stage was. The ground of the map is nearly level here, so a bank of earth is drawn behind the outer wall for the hill. Seen from above the theatre lies about 12 m north of its outline in OpenStreetMap: the model follows the outline.
 def soli_theatre():
-    s, look, at = theatre('soli-theatre', (1.4, 6.1), -105.5, 8.5, 6, 30.9, run=2.0, rise=1.2, stairs=(4, 9, 14, 15, 20, 25), walk=2.0, rim=1.0, edge=10.4, stage=(6.0, 15.0, .8), stone='soli', back='rubble', z=-1.0)
+    s, look, at = theatre('soli-theatre', (1.4, 6.1), -105.5, 8.5, 6, 30.9, run=2.0, rise=1.2, stairs=(4, 9, 14, 15, 20, 25), walk=2.0, rim=1.0, edge=10.4, stage=(6.0, 15.0, .8), stone='soli', back='rubble', z=-1.0, bank='earth')
     return s
 
 
@@ -2609,9 +2613,9 @@ def soli_basilica():
 LANDMARKS.update({'soli-theatre': soli_theatre, 'soli-basilica': soli_basilica})
 INFO.update({
     'soli-theatre': ('Theatre of Soloi', 'Θέατρο Σόλων', 'Soli Tiyatrosu', 'Roman theatre in the slope above the sea: the rows of seats were rebuilt up to the walk', 9.4,
-                     'The outline is a half circle of 31 m radius (OpenStreetMap)', 'all heights (the walk 7.7 m above the orchestra, the outer wall 10.4 m above it); the radius of the orchestra (8.5 m); the stairways; the foot of the stage. Every third row of seats is drawn, the others are painted on. Seen from above the theatre lies about 12 m north of the outline: the model follows the outline', WIKI + 'Soli,_Cyprus'),
+                     'The outline is a half circle of 31 m radius (OpenStreetMap)', 'all heights (the walk 7.7 m above the orchestra, the outer wall 10.4 m above it); the radius of the orchestra (8.5 m); the stairways; the foot of the stage. Every third row of seats is drawn, the others are painted on. Seen from above the theatre lies about 12 m north of the outline: the model follows the outline', SOLI_LEFKE),
     'soli-basilica': ('Basilica of Soloi', 'Βασιλική Σόλων', 'Soli Bazilikası', 'A large roof on posts over the mosaic floors and low walls of an early Christian basilica', 8.2,
-                      'Outline of the roof 77 by 44 m (OpenStreetMap)', 'the height of the roof (6 m at its edge, 8.2 m along the middle) and its posts; the low walls, the feet of the columns, the apse and the raised walk under it, which only stand for what is there', WIKI + 'Soli,_Cyprus'),
+                      'Outline of the roof 77 by 44 m (OpenStreetMap)', 'the height of the roof (6 m at its edge, 8.2 m along the middle) and its posts; the low walls, the feet of the columns, the apse and the raised walk under it, which only stand for what is there', SOLI_LEFKE),
 })
 VIEWS.update({'soli-theatre': ((.3, .95, .8), (-.8, -.6, .8)), 'soli-basilica': ((-.2, -1.0, .7), (.8, .6, .7))})
 
@@ -2701,11 +2705,11 @@ def paphos_odeon():
 LANDMARKS.update({'salamis-campanopetra': salamis_campanopetra, 'salamis-epiphanios': salamis_epiphanios, 'paphos-odeon': paphos_odeon})
 INFO.update({
     'salamis-campanopetra': ('Basilica of Kampanopetra', 'Βασιλική Καμπανόπετρας', 'Kampanopetra Bazilikası', 'Low walls of an early Christian basilica and its yards above the shore of Salamis, with a few columns put up again', 4.2,
-                             'Outline 127 by 47 m (OpenStreetMap)', 'all heights (walls 0.6 to 1.7 m, columns 4.2 m); the cross walls, the three apses and the rows of columns, placed by eye from above; which columns stand', SALAMIS_WIKI),
+                             'Outline 127 by 47 m (OpenStreetMap)', 'all heights (walls 0.6 to 1.7 m, columns 4.2 m); the cross walls, the three apses and the rows of columns, placed by eye from above; which columns stand', SALAMIS_VISIT),
     'salamis-epiphanios': ('Basilica of Saint Epiphanios', 'Βασιλική Αγίου Επιφανίου', 'Aziz Epiphanios Bazilikası', 'Low walls and rows of broken columns of the largest basilica of Salamis', 3.2,
-                           'Outline 97 by 46 m (OpenStreetMap)', 'all heights (walls 0.6 to 3.2 m, column stumps up to 1.9 m); the four rows of columns, the apse and the narrower part in the south, placed by eye from above. No photo of it was found', SALAMIS_WIKI),
+                           'Outline 97 by 46 m (OpenStreetMap)', 'all heights (walls 0.6 to 3.2 m, column stumps up to 1.9 m); the four rows of columns, the apse and the narrower part in the south, placed by eye from above. No photo of it was found', SALAMIS_VISIT),
     'paphos-odeon': ('Odeon of Paphos', 'Ωδείο Πάφου', 'Baf Odeonu', 'Small Roman theatre: a half circle of twelve rows of seats that were laid again', 5.8,
-                     'The outline is a half circle of 24 m radius (OpenStreetMap)', 'the height (5.8 m); the radius of the orchestra (11 m); the stairways; the foot of the stage. Every third row of seats is drawn, the others are painted on', 'https://www.visitpafos.org.cy/proud-heritage/archaeological-sites/'),
+                     'The outline is a half circle of 24 m radius (OpenStreetMap)', 'the height (5.8 m); the radius of the orchestra (11 m); the stairways; the foot of the stage. Every third row of seats is drawn, the others are painted on', PAPHOS_DOA),
 })
 VIEWS.update({'salamis-campanopetra': ((-.3, -.95, .4), (.8, .6, .4)), 'salamis-epiphanios': ((-.3, -.95, .5), (.8, .6, .5)), 'paphos-odeon': ((.9, -.4), (-.7, .7))})
 
