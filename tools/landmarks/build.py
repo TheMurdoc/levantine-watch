@@ -1822,10 +1822,11 @@ HILARION_WALLS = {'south': [(65.3, -76.8), (25.7, -87.5), (23.3, -93.1), (-9.3, 
                   'upper': [(-39.2, 29.9), (-64.0, 29.9), (-79.7, 34.0), (-93.7, 27.1), (-109.8, 35.4)]}                                                                                         # way/204181158
 
 
-# Saint Hilarion. Seen on photos and from above: a lower ward behind a long wall with half-round towers (nine were counted along the south and the west) and battlements, a square gate tower
-# of two floors in the south-east; a middle ward on the north-east with a roofless Byzantine church (four tall arches), a hall that has a tiled roof again, and rooms of several floors beyond;
-# the upper ward between the two peaks, with a long building of two floors whose Gothic windows look west (the "Queen's window" has two lights and a quatrefoil), a kitchen and a gate;
-# a square tower alone on a crag below it. No domes are left.
+# Saint Hilarion. Seen on two photos (the wall of the lower ward with its battlements, a half-round tower and the square gate tower of two floors; the "Queen's window" with two
+# lights and a quatrefoil), from above, and read on the page of its source: a lower ward behind a long wall (OpenStreetMap has its line; a tower is drawn at each of nine corners,
+# which is not a count); a middle ward in the north-east with the church (no dome is left; three tall arches are drawn, not counted), the hall under its new tiled roof and rooms of
+# several floors beyond; the upper ward between the two peaks with the royal rooms, 25 by 6 m on two floors, their carved windows in the west wall (four are drawn, one was seen);
+# a square tower alone on a crag. The satellite picture lies some 22 m north of OpenStreetMap on this rock (the hall shows it): places were taken from OpenStreetMap, not from it.
 def saint_hilarion():                                # the middle ward: the file that carries the name
     hall = [(94.5, 31.4), (93.4, 23.5), (74.4, 26.1), (75.4, 33.9)]                                    # way/204181131: the hall with its new roof
     return ruins('saint-hilarion-castle', STAND['saint-hilarion-castle'], [
@@ -1846,7 +1847,7 @@ def saint_hilarion_gate():                           # the gate of the lower war
     return s
 
 
-def saint_hilarion_upper():                          # the upper ward: the royal rooms, 25 by 6 m on two floors (Wikipedia), with four Gothic windows to the west (counted on photos), and the ruined kitchen north-east of them
+def saint_hilarion_upper():                          # the upper ward: the royal rooms, 25 by 6 m on two floors (Wikipedia), with Gothic windows to the west (four are drawn), and the ruined kitchen north-east of them
     lights = [(m, 7.6, 1.9, 3.2) for m in (.14, .38, .62, .86)]                                      # the ground floor is 7 m high (Wikipedia), the windows are in the floor above it
     return ruins('saint-hilarion-castle-3', PIECES['saint-hilarion-castle'][1][1], [
         (-101.0, 76.0, 60, 25.0, 6.0, 12.4, {'broken': .06, 'holes': {'n': lights + [(m, 2.4, .5, 1.6, 'flat') for m in (.26, .5, .74)], 's': [(m, 0, 1.6, 2.9) for m in (.2, .5, .8)] + [(m, 7.6, 1.2, 2.2) for m in (.35, .65)], 'e': [(.5, 7.6, 1.9, 3.2)]}}),
@@ -1912,8 +1913,8 @@ def kantara_summit():                                # the room on the summit
     return ruins('kantara-castle-4', PIECES['kantara-castle'][2][1], [(-27.0, -25.0, 30, 6.5, 5.0, 5.2, {'broken': .3, 'holes': {'n': [(.5, 1.4, 1.5, 2.6)], 's': [(.5, 0, 1.2, 2.4)]}})])
 
 
-# Bellapais Abbey. Counted on photos, from above and on the plan of 1918: a cloister with arcades on all four sides (18 pointed arches: 5 north, 5 south, 4 east, 4 west) and four
-# cypresses; the refectory along the north, on the edge of the cliff, with six windows to the north, seven buttresses and a round window in the east wall; the church along the south, with a
+# Bellapais Abbey. Seen on four photos, from above and on a plan of 1918: a cloister with arcades on all four sides (18 pointed arches are drawn: 5 north, 5 south, 4 east, 4 west;
+# the plan was too small to count them) and four cypresses; the refectory along the north, on the edge of the cliff, with six windows to the north, seven buttresses and a round window in the east wall; the church along the south, with a
 # flat roof, a porch of three pointed arches in the west and, over the west front, a belfry that is a wall with four openings (three in a row, one above); the east range without its
 # upper floor and roof; the west range in ruins. One floor everywhere but in the east range, which had two. No dome.
 def bellapais():
@@ -2028,11 +2029,11 @@ PIECES = {'saint-hilarion-castle': [('saint-hilarion-castle-2', (75.0, -72.0)), 
           'buffavento-castle': [('buffavento-castle-2', (-14.0, -38.0)), ('buffavento-castle-3', (-8.0, 23.0)), ('buffavento-castle-4', (37.0, 21.0))],
           'kantara-castle': [('kantara-castle-2', (8.0, -6.0)), ('kantara-castle-3', (-7.0, -29.0)), ('kantara-castle-4', (-27.0, -25.0))]}
 CASTLE = {  # walls that follow the ground: (what, height, thickness, line) and towers on them: (what, height, radius, place)
-    'saint-hilarion-castle': [('wall', 5.5, 1.7, HILARION_WALLS[k]) for k in ('south', 'west', 'gate', 'east')] + [('ruin', 3.6, 1.4, HILARION_WALLS['upper'])]       # the wall of the upper ward is 1.4 m thick (Wikipedia)
+    'saint-hilarion-castle': [('curtain', 5.5, 1.7, HILARION_WALLS[k]) for k in ('south', 'west', 'gate', 'east')] + [('ruin', 3.6, 1.4, HILARION_WALLS['upper'])]       # the wall of the upper ward is 1.4 m thick (Wikipedia)
                              + [('tower', 8.0, 3.6, p) for p in ((-9.3, -84.1), (-15.2, -51.5), (-21.1, -19.0), (-25.0, 6.4), (-37.1, 15.9), (23.3, -93.1), (45.5, -82.2), (106.5, -48.0), (114.4, -2.8))],
-    'kantara-castle': [('wall', 5.0, 1.5, [(26.5, 40.0), (20.0, 31.0)]), ('wall', 5.0, 1.5, [(16.0, 24.0), (14.0, 10.0), (13.0, -2.0)]), ('wall', 5.0, 1.5, [(6.0, -10.0), (0.0, -18.0)]),
-                       ('wall', 4.4, 1.5, [(-12.0, -40.0), (-27.0, -43.0), (-48.0, -48.0)]), ('ruin', 3.2, 1.3, [(-40.0, 8.0), (-78.0, 2.0), (-76.0, -15.0), (-45.0, -20.0)]),
-                       ('wall', 4.4, 1.5, [(16.0, 40.0), (-5.0, 30.0), (-16.0, 25.0), (-40.0, 8.0)])],
+    'kantara-castle': [('curtain', 5.0, 1.5, [(26.5, 40.0), (20.0, 31.0)]), ('curtain', 5.0, 1.5, [(16.0, 24.0), (14.0, 10.0), (13.0, -2.0)]), ('curtain', 5.0, 1.5, [(6.0, -10.0), (0.0, -18.0)]),
+                       ('curtain', 4.4, 1.5, [(-12.0, -40.0), (-27.0, -43.0), (-48.0, -48.0)]), ('ruin', 3.2, 1.3, [(-40.0, 8.0), (-78.0, 2.0), (-76.0, -15.0), (-45.0, -20.0)]),
+                       ('curtain', 4.4, 1.5, [(16.0, 40.0), (-5.0, 30.0), (-16.0, 25.0), (-40.0, 8.0)])],
 }
 
 
@@ -2062,7 +2063,7 @@ LANDMARKS.update({'bellapais-abbey': bellapais, 'agios-mamas-morphou': agios_mam
 INFO.update({
     'bellapais-abbey': ('Bellapais Abbey', 'Αββαείο Μπελαπάις', 'Bellapais Manastırı', 'Ruin of a Gothic monastery above Kyrenia: church, cloister and refectory', 18,
                         'Outline 65 by 55 m, yard 25 by 22 m (OpenStreetMap). The refectory is 30 m long and 10 m wide inside, with six windows to the north and a round one in the east wall (Wikipedia)',
-                        'all heights (refectory 11.4 m, church 9.6 m, belfry 18 m, cloister 6.2 m); how deep the walks of the cloister are; the arches, counted on photos and on a plan of 1918; how much of the east and west ranges stands. The forecourt and its gate are left out', WIKI + 'Bellapais_Abbey'),
+                        'all heights (refectory 11.4 m, church 9.6 m, belfry 18 m, cloister 6.2 m); how deep the walks of the cloister are; the 18 arches of the cloister, which were not counted; the three arches of the porch and the four openings of the belfry, counted on a photo; how much of the east and west ranges stands. The forecourt and its gate are left out', WIKI + 'Bellapais_Abbey'),
     'agios-mamas-morphou': ('Agios Mamas, Morphou', 'Άγιος Μάμας, Μόρφου', 'Aziz Mamas Kilisesi, Güzelyurt', 'Church of the monastery of Saint Mamas in Morphou, with a dome on a high drum', 20.6,
                             'Outline 25 by 19 m (OpenStreetMap)', 'all heights (walls 9 m, dome 17 m, bell tower 20.6 m); that the porch runs along the north and the west, with six and four arches, and that the bell tower stands at the north-east corner, from two photos and from above; windows and doors. ' + BY_EYE, 'https://www.mcw.gov.cy/dmculture/DA/DA.nsf/All/5C63072411078AB9C22572750055D67D?OpenDocument&print'),
     'agios-panteleimon-myrtou': ('Agios Panteleimon, Myrtou', 'Άγιος Παντελεήμονας, Μύρτου', 'Aziz Panteleimon Manastırı, Çamlıbel', 'Church of the former monastery of Saint Panteleimon', 13.7,

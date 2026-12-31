@@ -40,6 +40,7 @@
 
   /* by night the windows are lit and the stone stands in floodlight. That is decoration, like the windows of the houses */
   const NIGHT = {day: [0, 0], dawn: [.45, .05], dusk: [.9, .14], night: [1, .3]};
+  const lightOf = flood => ['match', ['get', 'what'], ['curtain', 'ruin', 'tower'], flood, 0];       // the town walls stay as they were
   const later = () => { clearTimeout(timer); timer = setTimeout(() => place(false), PAUSE); };
   const place = (look = true) => {                   // one step: what is far away goes, and the next handful is asked for. `look`: also look for Mapbox's buildings under the models
     const source = ready && map.getSource('models'); if (!source || !L.items) return;
@@ -57,6 +58,7 @@
     if (key !== placed) {
       const [lit, flood] = NIGHT[preset()];
       placed = key; sent = list; sentAt = now; fresh = list.some(m => !there.has(m.id));
+      if (map.getLayer('models-wall')) map.setPaintProperty('models-wall', 'fill-extrusion-emissive-strength', lightOf(flood));       // the walls of a castle stand in the same light as its rooms
       // A castle on a rock is several files, because one stiff model cannot follow the ground: its own file stands at `stand` (or at `at`, where its pin is), and each of
       // its `pieces` at a place of its own, on the ground that the map has there. A piece comes and goes with its landmark; its key has a + in it, which no id has
       const file = (id, at) => ({uri: here(`models/${id}.glb`), position: at, orientation: [0, 0, 0],
@@ -118,7 +120,7 @@
     map.getSource('models') || map.addSource('models', {type: 'model', models: {}});
     const terrain = {'fill-extrusion-height-alignment': 'terrain', 'fill-extrusion-base-alignment': 'terrain'};
     add({id: 'models-wall', slot: 'middle', type: 'fill-extrusion', source: 'models-wall', minzoom: FROM, paint: {...terrain, 'fill-extrusion-height': ['get', 'high'], 'fill-extrusion-color': ['match', ['get', 'what'], 'bank', '#b9ad82', 'slope', '#c9ab78', 'ruin', '#c2a97c', 'tower', '#ccb083', '#d6b985'],
-      'fill-extrusion-ambient-occlusion-intensity': .4, 'fill-extrusion-cast-shadows': true, 'fill-extrusion-vertical-gradient': true}});
+      'fill-extrusion-emissive-strength': lightOf(NIGHT[preset()]?.[1] || 0), 'fill-extrusion-ambient-occlusion-intensity': .4, 'fill-extrusion-cast-shadows': true, 'fill-extrusion-vertical-gradient': true}});
     add({id: 'models', slot: 'middle', type: 'model', source: 'models', minzoom: FROM, paint: {'model-cast-shadows': true, 'model-receive-shadows': true, 'model-opacity': 1}});
     add({id: 'models-hit', slot: 'middle', type: 'fill-extrusion', source: 'models-hit', minzoom: FROM, paint: {'fill-extrusion-height': ['get', 'high'], 'fill-extrusion-opacity': 0}});           // unseen: what a click finds
     // The basemap draws something of its own where a building stands, even with its buildings switched off: a low block, and a model for some well-known ones. It showed in the
