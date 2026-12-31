@@ -78,7 +78,7 @@ None of these buildings has a floor above the ground or a dome.
 
 Every fact in a text is on the page in its `source`. Where a building has no page of its own on Wikipedia, the source is not Wikipedia.
 
-- Kourion (theatre, House of Eustolios, basilica, agora, stadium, sanctuary of Apollo Hylates): Department of Antiquities,
+- Kourion (House of Eustolios, basilica, agora, stadium, sanctuary of Apollo Hylates): Department of Antiquities,
   https://www.culture.gov.cy/dmculture/da/da.nsf/All/CB2E60AEDED0A248C225719B0038B505
 - Odeon of Paphos: Department of Antiquities, https://www.culture.gov.cy/dmculture/DA/DA.NSF/All/59FFC9310818070EC225719B003A2EB8?OpenDocument
 - Soloi (theatre, basilica): Lefke Municipality, https://lefkebelediyesi.com/en/gezilecek-yerler/soli-antik-kenti/
@@ -87,6 +87,8 @@ Every fact in a text is on the page in its `source`. Where a building has no pag
 - Kampanopetra and Saint Epiphanios: Visit North Cyprus, https://www.visitncy.com/discover/salamis-ruins/
 - Stadium and amphitheatre of Salamis: https://deadseaquake.info/EarthquakeCatalogOfTheDeadSea/Sites/Archaeo/Salamis.html
 - Saranta Kolones, Paphos Lighthouse, Agia Kyriaki, Tombs of the Kings: their own pages on the English Wikipedia.
+- Theatre of Kourion: the page on Kourion of the English Wikipedia, https://en.wikipedia.org/wiki/Kourion. The page test wants the pin to name the
+  same source as the model, and the model of M6 names this page; so the text is written from it and not from the Department of Antiquities.
 
 **Two of these are not of the kinds the task names** (museum, Department of Antiquities, Evkaf, municipality, UNESCO, Technical Committee):
 ToposText is a library of ancient texts and encyclopedia entries, and deadseaquake.info is a catalogue of earthquake research. I found no page of
