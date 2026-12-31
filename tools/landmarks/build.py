@@ -2142,13 +2142,13 @@ INFO.update({
     'pyla-tower': ('Pyla Tower', 'Μεσαιωνικός Πύργος Πύλας', 'Pile Kulesi', 'Medieval tower in the middle of the village of Pyla', 12.6,
                    'Three levels: a basement without openings, a first storey entered by a square doorway on its west, and an upper storey with a flat roof (Famagusta Gazette, from the Department of Antiquities). OpenStreetMap does not draw the tower',
                    'its plan of 9.5 by 7.5 m and its exact place, read by eye from above (the pin is where the Larnaka Tourism Board puts it); its height of 12 m; windows and slits, from three photos; the metal stair of today is left out', 'https://larnakaregion.com/directory/product/venetian-network-watchtowers'),
-    'rigaina-tower': ("Rigaina's Tower (Kiti Tower)", 'Πύργος της Ρήγαινας', 'Kiti Kulesi', 'Venetian watchtower between Pervolia and Kiti', 8.5,
+    'rigaina-tower': ("Rigaina's Tower (Kiti Tower)", 'Πύργος της Ρήγαινας', 'Kiti Kulesi', 'Venetian watchtower between Pervolia and Kiti', 8.2,
                       'Outline 7 by 6 m (OpenStreetMap). Eight metres high, two levels, one opening only (The Latins of Cyprus, House of Representatives)',
                       'how high the sloping foot is; the number of corbels (ten on a side); which side the door is on: it is drawn in the north-west, because one source says north and another west. The fence round it is left out', 'https://larnakaregion.com/directory/product/venetian-network-watchtowers'),
     'agios-mamas-agios-sozomenos': ('Agios Mamas at Agios Sozomenos', 'Άγιος Μάμας, Άγιος Σωζόμενος', 'Aziz Mamas Kilisesi, Arpalık', 'Ruin of a Gothic church that was never finished: arches without a roof', 7.4,
                                     'Outline 15 by 12 m (OpenStreetMap). Three aisles; parts of the apse, walls, the pillars between the aisles and two doors remain (Cyprus-Venice cultural routes)',
                                     'all heights (walls about 6 m, arches 6.5 m); three arches in each row, counted on one photo; which walls stand and how high, from that photo and from the shadows seen from above; the two tombs in the south wall are left out', WIKI + 'Agios_Sozomenos'),
-    'agios-sozomenos-church': ('Church of Agios Sozomenos', 'Ναός Αγίου Σωζομένου', 'Aziz Sozomenos Kilisesi, Arpalık', 'Small church of the abandoned village', 7.5,
+    'agios-sozomenos-church': ('Church of Agios Sozomenos', 'Ναός Αγίου Σωζομένου', 'Aziz Sozomenos Kilisesi, Arpalık', 'Small church of the abandoned village', 9.6,
                                'Outline 13 by 6 m (OpenStreetMap)', 'everything else: no photo of it was found. A roof with two slopes was seen from above; the apse in the south-east, the door, the belfry, windows and all heights are assumed', WIKI + 'Agios_Sozomenos'),
 })
 VIEWS.update({'pyla-tower': ((-.6, -.8), (.75, .7)), 'rigaina-tower': ((-.75, .7), (.8, -.6)), 'agios-mamas-agios-sozomenos': ((.25, .95), (-.6, -.8))})
@@ -2381,8 +2381,8 @@ LANDMARKS.update({'franciscan-church-famagusta': franciscan_church, 'nestorian-c
 INFO.update({
     'franciscan-church-famagusta': ('Franciscan Church', 'Ναός των Φραγκισκανών', 'Fransisken Kilisesi', 'Ruin of the church of the Franciscan friary, beside the palace', 12.4,
                                     'Outline 45 by 15 m (OpenStreetMap)', 'all heights (east end 12.4 m); the width of the nave (10.8 m); which pieces stand and how high, from six photos: the east end with three windows, a chapel wall with an arch on the south side, three piers; where along the nave the piers and the chapel stand is a guess', 'https://de.wikipedia.org/wiki/Franziskanerkirche_(Famagusta)'),
-    'nestorian-church': ('Nestorian Church (Agios Georgios Exorinos)', 'Άγιος Γεώργιος Εξορινός', 'Nasturi Kilisesi', 'Church of the 14th century with three aisles and a belfry wall on its front', 13.6,
-                         'Outline 22 by 27 m with a low annex in the west; the body is 20 by 20 m (OpenStreetMap)', 'all heights (nave 10.2 m, belfry 13.6 m); the three apses and the three arches of the belfry, counted on photos; windows. The annex in the west is left out. ' + BY_EYE, WIKI + 'Nestorian_Church,_Famagusta'),
+    'nestorian-church': ('Nestorian Church (Agios Georgios Exorinos)', 'Άγιος Γεώργιος Εξορινός', 'Nasturi Kilisesi', 'Church of the 14th century with three aisles and a belfry wall on its front', 13.8,
+                         'Outline 22 by 27 m with a low annex in the west; the body is 20 by 20 m (OpenStreetMap)', 'all heights (nave 10.2 m, belfry 13.8 m); the three apses and the three arches of the belfry, counted on photos; windows. The annex in the west is left out. ' + BY_EYE, WIKI + 'Nestorian_Church,_Famagusta'),
     'carmelite-church': ('Carmelite Church', 'Ναός των Καρμηλιτών', 'Karmelit Kilisesi', 'Tall Gothic ruin of the church of Saint Mary of Carmel', 15.4,
                          'Outline 34 by 12 m (OpenStreetMap)', 'all heights (west front 14 to 15 m, apse 12.6 m); how much of the long walls stands, from five photos; windows and buttresses; the side chapels of the plan are left out', 'https://de.wikipedia.org/wiki/Karmelitenkirche_(Famagusta)'),
     'ganchvor-church': ('Armenian Church (Ganchvor)', 'Αρμενική Εκκλησία Γκαντσβόρ', 'Ermeni Kilisesi (Gançvor)', 'Small church of the Armenian monastery of Ganchvor, built in 1346', 9.1,
@@ -2390,7 +2390,7 @@ INFO.update({
     'saint-anne-famagusta': ('Saint Anne', 'Αγία Άννα', 'Azize Anna Kilisesi', 'Gothic church with one nave and a belfry wall of two arches', 15.5,
                              'The church is 16 by 8 m (OpenStreetMap, way/1422634377); way/732111164 is its yard, 35 by 27 m', 'all heights (roof 10.6 m, belfry 15.5 m); two bays and an apse of three sides, from the plan and photos; windows. ' + BY_EYE, 'https://www.undp.org/sites/g/files/zskgke326/files/migration/cy/bee3a3c68d73d426a2f2f46d3caca54185cf02cd6b7a4502b44081b6a6405e63.pdf'),
     'twin-churches': ('Churches of the Templars and the Hospitallers', 'Δίδυμες εκκλησίες Ναϊτών και Ιωαννιτών', 'İkiz Kiliseler', 'Two small medieval churches side by side', 12.8,
-                      'Outlines 20 by 7 m and 14 by 6 m (OpenStreetMap, way/396560040 and way/396560020)', 'all heights (9.6 and 8.8 m, the turret 12.8 m); doors, windows, the turret and the bell-cote, from five photos; the arch between the two is left out. ' + BY_EYE, 'https://www.cyprusisland.net/'),
+                      'Outlines 20 by 7 m and 14 by 6 m (OpenStreetMap, way/396560040 and way/396560020)', 'all heights (9.6 and 8.8 m, the turret 12.8 m); doors, windows, the turret and the bell-cote, from five photos; the arch between the two is left out. ' + BY_EYE, 'https://www.visitncy.com/discover/twin-churches/'),
 })
 VIEWS.update({'franciscan-church-famagusta': ((.4, -.95, .8), (-.5, .9, .8)), 'nestorian-church': ((-.9, -.5), (.8, .6)), 'carmelite-church': ((-.8, -.6), (.7, .75)), 'ganchvor-church': ((-.85, -.55), (.8, .6)), 'saint-anne-famagusta': ((-.9, -.45), (.7, .7)), 'twin-churches': ((-.9, -.45), (.8, .6))})
 GROUND.update({'nestorian-church': [(round(x, 1), round(y, 1)) for x, y in OSM['nestorian-church']['o'][0]]})
