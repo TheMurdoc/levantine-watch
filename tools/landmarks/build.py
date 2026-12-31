@@ -11,7 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; sys.path.insert(0, str(HERE))
 from shapes import Frame, Shape, anticlockwise, arc, area, bake, fresh, glb, inset, mesh, opening, photograph, triangles, PLAIN  # noqa: E402
-from kinds import write, FOOT, Lay, arcade, edge, even, bell_tower, church, civic, face, gothic, grow, house, mansion, minaret, moved, mosque, office, out, oval, panes, podium, porch, rounded, row, simpler, stack, start, base, tower, watchtower, yard, room, round_tower, ruins, wing, broken, apse  # noqa: E402, F401  (the common kinds of building, and their parts)
+from kinds import write, FOOT, Lay, arcade, edge, even, bell_tower, church, civic, face, gothic, grow, house, mansion, minaret, moved, mosque, office, out, oval, panes, podium, porch, rounded, row, simpler, stack, start, base, tower, watchtower, yard, room, round_tower, ruins, wing, broken, apse, pillars, footings, steps, theatre, shelter  # noqa: E402, F401  (the common kinds of building, and their parts)
 
 
 def outlines():
@@ -2395,6 +2395,323 @@ INFO.update({
 VIEWS.update({'franciscan-church-famagusta': ((.4, -.95, .8), (-.5, .9, .8)), 'nestorian-church': ((-.9, -.5), (.8, .6)), 'carmelite-church': ((-.8, -.6), (.7, .75)), 'ganchvor-church': ((-.85, -.55), (.8, .6)), 'saint-anne-famagusta': ((-.9, -.45), (.7, .7)), 'twin-churches': ((-.9, -.45), (.8, .6))})
 GROUND.update({'nestorian-church': [(round(x, 1), round(y, 1)) for x, y in OSM['nestorian-church']['o'][0]]})
 HIDE.update({'twin-churches': [[(round(x, 1), round(y, 1)) for x, y in moved(OSM['twin-churches-2']['o'][0], TWIN_BY)]], 'saint-anne-famagusta': []})
+
+
+# ---------- task L7: the ancient cities. Salamis, Kourion, Soloi, Paphos ----------
+# What stands, stands: nothing is built up again. The buildings of one city are of one stone (`stone=` in `start`). Every place and height that is not from OpenStreetMap
+# was read by eye from the satellite picture (`tests/cyprus-3d/above.js`) and from photos, and the cards say so.
+def hall_of(s, look, at, turn, u0, u1, v0, v1, high, **more):
+    """A hall of a ruin between u0 and u1, v0 and v1 of the frame `at`, which is turned by `turn` degrees: `room` with round arches and thick walls."""
+    x, y, _ = at((u0 + u1) / 2, (v0 + v1) / 2); room(s, look, Frame(x, y, turn), u1 - u0, v1 - v0, high, **{'foot': FOOT, 'kind': 'round', 'thick': 1.1, **more})
+
+
+def apart(a, b):
+    """Metres east and north from the anchor of b to the anchor of a."""
+    return ((OSM[a]['at'][0] - OSM[b]['at'][0]) * 111319.49 * math.cos(math.radians(OSM[b]['at'][1])), (OSM[a]['at'][1] - OSM[b]['at'][1]) * 111319.49)
+
+
+# The gymnasium of Salamis with its baths. Counted from above (shadows of the columns) and on three photos from the south-west and from inside the yard: a yard of about 48 by
+# 35 m with a row of marble columns on each side; about 17 stand on the west side, about 10 on the north, about 12 on the south, about 8 taller ones on the east, in front
+# of a paved walk. Behind that walk the baths: roofless halls of stone, the walls as high as the tall columns or higher, round arches in them; an apse at the east end of
+# the middle hall; three tall wall stumps north of the north hall. A half-round latrine at the south-west corner, low rooms along the north and the south. No floors, no domes.
+def salamis_gymnasium():
+    s, look = start('salamis-gymnasium', stone='salamis'); T = -19.6; at = Frame(0, 0, T); W, E, S, N = -58.5, -10.0, -13.5, 22.0
+    pillars(s, look, (W, S + 1.5), (W, N - 1.5), 17, .3, 4.8, .9, 'marble', at)
+    pillars(s, look, (W + 3, N), (E - 3, N), 16, .3, 4.8, .65, 'marble', at, gone=.15)
+    pillars(s, look, (W + 3, S), (E - 3, S), 16, .3, 4.8, .75, 'marble', at, gone=.1)
+    pillars(s, look, (E, S - 1), (E, N + 1), 13, .42, 7.4, .7, 'marble', at, gone=.1)
+    footings(s, look, [((W, S), (E, S), .22), ((E, S - 2), (E, N + 2), .3), ((E, N), (W, N), .22), ((W, N), (W, S), .22)], thick=1.3, wall='pale', at=at)
+    footings(s, look, [((W - 5, S - 5), (W - 5, N + 1), 1.5), ((W - 5, N + 1), (-47, N + 1), 1.2)], thick=.9, wall='old', at=at)                   # the back walls of the west and north walks
+    s.box(-8.6, -.4, -29, 32, FOOT, .12, 'old', 'marble', at)                                                                                       # the paved walk before the baths
+    B = lambda u0, u1, v0, v1, h, **m: hall_of(s, look, at, T, u0, u1, v0, v1, h, **m)
+    B(.3, 10.2, -3, 11.5, 7.6, holes={'w': [(.28, 0, 1.9, 3.8), (.72, 0, 1.9, 3.8)], 'e': [(.5, 0, 2.2, 4.2)]})                                    # the cold room behind the walk
+    B(.3, 11, 12.1, 27, 6.2, holes={'w': [(.5, 0, 1.8, 3.4)], 's': [(.5, 0, 1.6, 3.0)]}); B(.3, 11, -19, -3.6, 6.2, holes={'w': [(.5, 0, 1.8, 3.4)]})   # a sweating room on each side of it
+    B(10.8, 20, -3, 11.5, 7.0, holes={'e': [(.5, 0, 2.4, 4.4)], 'n': [(.5, 0, 1.6, 3.2)]})
+    B(20.6, 50, -6, 10.5, 8.6, broken=.3, holes={'s': [(.2, 0, 2.2, 4.0), (.62, 0, 2.2, 4.0)], 'n': [(.3, 2.6, 1.6, 2.6), (.7, 2.6, 1.6, 2.6)]})   # the hot hall in the middle
+    apse(s, 50.2, 2.25, 5.4, 6.4, at, 'old', dome=False)
+    B(14, 50, 11.1, 24, 6.4, holes={'n': [(.25, 0, 2.0, 3.6), (.75, 0, 2.0, 3.6)], 'w': [(.5, 0, 1.8, 3.4)]})                                       # the north hall
+    for u in (31, 39, 47): broken(s, look, (u, 24.4), (u, 37), 5.2, 8.0, (), 1.5, 'old', at, ends=(7.6, 3.0))                                     # three wall stumps north of it
+    B(11.6, 46, -22, -6.6, 7.4, holes={'s': [(.2, 0, 2.0, 3.6), (.5, 2.4, 1.6, 2.4), (.8, 0, 2.0, 3.6)], 'e': [(.5, 0, 2.2, 4.0)]})                # the south hall
+    broken(s, look, (12.6, -13.2), (45, -13.2), 3.0, 6.2, [opening(8, 0, 2.2, 3.8, 'round'), opening(22, 0, 2.2, 3.8, 'round')], 1.0, 'old', at)
+    B(50.8, 64, -22, 24, 2.6, broken=.6, thick=.9)                                                                                                  # the stoke rooms in the east: low walls
+    B(-8.6, 1.4, 32.6, 41, 3.2, broken=.5, thick=.9); B(-10, -.3, -38, -29.6, 3.0, broken=.5, thick=.9)                                             # a room with a pool at each end of the walk
+    footings(s, look, [((-45, 28), (-10, 28)), ((-45, 39), (-10, 39)), ((-45, 28), (-45, 39)), ((-36, 28), (-36, 39)), ((-27, 28), (-27, 39)), ((-18, 28), (-18, 39)), ((-10, 28), (-10, 39))], (1.4, 2.8), .8, 'old', at)   # rooms north of the yard
+    footings(s, look, [((-48, -20), (-12, -20)), ((-48, -32), (-12, -32)), ((-48, -20), (-48, -32)), ((-40, -20), (-40, -32)), ((-31, -20), (-31, -32)), ((-22, -20), (-22, -32)), ((-12, -20), (-12, -32))], (1.2, 2.4), .8, 'old', at)   # and south of it
+    s.turned([(9.2, FOOT), (9.2, 1.7), (8.5, 1.7), (8.5, .2)], -56, -27, 'old', 10, at, start=170, sweep=190)                                       # the half-round latrine
+    for a in range(190, 360, 28): s.turned([(.3, -2), (.28, look.r.uniform(.5, 2.6))], -56 + 5.4 * math.cos(math.radians(a)), -27 + 5.4 * math.sin(math.radians(a)), 'marble', 6, at)
+    return s
+
+
+# The theatre of Salamis. Counted from above and on two photos (from the stage and along the seats): a half circle on level ground, held by walls at both ends; the lower
+# rows of pale stone were laid again (Wikipedia: 18 rows; four steps are drawn for them), above them the rubble that the lost rows lay on (three steps are drawn); stairways
+# between the wedges; of the stage building only the foot is left. No arches stand.
+def salamis_theatre():
+    s, look, at = theatre('salamis-theatre', (-6.0, 4.0), -44.5, 13.8, 7, 34.3, run=2.2, rise=1.25, stairs=(3, 7, 11, 15, 18, 22, 26), walk=1.8, rim=.5, edge=6.0, stage=(8.0, 21.0, 1.0), stone='salamis', rough=3, back='rubble')
+    footings(s, look, [((-14.5, -24), (-14.5, 24), 1.6), ((-14.5, -24), (-8.6, -24)), ((-14.5, 24), (-8.6, 24)), ((-14.5, -8), (-8.6, -8)), ((-14.5, 8), (-8.6, 8))], (.8, 1.8), .9, 'old', at)       # what is left of the wall behind the stage
+    return s
+
+
+# The stadium and amphitheatre of Salamis. From above almost nothing shows but scrub: a long hollow between two low banks, and one line of stone, about 40 m long, on its north
+# side near the east end. No photo that surely shows it was found. Drawn: the two banks as earth, three steps of seats where the stone shows. Nothing else stands.
+def salamis_amphitheatre():
+    lay = Lay(OSM['salamis-amphitheatre']['o'][0]); s, look = start('salamis-amphitheatre', stone='salamis'); at, L, W = lay.at, lay.long / 2, lay.wide / 2
+    for sign in (-1, 1):
+        line = [(-L, 0), (-L + 6, 1.2), (L - 6, 1.2), (L, 0)]; n = 12; top = [(-L + 2 * L * i / n, (0 if i in (0, n) else look.r.uniform(1.1, 2.1))) for i in range(n + 1)]
+        for (ua, za), (ub, zb) in zip(top, top[1:]):                                                                                                  # a bank: up from outside, down into the hollow
+            ridge, out_, in_ = sign * (W - 5.5), sign * W, sign * (W - 10.5)
+            s.face([at(ua, out_, -1.5), at(ub, out_, -1.5), at(ub, ridge, zb), at(ua, ridge, za)][::sign], 'earth'); s.face([at(ua, ridge, za), at(ub, ridge, zb), at(ub, in_, -1.5), at(ua, in_, -1.5)][::sign], 'earth')
+    for k in range(3): s.box(30, 72, W - 10.5 + k * 1.3, W - 10.5 + (k + 1) * 1.3 + (2.5 if k == 2 else 0), FOOT, .5 + k * .55, 'pale', at=at)       # the seats that show
+    for u in (30, 72): s.face([at(u, W - 10.5, .5), at(u, W - 5.3, 2.1), at(u, W - 5.3, -1.5), at(u, W - 10.5, -1.5)][::(1 if u > 50 else -1)], 'rubble')
+    return s
+
+
+# The agora of Salamis and the temple of Zeus. From above: a long field of scrub with a line of stone along each long side, where the columns stood; stumps show along the
+# west side. One photo shows the temple: a high platform of large blocks with wide steps. Drawn: the two lines, stumps of columns (not counted: one place in two is left
+# empty), and the platform at the south end, in the same file (its outline in OpenStreetMap is `salamis-agora-2`).
+def salamis_agora():
+    lay = Lay(OSM['salamis-agora']['o'][0]); s, look = start('salamis-agora', stone='salamis'); at, L, W = lay.at, lay.long / 2, lay.wide / 2
+    for sign in (-1, 1):
+        v = sign * (W - 4.5); footings(s, look, [((-L + 2, v), (L - 2, v), .35)], thick=1.5, wall='pale', at=at); pillars(s, look, (-L + 4, v), (L - 4, v), 44, .6, 8, 0, 'old', at, gone=.5, low=(.4, 2.4), corners=7)
+        footings(s, look, [((-L + 2, sign * W), (-L / 3, sign * W)), ((L / 4, sign * W), (L - 2, sign * W))], (.4, .9), 1.0, 'rubble', at)             # pieces of the back walls of the two walks
+    footings(s, look, [((-L, -W), (-L, W), .6)], thick=1.2, wall='rubble', at=at)
+    salamis_temple(s, look)
+    return s
+
+
+def salamis_temple(s, look):
+    """The platform of the temple of Zeus, into the file of the agora: it stands at the south end, 125 m from the anchor, on ground that is level."""
+    e, n = apart('salamis-agora-2', 'salamis-agora'); lay = Lay(OSM['salamis-agora-2']['o'][0]); at = Frame(e + 2.5, n + 1.5, lay.turn + 90)        # u runs from the steps in the north to the back
+    s.box(-14, 14, -11, 11, FOOT, 2.4, 'pale', 'terrace', at); steps(s, (-18, 8), (-18, -8), 3.98, 2.4, 6, 'pale', at)                                # 28 by 22 m: the measure of the source
+    footings(s, look, [((-1, -8), (12.5, -8)), ((12.5, -8), (12.5, 8)), ((12.5, 8), (-1, 8)), ((-1, -8), (-1, 8), 2.8)], (2.9, 3.6), 1.1, 'pale', at, foot=2.3)   # the foot of the room of the god
+    for z_, v in ((2.4, -9.5), (2.4, 9.5)): s.turned([(.55, 2.3), (.55, 2.4 + look.r.uniform(.4, 1.0))], -11, v, 'old', 7, at)
+
+
+LANDMARKS.update({'salamis-gymnasium': salamis_gymnasium, 'salamis-theatre': salamis_theatre, 'salamis-amphitheatre': salamis_amphitheatre, 'salamis-agora': salamis_agora})
+SALAMIS_TOPOS = 'https://topostext.org/place/352339PSal'                                                # the text of the Princeton Encyclopedia of Classical Sites
+SALAMIS_QUAKE = 'https://deadseaquake.info/EarthquakeCatalogOfTheDeadSea/Sites/Archaeo/Salamis.html'
+SALAMIS_VISIT = 'https://www.visitncy.com/discover/salamis-ruins/'
+SOLI_LEFKE = 'https://lefkebelediyesi.com/en/gezilecek-yerler/soli-antik-kenti/'                              # the municipality of Lefka / Lefke
+PAPHOS_DOA = 'https://www.culture.gov.cy/dmculture/DA/DA.NSF/All/59FFC9310818070EC225719B003A2EB8?OpenDocument'  # the Department of Antiquities on Nea Paphos
+INFO.update({
+    'salamis-gymnasium': ('Gymnasium of Salamis', 'Γυμνάσιο Σαλαμίνας', 'Salamis Gymnasionu', 'Ruin of the Roman gymnasium and its baths: a yard with marble columns on four sides, and roofless halls east of it', 8.6,
+                          'Outline 130 by 82 m (OpenStreetMap)', 'all heights (columns of the yard 4.8 m, those of the east walk 7.4 m, the walls of the baths 6 to 8.6 m); the yard, about 48 by 35 m, and the place of every hall, read from above; how many columns stand (about 17, 10, 12 and 8 by their shadows) and which are stumps; the arches in the walls; the low rooms north and south of the yard. Pools, statues and the mosaics in the niches are left out', SALAMIS_TOPOS),
+    'salamis-theatre': ('Theatre of Salamis', 'Θέατρο Σαλαμίνας', 'Salamis Tiyatrosu', 'Roman theatre on level ground: the lower rows of seats were laid again, the rubble of the upper ones rises behind them', 9.8,
+                        'The outline is a half circle of 34 m radius round an orchestra of 14 m (OpenStreetMap)', 'the height (9.8 m) and the height of the walls at both ends; how far up the seats were laid again; the stairways; the foot of the stage. Every third row of seats is drawn, the others are painted on', SALAMIS_TOPOS),
+    'salamis-amphitheatre': ('Stadium and Amphitheatre of Salamis', 'Στάδιο και Αμφιθέατρο Σαλαμίνας', 'Salamis Stadyumu ve Amfitiyatrosu', 'A long hollow between the gymnasium and the theatre, overgrown: two low banks and a few rows of stone', 2.1,
+                             'Outline 162 by 34 m (OpenStreetMap)', 'nearly all of it: the two banks and their height (1 to 2 m), and the three steps of seats, about 40 m long, where stone shows from above on the north side (the source speaks of eight rows there). No photo of it was found', SALAMIS_QUAKE),
+    'salamis-agora': ('Agora of Salamis', 'Αγορά Σαλαμίνας', 'Salamis Agorası', 'The long market place of the Roman city: two lines of column stumps, and the platform of the temple of Zeus at its south end', 3.4,
+                      'Outline of the market place 200 by 44 m, of the temple 44 by 47 m (OpenStreetMap)', 'the stumps of the columns: their number, their places and their heights (0.4 to 2.4 m, on the platform up to 3.4 m); the platform of the temple, drawn 28 by 22 m as the source gives it and 2.4 m high (from above it looks smaller, about 22 by 16 m), and its steps, from one photo. A column that may stand in the market place was not found from above and is left out', SALAMIS_TOPOS),
+})
+VIEWS.update({'salamis-gymnasium': ((-.6, -.85, .6), (.75, .7, .6)), 'salamis-theatre': ((-.8, .7, .8), (.9, -.5, .8)), 'salamis-amphitheatre': ((.3, -.95, .35), (-.5, .9, .35)), 'salamis-agora': ((-.9, -.45, .3), (.9, .4, .3))})
+HIDE.update({'salamis-agora': [part('salamis-agora-2', 'salamis-agora')]})
+
+
+# The House of Eustolios at Kourion. Counted from above and on three photos from inside: one large pale roof in two long bands with a strip of glass between them, on
+# red-brown frames; under it low walls, floors with mosaics, and raised walks for visitors with red rails. No walls close the sides.
+def kourion_eustolios():
+    s, look, lay = shelter(OSM['kourion-eustolios']['o'][0], 'kourion-eustolios', 5.2, posts=6.5, roof='roofing', frame='rust', pitch=.1, stone='kourion'); at = Frame(0, 0, -24.5)
+    footings(s, look, [((-24, -6), (24, -6)), ((-24, 6), (-8, 6)), ((-8, -18), (-8, 22)), ((8, -20), (8, 14)), ((-8, 14), (24, 14)), ((-24, -6), (-24, 6)), ((8, 2), (26, 2)), ((18, -20), (18, 2))], (.5, 1.4), .7, 'pale', at)
+    s.box(-6.5, 6.5, -4.5, 4.5, FOOT, .12, 'pale', 'mosaic', at); s.box(9.5, 16.5, 4, 12, FOOT, .12, 'pale', 'mosaic', at)
+    for p, q in (((-26, -14), (26, -14)), ((26, -14), (26, 18))): footings(s, look, [(p, q, 1.5)], thick=1.6, wall='rust', at=at, foot=1.2)   # the raised walk
+    return s
+
+
+# The bishop's basilica of Kourion. Counted from above and on four photos: floors and low walls; two rows of column feet along the nave; two columns were put up again;
+# the apse at the east end is a low curve. The outline in OpenStreetMap (30 by 17 m) is the nave and its aisles only: the baptistery and the yards north-west of it are not in the model.
+def kourion_basilica():
+    lay = Lay(OSM['kourion-basilica']['o'][0], u='e', along=True); s, look = start('kourion-basilica', stone='kourion'); at, L, W = lay.at, lay.long / 2, lay.wide / 2
+    footings(s, look, [((-L, -W), (L - 3, -W)), ((-L, W), (L - 3, W)), ((-L, -W), (-L, W), .7), ((L - 3, -W), (L - 3, -3.6)), ((L - 3, W), (L - 3, 3.6))], (.6, 1.5), .9, 'pale', at)
+    s.turned([(3.9, FOOT), (3.9, 1.3), (3.2, 1.3), (3.2, .1)], L - 3.4, 0, 'pale', 8, at, start=-90, sweep=180)
+    for sign in (-1, 1):
+        footings(s, look, [((-L + 1, sign * 3.6), (L - 3, sign * 3.6), .3)], thick=.9, wall='pale', at=at)
+        pillars(s, look, (-L + 3, sign * 3.6), (L - 5, sign * 3.6), 10, .3, 4.2, .0, 'granite', at, gone=.3, low=(.3, 1.2))
+    for u, v in ((L - 7.5, 3.6), (L - 10.5, -3.6)): pillars(s, look, (u, v), (u, v), 1, .32, 4.2, 1, 'granite', at)
+    s.box(-L + 1, L - 4, -3.0, 3.0, FOOT, .08, 'pale', 'terrace', at)
+    return s
+
+
+# The agora of Kourion. OpenStreetMap has a point only, so everything is placed by eye from above: an open square; along its south-east side two long parallel lines, taken for the
+# foot of a walk with columns and its back wall; north-east of the square a block of rooms with walls that throw shadows, taken for the baths and the water house; a short row
+# of columns north-east of them. Which room is which could not be told. Two photos of the site show low walls and a few standing columns, no arches, no roofs.
+AGORA = Frame(0, 0, 25.9)
+def kourion_agora():
+    s, look = start('kourion-agora', stone='kourion'); at = AGORA
+    footings(s, look, [((-12, -17), (20, -17), .3), ((-12, -20.5), (20, -20.5), 1.3)], thick=1.0, wall='pale', at=at)
+    pillars(s, look, (-11, -17), (19, -17), 14, .32, 4.4, .45, 'marble', at, gone=.2, low=(.3, 1.4))
+    for v in (8, 13, 18, 23, 28, 33): footings(s, look, [((5, v), (22, v))], (1.2, 3.0), .9, 'pale', at)
+    footings(s, look, [((5, 8), (5, 40)), ((22, 8), (22, 33)), ((13.5, 8), (13.5, 28)), ((5, 40), (16, 40)), ((-3, 20), (5, 20)), ((-3, 20), (-3, 33)), ((-3, 33), (5, 33))], (1.4, 3.2), .9, 'pale', at)
+    s.turned([(3.4, FOOT), (3.4, 2.4), (2.8, 2.4), (2.8, .2)], 22, 20.5, 'pale', 8, at, start=-90, sweep=180)                                    # a round end towards the north-east
+    pillars(s, look, (18, 32.5), (30, 32.5), 6, .28, 3.6, .8, 'marble', at)
+    footings(s, look, [((-30, 0), (-30, 38), .5), ((-30, 38), (-6, 38), .5), ((-30, 0), (-14, 0), .5)], thick=.8, wall='pale', at=at)             # the edges of the square
+    return s
+
+
+# The stadium of Kourion. Counted on six photos and from above: a track about 20 m wide inside a long ring of large blocks, round at the west end, with a gap in the middle of
+# each long side; the ring is low (one to three courses); on one stretch seven rows of seats were built up again. Where that stretch is could not be read from above.
+def kourion_stadium():
+    s, look = start('kourion-stadium', stone='kourion'); ring = anticlockwise(OSM['kourion-stadium']['o'][0]); lay = Lay(ring); at = lay.at
+    s.prism(ring, FOOT, 1.3, 'pale', holes=[inset(ring, 2.6)]); s.prism(inset(ring, 2.62), FOOT, .75, 'pale', holes=[inset(ring, 5.4)]); s.prism(inset(ring, 5.42), FOOT, .3, 'pale', holes=[inset(ring, 6.6)])
+    w = lay.wide / 2; steps(s, (16, w - .4), (-6, w - .4), -5.2, 2.9, 7, 'pale', at)
+    return s
+
+
+# The temple of Apollo Hylates. Counted on three photos from the front and the side, and from above: a platform with a flight of steps as wide as its front, which looks
+# south-south-west; of four columns in the front the two on the left stand again, with their beam and a corner of the gable over them; the wall of the room behind them
+# stands high on that side and low on the others. No roof.
+def apollo_hylates():
+    lay = Lay(OSM['apollo-hylates-temple']['o'][0], u='s', along=True); s, look = start('apollo-hylates-temple', stone='kourion'); at = lay.at; P = 1.7; a, b, w = -6.6, 4.2, 4.1     # u runs from the back to the front
+    s.box(a, b, -w, w, FOOT, P, 'pale', 'terrace', at); steps(s, (b + 3.6, -w), (b + 3.6, w), 3.58, P, 8, 'pale', at)
+    side = 1 if lay.corner('w')[1] > 0 else -1                                                                                                     # the side that looks west: the one that stands high
+    H = 5.6
+    for i, v in enumerate(row(-w + .2, w - .2, 4)):
+        up = (v * side > 0); s.turned([(.36, P), (.31, P + (H if up else look.r.uniform(.3, .9)) * .9)] + ([(.5, P + H * .97), (.5, P + H)] if up else []), b - .7, v, 'pale', 8, at)
+    v0, v1 = sorted((side * .7, side * (w - .02)))
+    s.box(b - 1.15, b - .25, v0, v1, P + H, P + H + .8, 'pale', at=at, floor=True)                                                                 # the beam, and the corner of the gable on it
+    s.prism([(v0, P + H + .8), (v1, P + H + .8), (v0 if side > 0 else v1, P + H + 1.9)], b - 1.1, b - .3, 'pale', at=lambda v, z, u: at(u, v, z), floor=True)
+    broken(s, look, (b - 2.6, side * (w - .1)), (a + .1, side * (w - .1)), 2.2, H + .6, (), .7, 'pale', at, ends=(H + .7, 1.6), foot=P - .05) if side < 0 else broken(s, look, (a + .1, side * (w - .1)), (b - 2.6, side * (w - .1)), 2.2, H + .6, (), .7, 'pale', at, ends=(1.6, H + .7), foot=P - .05)
+    footings(s, look, [((a + .5, -side * (w - .5)), (b - 2.6, -side * (w - .5))), ((a + .5, -w + .5), (a + .5, w - .5)), ((b - 2.6, -w + .5), (b - 2.6, -1.0), P + 2.2), ((b - 2.6, 1.0), (b - 2.6, w - .5), P + 1.4)], (P + .6, P + 1.6), .7, 'pale', at, foot=P - .05)
+    return s
+
+
+LANDMARKS.update({'kourion-eustolios': kourion_eustolios, 'kourion-basilica': kourion_basilica, 'kourion-agora': kourion_agora, 'kourion-stadium': kourion_stadium, 'apollo-hylates-temple': apollo_hylates})
+KOURION_DOA = 'https://www.culture.gov.cy/dmculture/da/da.nsf/All/CB2E60AEDED0A248C225719B0038B505'             # the page of the Department of Antiquities on Kourion
+INFO.update({
+    'kourion-eustolios': ('House of Eustolios', 'Οικία Ευστολίου', 'Eustolios Evi', 'A large shelter over the mosaic floors of a late Roman house with its own baths', 7.5,
+                          'Outline of the roof 61 by 46 m (OpenStreetMap)', 'the height of the roof (5.2 m at its edge, 7.5 m in the middle) and its slope; the posts; the low walls, the two floors with mosaics and the raised walk under it, which only stand for what is there', KOURION_DOA),
+    'kourion-basilica': ('Basilica of Kourion', 'Βασιλική Κουρίου', 'Kourion Bazilikası', "Ruin of the bishop's church of Kourion: low walls, the feet of two rows of columns, the apse", 4.2,
+                         'Outline 30 by 17 m (OpenStreetMap): the nave and its aisles. The baptistery and the yards north-west of it are not in the model', 'all heights (walls 0.6 to 1.5 m, the two columns that stand 4.2 m); which columns stand and how many feet are left; the apse', KOURION_DOA),
+    'kourion-agora': ('Agora of Kourion', 'Αγορά Κουρίου', 'Kourion Agorası', 'The Roman market place with a row of columns, and the rooms of the baths and the water house (nymphaeum) beside it', 4.4,
+                      'A point only (OpenStreetMap). The model covers about 60 by 65 m round it', 'everything: the lines of walls and the rows of columns were placed by eye from above, their heights (walls 1.2 to 3.2 m, columns 3.6 and 4.4 m) are estimates, and which rooms are the baths and which the water house could not be told', KOURION_DOA),
+    'kourion-stadium': ('Stadium of Kourion', 'Στάδιο Κουρίου', 'Kourion Stadyumu', 'A long track inside a low ring of large stone blocks, round at its west end', 2.9,
+                        'Outline 246 by 34 m (OpenStreetMap)', 'the height of the ring (0.3 to 1.3 m in three steps); the seven rows of seats that were built up again, 22 m long and 2.9 m high: where they stand along the ring is a guess. The gaps in the middle of the long sides are left out', KOURION_DOA),
+    'apollo-hylates-temple': ('Temple of Apollo Hylates', 'Ναός του Απόλλωνα Υλάτη', 'Apollon Hylates Tapınağı', 'Small temple on a platform with steps; a corner of its front with two columns was put up again', 9.2,
+                              'Outline 16 by 12 m (OpenStreetMap). The platform in it is drawn 11 by 8 m', 'all heights (platform 1.7 m, columns 5.6 m, the corner of the gable 9.2 m); the eight steps; how much of the walls stands', KOURION_DOA),
+})
+VIEWS.update({'kourion-eustolios': ((.2, -1.0, .7), (-.7, .75, .7)), 'kourion-agora': ((.2, -1.0, .6), (-.8, .6, .6)), 'kourion-stadium': ((-.3, -.95, .3), (.9, .45, .3)), 'apollo-hylates-temple': ((-.75, -.8), (.9, -.1))})
+GROUND.update({'kourion-agora': [tuple(round(c, 1) for c in AGORA(u, v)[:2]) for u, v in ((-31, -22), (32, -22), (32, 42), (-31, 42))]})
+
+
+# The theatre of Soloi. Counted from above and on one photo from the west end: a half circle of seats in the slope of a hill, open to the north, to the sea; the rows
+# were rebuilt up to a walk (17 rows; six steps are drawn for them); stairways between the wedges; above the walk the slope goes on up to an outer wall; a low modern platform
+# stands where the stage was. The ground of the map is nearly level here, so a bank of earth is drawn behind the outer wall for the hill. Seen from above the theatre lies about 12 m north of its outline in OpenStreetMap: the model follows the outline.
+def soli_theatre():
+    s, look, at = theatre('soli-theatre', (1.4, 6.1), -105.5, 8.5, 6, 30.9, run=2.0, rise=1.2, stairs=(4, 9, 14, 15, 20, 25), walk=2.0, rim=1.0, edge=10.4, stage=(6.0, 15.0, .8), stone='soli', back='rubble', z=-1.0, bank='earth')
+    return s
+
+
+# The basilica of Soloi. Counted from above and on two photos from inside: one large white roof, a little higher along its middle, on posts, open on all sides; under it
+# low walls, the feet of two rows of columns, floors with mosaics, the apse at the east end, and raised walks for visitors.
+def soli_basilica():
+    s, look, lay = shelter(OSM['soli-basilica']['o'][0], 'soli-basilica', 6.0, posts=6.0, roof='roofing', frame='wood', pitch=.1, stone='soli'); at = Frame(0, 0, -31)
+    footings(s, look, [((-34, -12), (30, -12)), ((-34, 12), (30, 12)), ((-34, -12), (-34, 12)), ((30, -12), (30, -6)), ((30, 12), (30, 6)), ((-22, -12), (-22, 12), .6)], (.6, 1.6), .9, 'old', at)
+    s.turned([(6.2, FOOT), (6.2, 1.6), (5.5, 1.6), (5.5, .1)], 30, 0, 'old', 8, at, start=-90, sweep=180)
+    for sign in (-1, 1): pillars(s, look, (-19, sign * 5.5), (27, sign * 5.5), 6, .55, 4, 0, 'old', at, low=(.5, 1.3), corners=7)
+    s.box(-20, 28, -4.6, 4.6, FOOT, .1, 'old', 'mosaic', at); footings(s, look, [((-36, -15.5), (32, -15.5), 1.3)], thick=1.5, wall='wood', at=at, foot=1.0)
+    return s
+
+
+LANDMARKS.update({'soli-theatre': soli_theatre, 'soli-basilica': soli_basilica})
+INFO.update({
+    'soli-theatre': ('Theatre of Soloi', 'Θέατρο Σόλων', 'Soli Tiyatrosu', 'Roman theatre in the slope above the sea: the rows of seats were rebuilt up to the walk', 9.4,
+                     'The outline is a half circle of 31 m radius (OpenStreetMap)', 'all heights (the walk 7.7 m above the orchestra, the outer wall 10.4 m above it); the radius of the orchestra (8.5 m); the stairways; the foot of the stage. Every third row of seats is drawn, the others are painted on. The bank of earth behind the outer wall stands for the hill, which the ground of the map does not show. Seen from above the theatre lies about 12 m north of the outline: the model follows the outline', SOLI_LEFKE),
+    'soli-basilica': ('Basilica of Soloi', 'Βασιλική Σόλων', 'Soli Bazilikası', 'A large roof on posts over the mosaic floors and low walls of an early Christian basilica', 8.2,
+                      'Outline of the roof 77 by 44 m (OpenStreetMap)', 'the height of the roof (6 m at its edge, 8.2 m along the middle) and its posts; the low walls, the feet of the columns, the apse and the raised walk under it, which only stand for what is there', SOLI_LEFKE),
+})
+VIEWS.update({'soli-theatre': ((.3, .95, .8), (-.8, -.6, .8)), 'soli-basilica': ((-.2, -1.0, .7), (.8, .6, .7))})
+
+
+# Tomb 3 of the Tombs of the Kings. Counted on three photos and from above: a square yard cut down into the rock, open to the sky, about 4 by 5 m, with a walk round it under
+# the rock; three Doric columns on a side between corner piers carry a beam with a Doric frieze; doors to the burial rooms open in the back walls of the walk; steps lead
+# down from the west. The ground of the map has no holes, so the yard is drawn raised: its floor lies at ground level and the rock stands round it.
+def tombs_of_the_kings():
+    s, look = start('tombs-of-the-kings', stone='paphos'); at = Frame(-3.0, -.5, 0); H, B = 3.4, 2.6; cu, cv, wu, wv = 2.2, 2.7, 4.6, 5.1                 # the yard and the walk round it, as half widths
+    yard = [(-cu, -cv), (cu, -cv), (cu, cv), (-cu, cv)]; walk = [(-wu, -wv), (wu, -wv), (wu, wv), (-wu, wv)]; rock = [(-wu - 1.6, -wv - 1.6), (wu + 1.6, -wv - 1.6), (wu + 1.6, wv + 1.6), (-wu - 1.6, wv + 1.6)]
+    s.prism(rock, FOOT, H, 'rock', holes=[walk], at=at); s.prism(walk, B, H, 'rock', holes=[yard], at=at, floor=True); s.filled(walk, [], lambda x, y: at(x, y, .06), 'rock')
+    for i in range(4):
+        p, q = yard[i], yard[(i + 1) % 4]; s.box(p[0] - .28, p[0] + .28, p[1] - .28, p[1] + .28, .06, B, 'rock', at=at)
+        for t in (.25, .5, .75): s.turned([(.27, .06), (.22, B - .16), (.33, B - .08), (.33, B)], p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, 'rock', 8, at)
+        a, b = walk[i], walk[(i + 1) % 4]; panes(s, b, a, [opening(math.dist(a, b) * t, .06, .8, 1.5, 'flat') for t in (.3, .7)], at, 'pane', out=.03)
+    panes(s, (-wu - 1.6, 1.0), (-wu - 1.6, -1.0), [opening(1.0, .06, 1.4, 2.2, 'flat')], at, 'pane')                                                       # the way in, where the steps come down
+    return s
+
+
+# Saranta Kolones. Counted on four photos and a plan shown at the site, and from above: an inner castle round a square yard with a square tower at each corner and a horseshoe
+# tower with the gate on the east side; an outer wall with round towers at its corners and towers on its sides, in a ditch; the walls stand a few metres high; inside,
+# heavy piers, and two round arches that still stand between them; grey granite columns lie about. No roof, no floor above the ground.
+def saranta_kolones():
+    s, look = start('saranta-kolones', stone='paphos'); T = -6.3; at = Frame(-.5, 2.0, T); ring = OSM['saranta-kolones']['o'][0]
+    corners = [(-36.9, -30.1), (23.9, -36.9), (31.3, 30.1), (-29.4, 36.8)]
+    for i in range(4): p, q = corners[i], corners[(i + 1) % 4]; broken(s, look, p, q, 1.6, 3.2, (), 2.2, 'old', every=5); round_tower(s, *p, 3.5, 3.6, wall='old', teeth=False, foot=FOOT)
+    for (u, v, w) in ((-41, 2, 5), (41, -4, 6), (0, -41, 4), (0, 39, 4)): x, y, _ = at(u, v); room(s, look, Frame(x, y, T), w * 2, w * 2, 3.4, wall='old', thick=1.4, foot=FOOT, broken=.5)   # the towers on the sides of the outer wall
+    R = 17.5
+    for side, (p, q) in zip('senw', (((-R, -R), (R, -R)), ((R, -R), (R, R)), ((R, R), (-R, R)), ((-R, R), (-R, -R)))):
+        broken(s, look, p, q, 2.2, 4.6, [opening(R, 0, 2.6, 3.6, 'round')] if side == 'e' else (), 3.0, 'old', at, every=4)
+    for su in (-1, 1):
+        for sv in (-1, 1): x, y, _ = at(su * (R + 1.5), sv * (R + 1.5)); room(s, look, Frame(x, y, T), 8, 8, 5.2, wall='old', thick=1.6, foot=FOOT, broken=.4)
+    s.turned([(5.2, FOOT), (5.2, 4.4), (3.6, 4.4), (3.6, .1)], R + 1.5, 0, 'old', 10, at, start=-90, sweep=180)                                           # the horseshoe tower of the gate
+    piers = [(u, v) for u in (-10.5, -3.5, 3.5, 10.5) for v in (-8, 8)]
+    for u, v in piers: s.box(u - 1.3, u + 1.3, v - 1.3, v + 1.3, FOOT, look.r.uniform(2.4, 4.6), 'old', at=at)
+    arch = lambda n, high, wide, tall: ([(0, FOOT), (n, FOOT), (n, high - .8), (n * .7, high), (n * .3, high), (0, high - .6)], [opening(n / 2, 0, wide, tall, 'round')])
+    for (p, q, high, wide, tall) in (((10.5, -9.3), (10.5, -1.0), 6.8, 4.6, 5.6), ((-11.8, 6.7), (-3.5 + 1.3, 6.7), 5.4, 4.4, 4.4)):                      # the two arches that still stand
+        outline, holes = arch(math.dist(p, q), high, wide, tall); s.slab(p, q, outline, 'old', 1.6, holes, at=at)
+    for u, v, a in ((-14, 0, 20), (5, 0, 70), (0, -13, 130), (13, 12, 40), (-6, 13, 100), (-24, -22, 10)):                                               # a few of the columns that gave it its name: they lie on the ground
+        x, y, _ = at(u, v); f = Frame(x, y, T + a); s.prism([(0, .0), (.42, .0), (.42, .84), (0, .84)], -2.2, 2.2, 'granite', at=lambda a_, z, d, f=f: f(d, a_ - .21, z - .3), floor=True)
+    return s
+
+
+LANDMARKS.update({'tombs-of-the-kings': tombs_of_the_kings, 'saranta-kolones': saranta_kolones})
+INFO.update({
+    'tombs-of-the-kings': ('Tombs of the Kings', 'Τάφοι των Βασιλέων', 'Kral Mezarları', 'Tomb 3: a yard with Doric columns, cut down into the rock. Drawn raised above the ground, because the ground of the map has no holes', 3.4,
+                           'The place of Tomb 3 (OpenStreetMap). The cutting measures about 11 by 11 m from above', 'the tomb lies below the ground: here its floor is at ground level and the rock round it stands 3.4 m high, so that the columns show. The yard (4.4 by 5.4 m), the walk round it, the height of the columns (2.6 m) and the doors in the back walls are read from photos and from above; three columns on a side between corner piers. The steps down are left out', WIKI + 'Tombs_of_the_Kings_(Paphos)'),
+    'saranta-kolones': ('Saranta Kolones Castle', 'Σαράντα Κολώνες', 'Saranta Kolones Kalesi', 'Ruin of a castle of two rings of walls at the harbour of Paphos; two arches still stand', 6.8,
+                        'Outline of the outer wall 84 by 74 m (OpenStreetMap). The yard measured 35 by 35 m, with a tower at each corner; the wall was three metres thick; the gate was in a horseshoe-shaped tower on the east side (Wikipedia)',
+                        'all heights (outer wall 1.6 to 3.6 m, inner walls 2.2 to 5.2 m, the higher arch 6.8 m); the place of the two arches and of the piers, by eye from above; the shape of the towers on the outer wall, drawn as plain squares and rounds; the columns on the ground. The ditch is not drawn: the ground of the map has no holes', WIKI + 'Saranta_Kolones'),
+})
+VIEWS.update({'tombs-of-the-kings': ((-.5, -.6, 1.1), (.6, .5, 1.1)), 'saranta-kolones': ((.9, -.5, .7), (-.7, .7, .7))})
+GROUND.update({'tombs-of-the-kings': [(-9.4, -7.4), (3.4, -7.4), (3.4, 6.4), (-9.4, 6.4)]})
+
+
+# ---------- task L7, the extras ----------
+# The basilica of Kampanopetra. Counted from above and on one photo: low walls of a long row of yards and a church between them, on a terrace above the sea; the feet of the
+# rows of columns; three apses at the east end of the church; a few columns were put up again in the yard at the sea. No walls stand higher than a person.
+def salamis_campanopetra():
+    lay = Lay(OSM['salamis-campanopetra']['o'][0]); s, look = start('salamis-campanopetra', stone='salamis'); at = Frame(0, 0, 10.5)
+    footings(s, look, [((-62, -13), (62, -13)), ((-62, 20), (62, 20)), ((-62, -13), (-62, 20)), ((62, -13), (62, 20)), ((-28, -13), (-28, 20)), ((-18, -13), (-18, 20), .5), ((27, -13), (27, -8)), ((27, 20), (27, 15))], (.6, 1.7), 1.0, 'old', at)
+    for v, r in ((3.5, 5.0), (-7, 2.8), (14, 2.8)): s.turned([(r, FOOT), (r, 1.5), (r - .7, 1.5), (r - .7, .1)], 27, v, 'old', 8, at, start=-90, sweep=180)
+    for v in (-2.5, 9.5): footings(s, look, [((-18, v), (27, v), .3)], thick=.9, wall='pale', at=at); pillars(s, look, (-16, v), (25, v), 12, .33, 4.2, .0, 'marble', at, gone=.3, low=(.3, 1.4))
+    for (p, q, n) in (((34, -8), (56, -8), 7), ((34, 15), (56, 15), 7), ((34, -8), (34, 15), 6), ((56, -8), (56, 15), 6)): pillars(s, look, p, q, n, .3, 4.2, .25, 'marble', at, gone=.4, low=(.3, 1.2))
+    for (p, q, n) in (((-58, -8), (-32, -8), 8), ((-58, 15), (-32, 15), 8)): pillars(s, look, p, q, n, .3, 4.2, 0, 'marble', at, gone=.5, low=(.3, 1.0))
+    return s
+
+
+# The basilica of Saint Epiphanios. Counted from above; no photo that surely shows it was found: a wide church of low walls with rows of broken columns along its nave, an apse
+# in the east, and along its south side a narrower part whose walls throw a longer shadow.
+def salamis_epiphanios():
+    lay = Lay(OSM['salamis-epiphanios']['o'][0]); s, look = start('salamis-epiphanios', stone='salamis'); at = Frame(0, 0, 18.5)
+    footings(s, look, [((-42, -16), (40, -16)), ((-42, 18), (40, 18)), ((-42, -16), (-42, 18)), ((40, 18), (40, 8)), ((40, -16), (40, -6)), ((-30, -16), (-30, 18), .6)], (.6, 1.6), 1.0, 'old', at)
+    footings(s, look, [((0, -16), (44, -16)), ((0, -10), (44, -10)), ((0, -16), (0, -10)), ((44, -16), (44, -10))], (1.8, 3.2), .9, 'old', at)                 # the later church in the south aisle
+    s.turned([(6.5, FOOT), (6.5, 1.8), (5.7, 1.8), (5.7, .1)], 40, 1, 'old', 8, at, start=-90, sweep=180)
+    for v in (-6.5, -3.5, 5.5, 8.5): pillars(s, look, (-28, v), (38, v), 14, .42, 4, 0, 'old', at, gone=.35, low=(.4, 1.9), corners=7)
+    return s
+
+
+# The odeon of Paphos. Counted on six photos and from above: a half circle of seats, open to the east; twelve rows were laid again (four steps are drawn for them), with
+# stairways between the wedges; walls of rough stone hold the two ends; of the stage only the foot is left.
+def paphos_odeon():
+    s, look, at = theatre('paphos-odeon', (4.8, .1), 180, 11.0, 4, 23.6, run=2.1, rise=1.2, stairs=(4, 9, 14, 15, 20, 25), walk=1.6, rim=.5, stage=(5.0, 14.0, .9), stone='paphos', back='rubble')
+    return s
+
+
+LANDMARKS.update({'salamis-campanopetra': salamis_campanopetra, 'salamis-epiphanios': salamis_epiphanios, 'paphos-odeon': paphos_odeon})
+INFO.update({
+    'salamis-campanopetra': ('Basilica of Kampanopetra', 'Βασιλική Καμπανόπετρας', 'Kampanopetra Bazilikası', 'Low walls of an early Christian basilica and its yards above the shore of Salamis, with a few columns put up again', 4.2,
+                             'Outline 127 by 47 m (OpenStreetMap)', 'all heights (walls 0.6 to 1.7 m, columns 4.2 m); the cross walls, the three apses and the rows of columns, placed by eye from above; which columns stand', SALAMIS_VISIT),
+    'salamis-epiphanios': ('Basilica of Saint Epiphanios', 'Βασιλική Αγίου Επιφανίου', 'Aziz Epiphanios Bazilikası', 'Low walls and rows of broken columns of the largest basilica of Salamis', 3.2,
+                           'Outline 97 by 46 m (OpenStreetMap)', 'all heights (walls 0.6 to 3.2 m, column stumps up to 1.9 m); the four rows of columns (the source speaks of three aisles on each side of the nave, which would be six rows), the apse and the narrower part in the south, placed by eye from above. No photo of it was found', SALAMIS_VISIT),
+    'paphos-odeon': ('Odeon of Paphos', 'Ωδείο Πάφου', 'Baf Odeonu', 'Small Roman theatre: a half circle of twelve rows of seats that were laid again', 5.8,
+                     'The outline is a half circle of 24 m radius (OpenStreetMap)', 'the height (5.8 m); the radius of the orchestra (11 m); the stairways; the foot of the stage. Every third row of seats is drawn, the others are painted on', PAPHOS_DOA),
+})
+VIEWS.update({'salamis-campanopetra': ((-.3, -.95, .4), (.8, .6, .4)), 'salamis-epiphanios': ((-.3, -.95, .5), (.8, .6, .5)), 'paphos-odeon': ((.9, -.4), (-.7, .7))})
 
 
 def world(name, ring):

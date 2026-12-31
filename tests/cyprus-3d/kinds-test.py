@@ -31,6 +31,8 @@ MADE = {
     'tower': ((160, 20), lambda name: kinds.tower(box(25, 21, 30), name, 37, 170, curved=2, belly=lambda t: .82 + .5 * t - .78 * t * t, slant=6, top=None)),
     'block': ((95, 30), lambda name: kinds.tower(bent(34, 20, -12), name, 24, 100, pattern='stagger', top='garden')),
     'watchtower': ((11, 5), lambda name: kinds.watchtower(box(7, 6, 10), name, 12, top='battlements')),
+    'theatre': ((7, 50), lambda name: kinds.theatre(name, (0, 0), 30, 9, 5, 28, stairs=(7, 15, 22), stage=(5, 12, .8), rough=1)[0]),
+    'shelter': ((5, 30), lambda name: kinds.shelter(bent(40, 24, 12), name, 5.0, posts=6.0)[0]),
     'castle': ((8, 20), lambda name: kinds.ruins(name, (0, 0), [(0, 0, 10, 16, 8, 6.5, {'holes': {'s': [(.5, 0, 1.5, 2.6)]}}), (12, 7, 10, 7, 7, 9, {'roof': 'terrace', 'teeth': True})], towers=[(-11, 2, 3.5, 9)])),
 }
 EYE = {'house': (.55, -.85), 'office': (.3, -.95)}                              # where the picture is taken from, if the south-west does not show the front

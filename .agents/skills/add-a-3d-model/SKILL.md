@@ -53,6 +53,12 @@ Most landmarks are one of a few kinds of building. Do not write a function with 
    ```
    Read the docstring of the kind for the rest. What a kind cannot say, add to the `Shape` it gives back (`s = church(...); s.box(...); return s`) or give the kind a new
    measure with a default that leaves the buildings that exist as they are. The parts are there to use: `minaret`, `bell_tower`, `oval`, `arcade`, `porch`, `face`, `panes`, `broken` (a wall of a ruin with an uneven upper edge), `apse` (a round or many-sided east end).
+   An ancient site is mostly low: `footings(s, look, lines)` draws the lines of walls that are left, each (from, to) or (from, to, height), `pillars(s, look, p, q, n, r, high, stand=.3)`
+   a row of columns of which only a part stands (the rest are stumps; `gone=` leaves some out, `beam=` lays a beam on those that stand), `steps(s, p, q, deep, high, n)` a flight of steps.
+   `theatre(name, centre, turn, orchestra, rows, outer, ...)` is a half bowl: it draws every third row of seats (give `rows` as that third) and paints the others, cuts `stairs`
+   between the wedges, and takes `z=` below zero where the bowl lies in a slope; it gives back `(shape, look, frame)`. `shelter(ring, name, high, posts=...)` is the roof on
+   posts over an excavation; it gives back `(shape, look, lay)`, and the floors and walls under it are yours to add. The buildings of one ancient city share one stone:
+   `start(name, stone='salamis')`, with `salamis`, `kourion`, `soli` and `paphos` so far; a new city gets its own name. See the functions of task L7 in `build.py`.
    A tower that is no box (it widens, curves, steps back, or its balconies differ from floor to floor) is built with `stack()`: it takes the outline of every floor and of
    its slab, and makes balconies as slabs, not as rails. `rounded()` gives an oval or a box with round corners, `even()` spreads the corners of a curved outline evenly,
    `out()` moves each side out by its own depth, `podium()` is the lower building at the foot, `moved()` shifts the outline of a second part. See the towers of task L4 in `build.py`.
