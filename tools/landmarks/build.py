@@ -1179,6 +1179,47 @@ def sultan_mahmud_library():
     for y in (-D / 4, D / 4): s.dome(u1 + (A - D) / 2, y, min(1.5, (A - D) / 2 - .2), low + .05, 1.0, 'lime', 10, 3, at)
     return s
 
+# Bandabulya, the municipal market (an extra of the list). Seen (Wikimedia Commons, six photos: three of the north gate, three of the inside; satellite): long halls
+# under tiles, side by side, north to south: a row of shops along the west wall, a hall beside it, a wider and higher hall in the middle with white walls of two
+# floors of shops and a wooden ceiling, a lower one in the east. A wing runs east from them, and lower roofs close the south end round a small yard. The gate in the
+# north is a screen of yellow stone with a stepped top, an eight-sided window in it and the year 1939 over the opening; beside it a low house with tall barred
+# windows. The outline in OpenStreetMap takes in a small domed house in the south: that is Aziziye Tekke, a model of its own, and is left out here.
+# OpenStreetMap marks three entrances: that one, one in a recess at the north-west corner and one in the south. Floors: 1 (two rows of shops inside the
+# middle hall). Domes: 0. Arches: 0 (the gates have flat lintels). Gates: 3, of which one was seen.
+def market_gate(s, at, wide, high, steps=0):
+    """A gate of stone with a flat lintel in front of a wall: u along the wall, v outwards. steps: so many steps up to the middle, as on the gate of 1939."""
+    w, pier, d0, d1 = wide / 2, 1.2, -.3, .45; top = high - .8 * steps - (.4 if steps else 0)
+    for a in (-w, w - pier): s.box(a, a + pier, d0, d1, FOOT, top - 1.5, 'stone', at=at)
+    s.box(-w, w, d0, d1, top - 1.5, top, 'stone', at=at)
+    for k in range(steps): s.box(-w + .85 * (k + 1), w - .85 * (k + 1), d0, d1, top + .8 * k, top + .8 * (k + 1), 'stone', at=at)
+    if steps: s.box(-w + .85 * steps + .7, w - .85 * steps - .7, d0, d1, top + .8 * steps, high, 'stone', at=at)
+    panes(s, (w - pier, .1), (-w + pier, .1), [opening(w - pier, 0, 2 * (w - pier), top - 1.5, 'flat')], at, 'window', out=0)
+    if steps: panes(s, (w, d1), (-w, d1), [arc(w, top + .8 * steps - .55, .5, 22.5, 382.5, 8)[:-1]], at, 'window')
+def bandabulya():
+    ring = anticlockwise(GROUND['bandabulya']); s, look = start('bandabulya', skin=768, lime='#f1ece0'); h, mid = 4.8, 6.9
+    base(s, ring); s.prism(ring, 0, h, 'stone', 'tiles')
+    W = Frame(0, 0, 96.8)                                                                              # u runs up the west wall, v to the west
+    s.gable(-49.5, 36, 38.7, 46.0, h, 1.5, 'tiles', 'stone', W, over=.2)                             # the row of shops along the west wall
+    s.gable(-35.5, 36, 27.0, 38.5, h, 2.3, 'tiles', 'stone', W, over=.2)                             # the west hall
+    C = Frame(-19.2, 12.8, 86.1)                                                                       # the middle hall: higher, with windows above the roofs beside it
+    s.box(-20, 20, -6.2, 6.2, h - .05, mid, 'lime', at=C); s.gable(-20, 20, -6.2, 6.2, mid, 2.4, 'tiles', 'lime', C, over=.3)
+    for side in 'sn':
+        p, q = edge(side, -20, 20, -6.2, 6.2); panes(s, p, q, [opening(x, h + .75, 1.5, 1.0, 'flat') for x in row(0, 40, 10)], C, [look.lit(.4) for _ in range(10)])
+    s.gable(-11.5, 11, -4.7, 4.7, h, 1.9, 'tiles', 'stone', Frame(-8.0, 18.4, 84), over=.2)        # the east hall
+    s.hip(-52.3, -22.6, 37.6, 50.8, h, 2.4, 'tiles', over=.2)                                         # across the north end
+    s.box(-20.9, -15.0, 33.5, 40.0, h - .05, h + .5, 'stone', 'terrace')
+    E = Frame(36.2, 2.2, 14.9); s.gable(-19.2, 19.2, -6.9, 6.9, h, 2.6, 'tiles', 'stone', E, over=.25)   # the wing to the east
+    s.hip(-3.4, 17.2, -8.8, 5.6, h, 2.4, 'tiles', over=.2)                                            # where the wing meets the halls
+    s.hip(-26.5, 17.2, -20.6, -9.0, h, 2.2, 'tiles', over=.2)                                         # the south end: across, and two wings round the small yard
+    s.hip(-26.5, -6.3, -37.6, -20.6, h, 2.6, 'tiles', over=.2)
+    s.gable(-8, 8.5, -4.2, 4.2, h, 1.7, 'tiles', 'stone', Frame(16.6, -25.6, -70.3), over=.2)
+    market_gate(s, Frame(-17.95, 40.15, -4.7), 7.4, 8.6, steps=3)                                     # the gate of 1939
+    market_gate(s, Frame(-42.9, 51.6, 4.4), 5.0, 5.6); market_gate(s, Frame(-23.0, -39.3, 185.3), 6.0, 5.6)
+    panes(s, (-1.5, 29.7), (-13.0, 32.5), [opening(x, 1.1, 2.0, 2.7, 'flat') for x in (2.4, 5.9, 9.4)], name='window')   # the low house beside the gate
+    for p, q in (((17.3, -10.4), (56.2, 0.1)), ((48.0, 13.4), (18.0, 4.7))):                          # the wing: small windows high up, as its hall has them inside
+        n = int(math.dist(p, q) // 4.2); panes(s, p, q, [opening(x, 3.0, 1.3, 1.0, 'flat') for x in row(0, math.dist(p, q), n)], name=[look.lit(.4) for _ in range(n)])
+    return s
+
 
 LANDMARKS = {'kolossi': kolossi, 'selimiye': selimiye, 'lala-mustafa': lala_mustafa, 'paphos-castle': paphos_castle, 'lazarus': lazarus, 'tekke': tekke, 'buyuk-han': buyuk_han, 'kyrenia-castle': kyrenia_castle, 'othello': othello, 'gsp-stadium': gsp_stadium,
              'famagusta-gate': famagusta_gate, 'venetian-column': venetian_column, 'paphos-lighthouse': paphos_lighthouse, 'kamares': kamares, 'kourion-theatre': kourion_theatre,
@@ -1195,7 +1236,7 @@ LANDMARKS = {'kolossi': kolossi, 'selimiye': selimiye, 'lala-mustafa': lala_must
              'buyuk-hamam': buyuk_hamam, 'eaved-house': eaved_house, 'lapidary-museum': lapidary_museum,
              'samanbahce-houses': samanbahce, 'law-courts': law_courts, 'evkaf-building': evkaf_building, 'land-registry': land_registry,
              'ombudsman-office': ombudsman_office, 'walled-city-museum': walled_city_museum, 'lusignan-house': lusignan_house, 'post-office-sarayonu': post_office,
-             'misirlizade-han': misirlizade_han, 'hukuk-dairesi': hukuk_dairesi, 'dervis-pasa-mansion': dervis_pasa, 'sultan-mahmud-library': sultan_mahmud_library}
+             'misirlizade-han': misirlizade_han, 'hukuk-dairesi': hukuk_dairesi, 'dervis-pasa-mansion': dervis_pasa, 'sultan-mahmud-library': sultan_mahmud_library, 'bandabulya': bandabulya}
 
 
 # ---------- what the page needs to know ----------
@@ -1332,6 +1373,8 @@ INFO = {  # name, Greek, Turkish, what it is, height in metres, what is known ab
                         'all heights (walls 6.9 m, roof 8.2 m, chimney 9.2 m); doors, windows and the wooden bay, from small photos in its source; the arches to the yard, by its length. The yard and what stands round it are not drawn', 'https://journal.iccaua.com/jiccaua/article/download/760/701/1562'),
     'hukuk-dairesi': ('Law Office (Attorney General)', 'Νομική Υπηρεσία', 'Hukuk Dairesi (Başsavcılık)', 'Four wings of two floors round a yard, beside the Law Courts; the tower with the door of the courts stands in the middle of its south front', 17.4, 'Outline 57 by 51 m, yard 33 by 27 m; the tower stands 3.7 m out and is 5.7 m wide (OpenStreetMap)',
                       'all heights (walls 8.6 m, roof 10.5 m, tower 13.2 m, flagpoles 17.4 m); the arcade and the verandah of the south front and the tower, from photos; the walls to the yard and the north, east and west fronts, which were not seen', 'https://tr.wikipedia.org/wiki/Mahkemeler_Binas%C4%B1'),
+    'bandabulya': ('Municipal Market (Bandabulya)', 'Δημοτική Αγορά (Παντοπούλειο)', 'Belediye Pazarı (Bandabulya)', 'Covered market of the 1930s at the end of the Arasta: long halls under tiles, and a stepped stone gate with the year 1939', 9.3, 'Outline 112 by 111 m (OpenStreetMap). It covers 4,500 square metres (Wikipedia)',
+                   'all heights (walls 4.8 m, middle hall 9.3 m, gate 8.6 m); how the roofs lie, read from the satellite picture to about two metres, and simpler than they are; that the middle hall is higher and has windows above the roofs beside it; the north gate, from photos; the two other gates, which OpenStreetMap marks and no photo showed; which of the three entrances is the gate of 1939 is assumed. The outer walls were not seen and are drawn blank', 'https://tr.wikipedia.org/wiki/Bandabuliya_(Lefko%C5%9Fa)'),
     'dervis-pasa-mansion': ('Dervish Pasha Mansion', 'Αρχοντικό Ντερβίς Πασά', 'Derviş Paşa Konağı', 'Ottoman mansion of two floors with a large inner yard, an ethnographic museum since 1988', 9.3, 'Outline 14 by 9 m (OpenStreetMap). Two floors, the lower of stone and the upper of adobe (Wikipedia)',
                             'all heights (walls 7 m, roof 8.3 m, chimney 9.3 m); how far the upper floor stands out, its windows and the door, from photos; the arches to the yard, by its length. The wings round the yard are not in this outline and are not drawn', WIKI + 'Dervish_Pasha_Mansion'),
     'sultan-mahmud-library': ('Sultan Mahmud Library', 'Βιβλιοθήκη Σουλτάνου Μαχμούτ', 'Sultan II. Mahmut Kütüphanesi', 'Small domed library of 1829 east of Selimiye Mosque', 9.6, 'Outline 12 by 8 m (OpenStreetMap)',
@@ -1352,12 +1395,14 @@ VIEWS = {  # where Blender's two pictures are taken from, if south-west and nort
     'buyuk-hamam': ((.6, .85), (-.7, -.75)), 'eaved-house': ((.85, .6), (-.8, .5)), 'lapidary-museum': ((-.5, -.9), (.6, .85)),
     'samanbahce-houses': ((-.5, -.9, .55), (.7, .75, .55)), 'law-courts': ((.5, -.9), (-.7, .75)), 'evkaf-building': ((.9, -.4), (-.8, .6)), 'land-registry': ((.3, -.95), (-.6, .8)),
     'ombudsman-office': ((.4, .9), (-.6, -.8)), 'walled-city-museum': ((.9, -.4), (-.8, .6)), 'lusignan-house': ((-.9, -.4), (.85, .5)), 'post-office-sarayonu': ((.3, .95), (-.7, -.7)),
-    'misirlizade-han': ((.9, -.45), (-.85, .5)), 'hukuk-dairesi': ((.25, -.95), (-.7, .7)), 'dervis-pasa-mansion': ((.3, -.95), (-.5, .9)), 'sultan-mahmud-library': ((.8, -.6), (-.7, .7)),
+    'misirlizade-han': ((.9, -.45), (-.85, .5)), 'hukuk-dairesi': ((.25, -.95), (-.7, .7)), 'dervis-pasa-mansion': ((.3, -.95), (-.5, .9)), 'sultan-mahmud-library': ((.8, -.6), (-.7, .7)), 'bandabulya': ((.15, 1.0), (-.6, -.8)),
 }
 HIDE = {'gsp-stadium': [[(-150, -64), (-150, 24), (-60, 24), (-52, -64)]], 'omeriye-mosque': OSM['omeriye-mosque']['o'][1:],
         'sarayonu-mosque': [[(x + (OSM['sarayonu-yard']['at'][0] - OSM['sarayonu-mosque']['at'][0]) * 111319.49 * math.cos(math.radians(35.1776)), y + (OSM['sarayonu-yard']['at'][1] - OSM['sarayonu-mosque']['at'][1]) * 111319.49) for x, y in OSM['sarayonu-yard']['o'][0]]]}   # the yard before its porch, which OpenStreetMap maps as the mosque (way/399320051) and the map draws as a house               # more buildings that a model stands for, besides its own outline
 GROUND = {'aziziye-tekke': [tuple(round(c, 1) for c in AZIZIYE(u, v)[:2]) for u, v in ((-6.4, -3.2), (4.2, -3.2), (4.2, 6.6), (-6.4, 6.6))],
-          'samanbahce-houses': saman_ground()}   # the ground of a model that is a point in OpenStreetMap: our own estimate, a plain rectangle
+          'samanbahce-houses': saman_ground(),
+          # the outline of the market in OpenStreetMap takes in the small domed house in the south: that is Aziziye Tekke, which stands as a model of its own
+          'bandabulya': [p for p in OSM['bandabulya']['o'][0] if p not in ((6.8, -21.3), (9.0, -29.9), (1.0, -30.8), (-1.3, -21.4))]}   # the ground of a model that is a point in OpenStreetMap: our own estimate, a plain rectangle
 WALLS = {  # the ring, how high it is drawn, how thick, the places where a street passes (metres from the anchor, half its width), and the texts
     'nicosia-walls': (7.0, 15, [(-664, -205, 11), (-655, -224, 5), (-528, 424, 22), (-459, -519, 24), (-197, 649, 7), (-181, 655, 7), (55, -696, 11), (188, 652, 9), (405, -569, 8), (526, 435, 7), (700, -12, 12), (418, -562, 5), (-430, -540, 3), (329, 618, 3), (692, 60, 3)],
                       ('City walls of Nicosia', 'Ενετικά τείχη Λευκωσίας', 'Lefkoşa Surları', 'Venetian walls with eleven bastions', 'Height 12 m from the bottom of the moat', 'the thickness. The ground of the map has no moat, so only the upper 7 m are drawn', WIKI + 'Venetian_walls_of_Nicosia')),
