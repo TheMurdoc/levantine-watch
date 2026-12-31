@@ -707,13 +707,14 @@ def rounded(long, wide, corners=12, power=2.0, turn=0.0):
     return [(long / 2 * abs(math.cos(a)) ** e * sign(math.cos(a)), wide / 2 * abs(math.sin(a)) ** e * sign(math.sin(a))) for a in (math.tau * (k + .5) / corners + turn for k in range(corners))]
 
 
-def stack(s, look, at, plan, floors, z0, fh, edge=None, lit=.45, solid=None, chunk=1, open=(), roof='terrace', rail=.85, under=.25, slab='slabs', lid=None):
+def stack(s, look, at, plan, floors, z0, fh, edge=None, lit=.25, solid=None, chunk=1, open=(), roof='terrace', rail=.85, under=.25, slab='slabs', lid=None):
     """The floors of a tower, one above the other, for a tower that is no straight box: plan(k) is the outline of the glass of floor k (0 is the lowest; always the same
     number of corners, anticlockwise), edge(k) the outline of its slab with the balconies (left out: the plan and 14 cm). The slab shows as a white edge as high as its
     rail; the glass leans from that edge to the foot of the next slab, so that no gap shows from above. open: the floors (a set, or a function of k) that have a real
     terrace instead: there the glass stands upright on the plan and the slab is a floor. solid(k, i): the name of a surface where side i of floor k is a wall and no
     glass. slab: the surface of the edges, or a function of k. chunk: how many floors one piece of glass stands for, to save triangles. lid(x, y): the height of the roof
-    there, for a roof that slopes. Gives the height of the roof and its outline, for what stands on top.
+    there, for a roof that slopes. lit: the share of the panes that are lit at night; a pane is one side of a floor, so keep it near a quarter.
+    Gives the height of the roof and its outline, for what stands on top.
 
         stack(s, look, lay.at, lambda k: rounded(30 - k * .2, 18, 10), 24, 8.0, 3.6, edge=lambda k: grow(rounded(30 - k * .2, 18, 10), 1.6 if k % 2 else .14))"""
     n = len(plan(0)); edge = edge or (lambda k: grow(plan(k), .14)); z = lambda k: z0 + k * fh; is_open = open if callable(open) else (lambda k: k in open)

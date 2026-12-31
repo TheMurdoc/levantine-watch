@@ -1270,7 +1270,7 @@ def trilogy_west():
     ring = anticlockwise(simpler(OSM['trilogy-west']['o'][0], 8)); s, look = start('trilogy-west', slabs='#f3f1ea'); s.glass = {'window': '#6f8ca3', 'pane': '#5a768d'}
     F, ph, crown = 37, 9.0, 9.0; fh = (170 - ph - crown - .5) / F; plan = lambda k: about(ring, (2.0, 14.0), .74 + .26 * min(1, k / (F * .62)))
     podium(s, look, MAP, grow(plan(0), 2.0), ph)
-    top, last = stack(s, look, MAP, plan, F, ph, fh, edge=lambda k: grow(plan(k), 1.3), chunk=2, roof=None, lit=.4)
+    top, last = stack(s, look, MAP, plan, F, ph, fh, edge=lambda k: grow(plan(k), 1.3), chunk=2, roof=None, lit=.22)
     lo, hi = min(y for _, y in last), max(y for _, y in last); sloped(s, last, top, lambda x, y: top + crown * (hi - y) / (hi - lo), side=look.lit(.3))
     m = Frame(-9.0, -22.0, 111); z = ph + 15 * fh                                              # the box that hangs out towards the sea
     s.box(-9, 9, -5, 5, z, z + 2 * fh, 'slabs', 'terrace', at=m, floor=True)
@@ -1284,7 +1284,7 @@ def trilogy_east():
     ring = anticlockwise(simpler(OSM['trilogy-east']['o'][0], 10)); s, look = start('trilogy-east', slabs='#f1efe6'); s.glass = {'window': '#7391a6', 'pane': '#5e7b90'}
     F, ph, crown = 35, 9.0, 7.0; fh = (160 - ph - crown - .5) / F; plan = lambda k: about(ring, (17.0, 6.0), .78 + .22 * min(1, k / (F * .5)))
     podium(s, look, MAP, grow(plan(0), 2.0), ph)
-    top, last = stack(s, look, MAP, plan, F, ph, fh, edge=lambda k: grow(plan(k), 1.6 if k % 2 else .9), chunk=2, roof=None, lit=.5)
+    top, last = stack(s, look, MAP, plan, F, ph, fh, edge=lambda k: grow(plan(k), 1.6 if k % 2 else .9), chunk=2, roof=None, lit=.28)
     lo, hi = min(y for _, y in last), max(y for _, y in last); sloped(s, last, top, lambda x, y: top + crown * (hi - y) / (hi - lo), side=look.lit(.3), roof='grass')
     return s
 
@@ -1296,15 +1296,15 @@ def limassol_del_mar():
     east = even(OSM['limassol-del-mar']['o'][0], 18); F = 25; fh = (107 - ph - .5) / F
     plan = lambda k: about(east, (0.0, 0.0), 1 if k < F - 3 else 1 - .08 * (k - F + 4))        # the last three floors step back
     podium(s, look, MAP, grow(east, 1.5), ph)
-    stack(s, look, MAP, plan, F, ph, fh, edge=lambda k: waves(plan(k), k, 1.5, .8, 1.5, 11), lit=.5)
+    stack(s, look, MAP, plan, F, ph, fh, edge=lambda k: waves(plan(k), k, 1.5, .8, 1.5, 11), lit=.28)
     lay = Lay(simpler(part('limassol-del-mar-2', 'limassol-del-mar'), 12)); L = lay.long; end = L / 2 if math.cos(math.radians(lay.turn - 45)) > 0 else -L / 2   # the end that looks north-east stays
     fw = (68 - ph - .5) / 16; low = 11; wing = even(lay.ring, 18)
     step = lambda k: [(end - (end - u) * (1 if k < 6 else 1 - .05 * (k - 5)), v) for u, v in wing]
     podium(s, look, lay.at, grow(wing, 1.5), ph)
-    stack(s, look, lay.at, step, low, ph, fw, edge=lambda k: waves(step(k), k, 1.4, .7, 1.5, 9), lit=.5)
+    stack(s, look, lay.at, step, low, ph, fw, edge=lambda k: waves(step(k), k, 1.4, .7, 1.5, 9), lit=.28)
     high = even(part('limassol-del-mar-3', 'limassol-del-mar'), 14); mid = (sum(x for x, _ in high) / len(high), sum(y for _, y in high) / len(high))
     up = lambda k: about(high, mid, 1 if k < 3 else .88)
-    stack(s, look, MAP, up, 5, ph + low * fw, fw, edge=lambda k: waves(up(k), k + low, 1.4, .7, 1.5, 9), lit=.5)
+    stack(s, look, MAP, up, 5, ph + low * fw, fw, edge=lambda k: waves(up(k), k + low, 1.4, .7, 1.5, 9), lit=.28)
     return s
 
 
@@ -1320,7 +1320,7 @@ def the_icon():
     for a, b in ((0, 1), (2, 3)):
         p, q = lay.ring[a], lay.ring[b]; n = math.dist(p, q); panes(s, p, q, [[(1, .6), (n - 1, .6), (n - 1, 4.6), (1, 4.6)]], at, look.lit(.9), out=.05)
     top, last = stack(s, look, at, plan, F, ph, fh, edge=lambda k: out(plan(k), (.3 if k in pool else 2.0, .5, .3 if k in pool else 2.0, .5)), solid=lambda k, i: 'granite' if i % 2 else None,
-                      slab=lambda k: 'granite' if k in pool else 'slabs', open=pool, lit=.55)
+                      slab=lambda k: 'granite' if k in pool else 'slabs', open=pool, lit=.30)
     for sign in (-1, 1):                                                                     # the two frames that lean outwards, and the beams over the roof
         for v in (-W / 2 * .9 - 2.0, W / 2 * .9 + 1.2):
             s.face([at(sign * (half(0) + .5), v, ph), at(sign * (half(0) + .5), v + .8, ph), at(sign * (half(F) + .5), v + .8, top + crown), at(sign * (half(F) + .5), v, top + crown)], 'granite')
@@ -1338,7 +1338,7 @@ def the_oval():
     half = lambda k: L / 2 * math.sqrt(max(.04, 1 - (((k + .5) * fh - zc) / b) ** 2))
     plan = lambda k: rounded(2 * half(k), W * (.86 if k < F - 2 else .7), 8, 3.0)
     back = lambda i: (i in (0, 1, 2)) == (north > 0)                                           # the sides that look north
-    stack(s, look, at, plan, F, 0, fh, edge=lambda k: grow(plan(k), .5), solid=lambda k, i: 'steel' if back(i) else None, slab=lambda k: 'steel' if k >= F - 2 else 'slabs', roof='steel', lit=.6)
+    stack(s, look, at, plan, F, 0, fh, edge=lambda k: grow(plan(k), .5), solid=lambda k, i: 'steel' if back(i) else None, slab=lambda k: 'steel' if k >= F - 2 else 'slabs', roof='steel', lit=.33)
     base(s, plan(0), at)
     return s
 
@@ -1356,7 +1356,7 @@ def olympic_residence():
     for name, corners in (('olympic-residence-2', 12), ('olympic-residence-3', 10)):
         ring = anticlockwise(simpler(part(name, 'olympic-residence'), corners)); mid = (sum(x for x, _ in ring) / corners, sum(y for _, y in ring) / corners)
         plan = lambda k: about(ring, mid, 1 if k < F - 4 else .86 if k < F - 2 else .7)
-        top, last = stack(s, look, MAP, plan, F, 3.0, fh, edge=lambda k: grow(plan(k), .9), solid=lambda k, i: 'cream' if i % 2 == 0 else None, open=(F - 4, F - 2), lit=.5)
+        top, last = stack(s, look, MAP, plan, F, 3.0, fh, edge=lambda k: grow(plan(k), .9), solid=lambda k, i: 'cream' if i % 2 == 0 else None, open=(F - 4, F - 2), lit=.28)
         s.prism(about(ring, mid, .36), top - .1, top + 4.2, 'cream', 'terrace'); s.prism(about(ring, mid, .2), top + 4.1, top + 6.6, 'slabs', 'terrace')
         s.box(mid[0] - .18, mid[0] + .18, mid[1] - .18, mid[1] + .18, top + 6.5, 76, 'steel')
     return s
@@ -1371,14 +1371,14 @@ def city_of_dreams():
     wide = lambda k: 1 if k < 9 else 1 - .45 * (k - 8) / (F - 9)
     plan = lambda k: [(u * wide(k), v) for u, v in lay.ring]
     base(s, lay.ring, lay.at)
-    top, last = stack(s, look, lay.at, plan, F, 0, fh, edge=lambda k: grow(plan(k), 1.5), lit=.6)
+    top, last = stack(s, look, lay.at, plan, F, 0, fh, edge=lambda k: grow(plan(k), 1.5), lit=.33)
     s.box(-lay.long * .2, lay.long * .2, -lay.wide * .22, lay.wide * .22, top - .1, top + 3.2, 'slabs', 'terrace', at=lay.at)
     for name in ('city-of-dreams-2', 'city-of-dreams-3'):
         w = Lay(part(name, 'city-of-dreams')); ox, oy = w.at(0, 0)[:2]; c, n = math.cos(math.radians(w.turn)), math.sin(math.radians(w.turn))
         inner = w.long / 2 if (0 - ox) * c + (0 - oy) * n > 0 else -w.long / 2                # the end of the wing that is nearer to the middle of the hotel stays
         size = lambda k, inner=inner: 1 if k < 3 else 1 - .62 * (k - 2) / 7
         wing = lambda k, w=w, inner=inner, size=size: [(inner - (inner - u) * size(k), v) for u, v in w.ring]
-        base(s, w.ring, w.at); stack(s, look, w.at, wing, 10, 0, fh, edge=lambda k, wing=wing: grow(wing(k), 1.5), lit=.6)
+        base(s, w.ring, w.at); stack(s, look, w.at, wing, 10, 0, fh, edge=lambda k, wing=wing: grow(wing(k), 1.5), lit=.33)
     return s
 
 
@@ -1389,7 +1389,7 @@ def ritz_carlton():
     F, ph, crown = 31, 9.0, 4.0; fh = (130 - ph - crown - .5) / F; a, b, cut = L / 2 * .86, W / 2 * .86, 3.0
     ring = [(-a + cut, -b), (a - cut, -b), (a, -b + cut), (a, b - cut), (a - cut, b), (-a + cut, b), (-a, b - cut), (-a, -b + cut)]
     podium(s, look, at, lay.ring, ph)
-    top, last = stack(s, look, at, lambda k: ring, F, ph, fh, chunk=2, rail=.3, under=.15, lit=.5)
+    top, last = stack(s, look, at, lambda k: ring, F, ph, fh, chunk=2, rail=.3, under=.15, lit=.28)
     s.prism(grow(ring, -.6), top - .1, top + crown, look.lit(.3), 'terrace', at=at)
     for u in (-a * .45, a * .45):
         for v in (-b - .3, b + .05): s.box(u - .25, u + .25, v, v + .25, ph, top + crown, 'slabs', at=at)
@@ -1408,7 +1408,7 @@ def dream_tower():
         return [(-x, -y), (-x + q, -y), (x - q, -y), (x, -y), (x, -y + q), (x, y - q), (x, y), (x - q, y), (-x + q, y), (-x, y), (-x, y - q), (-x, -y + q)]
     podium(s, look, at, lay.ring, ph, slab='cream')
     top, last = stack(s, look, at, plan, F, ph, fh, edge=lambda k: grow(plan(k), .9 if k % 8 == 6 else .25), solid=lambda k, i: 'cream' if i % 3 != 1 else None,
-                      slab=lambda k: 'grass' if k % 8 == 6 else 'slabs', chunk=2, rail=.6, lit=.5)
+                      slab=lambda k: 'grass' if k % 8 == 6 else 'slabs', chunk=2, rail=.6, lit=.28)
     s.prism([(u * .5, v * .5) for u, v in plan(0)], top - .1, top + crown, 'cream', 'terrace', at=at)
     return s
 
@@ -1419,7 +1419,7 @@ def sky_tower():
     ring = anticlockwise(OSM['sky-tower-limassol']['o'][0]); s, look = start('sky-tower-limassol', slabs='#f3f3ef'); s.glass = {'window': '#6f9db4', 'pane': '#5a879e'}
     F, ph, crown = 23, 5.0, 8.0; fh = (105 - ph - crown - .5) / F
     podium(s, look, MAP, grow(ring, 3.0), ph)
-    top, last = stack(s, look, MAP, lambda k: ring, F, ph, fh, edge=lambda k: grow(ring, .8), chunk=2, rail=.45, roof=None, lit=.55)
+    top, last = stack(s, look, MAP, lambda k: ring, F, ph, fh, edge=lambda k: grow(ring, .8), chunk=2, rail=.45, roof=None, lit=.30)
     far = max(math.hypot(x, y) for x, y in last); rise = lambda x, y: max(0, 1 - math.hypot(x - 3.0, y + 4.0) / far) ** 1.5; peak = max(rise(*q) for q in last)
     sloped(s, last, top, lambda x, y: top + crown * rise(x, y) / peak, side=look.lit(.4), roof='slabs')
     for x, y in grow(ring, 1.0): s.box(x - .35, x + .35, y - .35, y + .35, 0, top + 1.2, 'slabs')      # the ribs
@@ -1435,7 +1435,7 @@ def only_tower():
     plan = lambda k: [(-a + move[k // 2], -b), (a + move[k // 2], -b), (a + move[k // 2], b), (-a + move[k // 2], b)]
     base(s, lay.ring, at); s.prism(lay.ring, 0, ph, 'granite', 'terrace', at=at)
     top, last = stack(s, look, at, plan, F, ph, fh, edge=lambda k: out(plan(k), (front[k // 2], .3, rear[k // 2], .3)), solid=lambda k, i: 'slabs' if i % 2 and k % 2 else None,
-                      open=lambda k: k % 2 == 0 and (front[k // 2] > 1 or rear[k // 2] > 1), rail=1.0, lit=.5)
+                      open=lambda k: k % 2 == 0 and (front[k // 2] > 1 or rear[k // 2] > 1), rail=1.0, lit=.28)
     s.box(-a * .5, a * .5, -b * .6, b * .6, top - .1, top + crown, 'granite', at=at)
     return s
 
@@ -1448,7 +1448,7 @@ def sunmar():
     ring = [(-a, -b), (0, -b), (a, -b), (a, b), (0, b), (-a, b)]
     deep = lambda k: (2.4, .9, .3, 2.4, .9, .3) if k % 2 else (.9, 2.4, .3, .9, 2.4, .3)
     podium(s, look, at, lay.ring, ph, slab='granite')
-    top, last = stack(s, look, at, lambda k: ring, F, ph, fh, edge=lambda k: out(ring, deep(k)), slab=lambda k: 'green' if k % 6 == 3 else 'slabs', rail=.5, lit=.5)
+    top, last = stack(s, look, at, lambda k: ring, F, ph, fh, edge=lambda k: out(ring, deep(k)), slab=lambda k: 'green' if k % 6 == 3 else 'slabs', rail=.5, lit=.28)
     s.prism(grow(ring, 2.6), top - .1, top + .6, 'granite', at=at, floor=True); s.box(-a * .5, a * .5, -b * .5, b * .5, top + .5, top + crown, 'granite', at=at)
     return s
 
@@ -1465,7 +1465,7 @@ def arc_ship():
         return [(x + (gx - x) * (.2 + swell * max(0, ((x * sx + y * sy) / math.hypot(x, y) + .35) / 1.35)), y + (gy - y) * (.2 + swell * max(0, ((x * sx + y * sy) / math.hypot(x, y) + .35) / 1.35))) for (x, y), (gx, gy) in zip(core, g)]
     base(s, lay.ring, at); s.prism(lay.ring, 0, ph, 'wood', 'terrace', at=at)
     for i in range(4): p, q = lay.ring[i], lay.ring[(i + 1) % 4]; n = math.dist(p, q); panes(s, p, q, [[(1, .6), (n - 1, .6), (n - 1, 3.6), (1, 3.6)]], at, look.lit(.8), out=.05)
-    top, last = stack(s, look, at, lambda k: core, F, ph, fh, edge=edge, lit=.5)
+    top, last = stack(s, look, at, lambda k: core, F, ph, fh, edge=edge, lit=.28)
     fin = Frame(*at(0, 0)[:2], -90 - 0 + 0)                                                    # the fin stands across the tower, its high end to the land
     hi = W * .39
     s.prism([(-hi * sy - .2 * sx, hi * sx - .2 * sy), (-hi * sy + .2 * sx, hi * sx + .2 * sy), (hi * sy + .2 * sx, -hi * sx + .2 * sy), (hi * sy - .2 * sx, -hi * sx - .2 * sy)], top - .1, top + 1.2, 'slabs', at=at)
@@ -1486,7 +1486,7 @@ def neocleous():
     u0, u1 = sorted((wide * (L / 2 - 4), wide * (L / 2 - 39))); v0, v1 = sorted((side * (W / 2 - 1), side * (W / 2 - 14)))
     ring = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]; F, ph, crown = 23, 13.0, 9.0; fh = (120 - ph - crown - .5) / F
     podium(s, look, at, r, ph)
-    top, last = stack(s, look, at, lambda k: ring, F, ph, fh, chunk=2, rail=.45, roof=None, lit=.6)
+    top, last = stack(s, look, at, lambda k: ring, F, ph, fh, chunk=2, rail=.45, roof=None, lit=.33)
     lid = lambda u, v: top + crown * (u - u0) / (u1 - u0) if wide > 0 else top + crown * (u1 - u) / (u1 - u0)
     for a in range(4): b = (a + 1) % 4; s.face([at(*last[a], top - .5), at(*last[b], top - .5), at(*last[b], lid(*last[b])), at(*last[a], lid(*last[a]))], 'slabs')
     s.filled(last, [], lambda u, v: at(u, v, lid(u, v)), 'terrace')
@@ -1504,8 +1504,8 @@ def ararat():
     def plan(k):
         x, y = a * size(k), b * size(k); p, q = x * .34, y * .34
         return [(-x, -y), (-x + p, -y), (x - p, -y), (x, -y), (x, -y + q), (x, y - q), (x, y), (x - p, y), (-x + p, y), (-x, y), (-x, y - q), (-x, -y + q)]
-    podium(s, look, at, lay.ring, ph, slab='cream', lit=.6)
-    top, last = stack(s, look, at, plan, F, ph, fh, edge=lambda k: grow(plan(k), .2), solid=lambda k, i: 'cream' if i % 3 != 1 else None, open=(F - 7, F - 4), chunk=2, rail=.5, lit=.45)
+    podium(s, look, at, lay.ring, ph, slab='cream', lit=.33)
+    top, last = stack(s, look, at, plan, F, ph, fh, edge=lambda k: grow(plan(k), .2), solid=lambda k, i: 'cream' if i % 3 != 1 else None, open=(F - 7, F - 4), chunk=2, rail=.5, lit=.25)
     for u, v in ((0, -b), (0, b), (-a, 0), (a, 0)): s.box(u - 1.1, u + 1.1, v - 1.1, v + 1.1, ph, ph + (F - 7) * fh + 1.5, 'cream', at=at)      # the pier in the middle of each side
     s.box(-a * .36, a * .36, -b * .36, b * .36, top - .1, top + crown - 1.5, 'cream', at=at); s.box(-a * .2, a * .2, -b * .2, b * .2, top + crown - 1.6, top + crown, 'slabs', at=at)
     return s
@@ -1521,7 +1521,7 @@ def portgate():
         g = grow(core, 1.0)
         return [(x + (gx - x) * d, y + (gy - y) * d) for (x, y), (gx, gy) in zip(core, g) for d in [.25 + 2.0 * max(0, ((x * sx + y * sy) / math.hypot(x, y) + .5) / 1.5)]]
     base(s, grow(core, .3), at); s.prism(core, 0, z0 - .2, look.lit(.8), at=at)
-    top, last = stack(s, look, at, lambda k: core, F, z0, fh, edge=edge, lit=.6)
+    top, last = stack(s, look, at, lambda k: core, F, z0, fh, edge=edge, lit=.33)
     s.prism(grow(last, .4), top - .1, top + 1.0, 'slabs', 'terrace', at=at)
     far = max(core, key=lambda q: -(q[0] * sx + q[1] * sy)); m = Frame(*at(far[0] - sx * .5, far[1] - sy * .5)[:2], lay.turn + math.degrees(math.atan2(sy, sx)) + 90)     # the screen: across the land side
     s.box(-3.2, 3.2, -.3, .3, 0, top + 1.0, 'slabs', at=m)
@@ -1535,7 +1535,7 @@ def cedar_oasis():
     s, look = start('cedar-oasis-tower', slabs='#f4f3ef', concrete='#c9c8c4'); s.glass = {'window': '#6f8fa0', 'pane': '#5a7989'}
     low = anticlockwise(part('cedar-oasis-tower-2', 'cedar-oasis-tower')); ph = 8.5; podium(s, look, MAP, low, ph, slab='concrete')
     core = even(OSM['cedar-oasis-tower']['o'][0], 14, soft=0); F = 15; fh = (54 - ph - 2.2 - .5) / F
-    top, last = stack(s, look, MAP, lambda k: core, F, ph, fh, edge=lambda k: grow(core, 1.2 + .7 * math.sin(math.pi * (k + .5) / F)), lit=.5)
+    top, last = stack(s, look, MAP, lambda k: core, F, ph, fh, edge=lambda k: grow(core, 1.2 + .7 * math.sin(math.pi * (k + .5) / F)), lit=.28)
     s.prism(grow(core, 1.6), top + 1.5, top + 2.2, 'slabs', holes=[grow(core, .6)], floor=True)
     for x, y in grow(core, 1.1)[::4]: s.box(x - .2, x + .2, y - .2, y + .2, top - .1, top + 1.6, 'slabs')
     north = max(core, key=lambda q: q[1]); s.box(north[0] - 3.0, north[0] + 3.0, north[1] - .5, north[1] + 2.0, ph, top + 1.0, 'slabs')
@@ -1550,7 +1550,7 @@ def westminster():
     F, z0 = 16, 6.0; fh = (63.5 - z0 - .5) / F; garden = (13, 14)
     base(s, ring); s.prism(grow(ring, -.8), 0, z0 - .2, look.lit(.7))
     stack(s, look, MAP, lambda k: ring, F, z0, fh, edge=lambda k: grow(ring, .3 if k in garden else 1.5), slab=lambda k: 'granite' if k in garden else 'slabs',
-          solid=lambda k, i: 'granite' if i == 3 else None, lit=.35)
+          solid=lambda k, i: 'granite' if i == 3 else None, lit=.19)
     return s
 
 
@@ -1561,7 +1561,7 @@ def blu_marine():
     F, ph, crown = 31, 8.0, 6.0; fh = (132 - ph - crown - .5) / F; size = lambda k: .8 + .2 * math.sin(math.pi / 2 * min(1, k / (F * .8)))
     plan = lambda k: rounded(L * .92 * size(k), W * .92 * size(k), 12, 2.4)
     podium(s, look, at, lay.ring, ph)
-    top, last = stack(s, look, at, plan, F, ph, fh, edge=lambda k: grow(plan(k), 1.4), chunk=2, roof=None, lit=.4)
+    top, last = stack(s, look, at, plan, F, ph, fh, edge=lambda k: grow(plan(k), 1.4), chunk=2, roof=None, lit=.22)
     lo, hi = min(u for u, _ in last), max(u for u, _ in last); lid = lambda u, v: top + crown * (u - lo) / (hi - lo)
     for a in range(12): b = (a + 1) % 12; s.face([at(*last[a], top - .5), at(*last[b], top - .5), at(*last[b], lid(*last[b])), at(*last[a], lid(*last[a]))], 'slabs')
     s.filled(last, [], lambda u, v: at(u, v, lid(u, v)), 'terrace')
