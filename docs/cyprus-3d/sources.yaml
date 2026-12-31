@@ -132,6 +132,8 @@ sources:
       The outlines of the landmarks in 3D (tools/landmarks/outlines.txt, 3d/models.json and the GLB files built from them) came through https://overpass-api.de on
       28 December 2026. 3d/CREDITS.md names the licence, and every card of a landmark names the source.
       Task M6 read twelve more on 30 December 2026: three requests to find the objects and their rings (docs/cyprus-3d/models-report.md).
+      Task L2 (31 December 2026): one more outline (way/400056651, the hall of Sarayönü Mosque), the tags of the sixteen objects of its list, and the
+      buildings round five of them, to tell a mosque from its neighbour: about ten requests to Overpass (docs/cyprus-3d/landmarks-L2-report.md).
     note: the address forwards to europe/cyprus/cyprus-latest.osm.pbf. The extract covers the whole island. No key, 38 MB
     read: 2026-12-26
     seen: 2026-12-26  # extract of 25 December 2026: 1,920 places, 560 of them north of 35.23 N
@@ -163,6 +165,11 @@ sources:
       page of the Council on Tall Buildings and Urban Habitat (https://www.skyscrapercenter.com/building/one/27905), named beside it; the developer
       (https://www.pafilia.com/one-limassol) and the architect of record (https://www.papachristou.org/project/one/) say the same. Twenty photos on Wikimedia Commons were
       looked at beside the models and thrown away: none is in the repository or on the page
+      Task L2 (31 December 2026): the texts and cards of fourteen landmarks in the north of old Nicosia. Ten state what the English page says. Four have no English page,
+      or one that stops before what the text tells, and state what the Turkish page says (https://tr.wikipedia.org, the same licence): Yeni Cami, Dükkânlar Önü Mosque,
+      Agios Loukas and Aziziye Tekke. The text of the ruin of the old Yeni Cami states what the page of the Turkish municipality of Nicosia says
+      (https://www.lefkosabelediyesi.org/tarihi-ve-turistik-yerler/14, read once; no terms are stated there; facts only, no sentence is copied). About 25 requests to the two APIs.
+      82 thumbnails on Wikimedia Commons (about 35 requests to its API) were looked at beside the models and thrown away: none is in the repository or on the page
     note: >-
       Some of these pages use words for places and events that one community does not accept. The texts on the map do not repeat them:
       see "Words" in the report. One rule for the whole island: the English page, whoever looks after the place.
@@ -177,7 +184,9 @@ sources:
     where: >-
       3d/landmarks.json: `wikidata` is the item, `names` its Greek and Turkish labels as they were on 28 December 2026, cut at a comma or a
       bracket. tools/landmarks/places.py compares the item's coordinate (P625) with OpenStreetMap's: one request for all landmarks
-    note: the labels are searched but not shown. Nobody who reads Greek or Turkish has checked them
+    note: >-
+      the labels are searched but not shown. Nobody who reads Greek or Turkish has checked them. Task L2 (31 December 2026) kept the names of the owner's list where
+      Wikidata has another form or none (docs/cyprus-3d/landmarks-L2-report.md, "Names and places that are not sure"); about 20 requests
     read: 2026-12-28
     seen: 2026-12-28
 

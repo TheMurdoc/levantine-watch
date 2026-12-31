@@ -785,7 +785,7 @@ def kyrenia_gate():
 
 # Seen: a square hall of dressed stone under one large dome, pale, on a low eight-sided drum; a small dome in each of its four corners; a porch along the north side
 # with three arches in front, one at each end and three small domes (satellite: three in a row). The minaret, one balcony and a pointed cap of lead, stands at the
-# north-west corner, where porch and hall meet. One floor, two rows of windows, the upper ones round. Seven domes in all.
+# north-west corner, where porch and hall meet. One floor, two rows of windows, the upper ones round. Eight domes in all.
 def arabahmet():
     return mosque(OSM['arabahmet-mosque']['o'][0], 'arabahmet-mosque', roof='dome', porch_at='n', arches=3, minaret_at='nw', cap='lead', dome='lime', corner_domes=True, depth=5.6, high=7.6, tall=25.0, thick=1.15, wall='stone', arch='pointed')
 
@@ -867,7 +867,7 @@ def dukkanlar_onu():
 
 # Seen: a plot along the street in the west. In its southern half, right on the street, one long low range of stone with six whitewashed domes in a row (the
 # tombs; six on the satellite picture) and one small window under each. North of it the dancing hall: nearly square, one floor, round-headed windows, under one
-# wide hipped roof of tiles. North of the hall a short piece of wall with an arched gate to the street. The rest of the plot is a yard with trees behind walls.
+# wide hipped roof of tiles. North of the hall a short piece of wall with an arched gate to the street. The rest of the plot is a yard with trees.
 # The low rooms east of the hall are left out. Where the door of the hall is was not seen.
 def mevlevi_tekke():
     lay = Lay(OSM['mevlevi-tekke']['o'][0]); at, L, W = lay.at, lay.long, lay.wide; s, look = start('mevlevi-tekke', skin=640)      # u runs north-north-east along the street, v towards the street
@@ -880,7 +880,7 @@ def mevlevi_tekke():
         p, q = edge(side, a0, a1, b0, w); n = math.dist(p, q); panes(s, p, q, [opening(m, 1.4, 1.0, 2.3, 'round', 2) for m in row(0, n, 4)], at)
     panes(s, *edge('s', a0, a1, b0, w), [opening(4.0, 0, 1.5, 2.7, 'round', 2)], at, 'door', out=.07)
     n = no - a1; s.slab((no, w), (a1, w), [(0, FOOT), (n, FOOT), (n, 4.2), (0, 4.2)], 'stone', .6, [opening(n / 2, 0, 2.2, 3.1, 'round', 3)], at=at)                # the gate
-    for p, q in (((so, e), (no, e)), ((no, e), (no, w)), ((t0, w - 5.5), (so, w - 5.5)), ((so, w - 5.5), (so, e))):                                     # the yard walls
+    for p, q in (((no, b0), (no, w)), ((t0, w), (so, w)), ((so, w), (so, w - 5.5))):                    # the walls of the yard towards the street. Towards the east the plot is open: a newer house stands across its edge
         n = math.dist(p, q); s.slab(p, q, [(0, FOOT), (n, FOOT), (n, 2.5), (0, 2.5)], 'old', .45, at=at)
     return s
 
