@@ -53,6 +53,9 @@ Most landmarks are one of a few kinds of building. Do not write a function with 
    ```
    Read the docstring of the kind for the rest. What a kind cannot say, add to the `Shape` it gives back (`s = church(...); s.box(...); return s`) or give the kind a new
    measure with a default that leaves the buildings that exist as they are. The parts are there to use: `minaret`, `bell_tower`, `oval`, `arcade`, `porch`, `face`, `panes`.
+   A tower that is no box (it widens, curves, steps back, or its balconies differ from floor to floor) is built with `stack()`: it takes the outline of every floor and of
+   its slab, and makes balconies as slabs, not as rails. `rounded()` gives an oval or a box with round corners, `even()` spreads the corners of a curved outline evenly,
+   `out()` moves each side out by its own depth, `podium()` is the lower building at the foot, `moved()` shifts the outline of a second part. See the towers of task L4 in `build.py`.
    Then `LANDMARKS`, `INFO` and, if the front is not in the south, `VIEWS`, as above. What you counted on a photo goes under "estimated".
    Does the outline in OpenStreetMap take in more than the building (a park, a neighbour that is a model of its own)? Then give the model its own ground in `GROUND`:
    `footprint()` takes that before the outline, and `places.py` fails as long as another pin lies inside the ground of a model.

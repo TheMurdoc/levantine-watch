@@ -179,7 +179,14 @@ sources:
       (https://tapu.gov.ct.tr), the ombudsman (https://ombudsman.gov.ct.tr/), the public information office (https://pio.mfa.gov.ct.tr/en/walled-city-museum-to-be-opened/),
       the post (https://posta.gov.ct.tr/KURUMSAL/Tarih%C3%A7e: closed to robots, so only the excerpt that a search shows was read) and a paper in the Journal of ICCAUA
       on Mısırlızade Han (https://journal.iccaua.com/jiccaua/article/download/760/701/1562). About 40 requests to the two APIs. The thumbnails on Wikimedia Commons
-      that were looked at beside the models were thrown away: none is in the repository or on the page
+      that were looked at beside the models were thrown away: none is in the repository or on the page.
+      Task L4 (31 December 2026): the texts and cards of the library of the Cyprus University of Technology, of Agia Napa Cathedral and of nineteen towers in Limassol.
+      Four state what the English page says (the two towers of Trilogy, The Oval, City of Dreams Mediterranean). Eighteen have no Wikipedia page of their own and state
+      what one other page says, read once, facts only, no sentence copied, no terms stated there: the library's own page, the Deputy Ministry of Tourism
+      (visitcyprus.com), the architect, developer or builder of a tower, the Skyscraper Center of the Council on Vertical Urbanism, Forbes Cyprus as printed by
+      in-cyprus.philenews.com, Cyprus Business News and DOM. Each is the `source` of its pin. The heights are numbers from these pages and from Wikipedia's list of the
+      tallest buildings in Cyprus; docs/cyprus-3d/landmarks-L4-report.md names the source of each. Photos and developers' pictures found by a web search and on
+      Wikimedia Commons were looked at beside the models and thrown away: none is in the repository or on the page
     note: >-
       Some of these pages use words for places and events that one community does not accept. The texts on the map do not repeat them:
       see "Words" in the report. One rule for the whole island: the English page, whoever looks after the place.
@@ -197,7 +204,9 @@ sources:
     note: >-
       the labels are searched but not shown. Nobody who reads Greek or Turkish has checked them. Task L2 (31 December 2026) kept the names of the owner's list where
       Wikidata has another form or none (docs/cyprus-3d/landmarks-L2-report.md, "Names and places that are not sure"); about 20 requests.
-      Task L3 (31 December 2026) did the same, and took Wikidata's Greek name for the Great Hamam (docs/cyprus-3d/landmarks-L3-report.md); about 20 requests
+      Task L3 (31 December 2026) did the same, and took Wikidata's Greek name for the Great Hamam (docs/cyprus-3d/landmarks-L3-report.md); about 20 requests.
+      Task L4 (31 December 2026): the towers of Limassol keep their English trade names in all three languages. Of the five items of its list, none has a
+      Turkish label and one a Greek one, which is the English name (docs/cyprus-3d/landmarks-L4-report.md); one request
     read: 2026-12-28
     seen: 2026-12-28
 
