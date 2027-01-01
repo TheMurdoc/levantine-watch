@@ -122,7 +122,7 @@ the streets. Everything on top is ours.
   `idle` must also listen to `moveend`. `LAYERS.cars.still = true` makes them stand, as reduced motion does: `look.js` sets it for its picture. `LAYERS.cars.list()` says where each one is,
   `LAYERS.cars.last` what the last picture cost. `docs/cyprus-3d/cars-report.md` has the numbers and what is guessed. The tests are named "cars:".
 - Life on the island (M14): `3d/life.js`, one row, "Life on the island: drawn, not observed", on from the start, from zoom 15. `3d/life.json` (OpenStreetMap, made by `tools/life.py`, about 390 kB) is asked
-  for when the map first comes nearer than zoom 14 with the layer on: the outlines of 3,881 pools, 4,637 single trees outside woods and orchards, 205 lines for rows of umbrellas on 52 sandy beaches
+  for when the map first comes nearer than zoom 14 with the layer on: the outlines of 3,871 pools, 4,631 single trees outside woods and orchards, 205 lines for rows of umbrellas on 52 sandy beaches
   within 300 m of a hotel, 1,437 berths at the piers of 19 marinas and boat harbours, the six salt lakes of Larnaca, and `bare`: ground on which nothing of home life is drawn (military land,
   industry, quarries, airfields, cemeteries), which does not say what is what. Nothing is drawn on military land, and nothing names it.
   - Roofs: `housesWork()` in the page hands every house to `HOUSES.roofs()` with all its pieces, the height of its roof and whether the miniature gives it tiles. A flat roof of a house or a small block

@@ -56,6 +56,15 @@ woods = {"elements": [way(box(33.08, 34.70, 50, 50), natural="wood")]}
 plain = {"elements": [way(box(33.03, 34.71, 200, 200), landuse="industrial", name="Works Example"), way(box(33.07, 34.71, 30, 30), landuse="industrial")]}
 
 data = life.build(first, woods, plain)
+# A long pool starts in the clear but crosses the boundary. Its name must not matter.
+crossing = way(box(33.02 - 40 * E, 34.661, 50, 10), leisure="swimming_pool", name="Πισίνα <b>Havuz</b>")
+assert life.build({"elements": first["elements"] + [crossing]}, woods, plain)["pools"] == data["pools"], "pool crosses excluded land"
+for incomplete in ({"elements": []}, {**first, "remark": "runtime error: Query timed out"}):
+    try:
+        life.build(incomplete, woods, plain)
+    except ValueError:
+        continue
+    raise AssertionError("partial Overpass reply accepted")
 text = json.dumps(data, ensure_ascii=False)
 c, lon0, lat0, u = data["counts"], *data["origin"], data["unit"]
 
@@ -130,6 +139,10 @@ whole = lambda x: all(isinstance(v, int) for v in x)
 assert all(whole(a) and len(a) >= 6 and len(a) % 2 == 0 for k in ("pools", "lakes", "bare") for a in real[k]) and all(whole(a) and len(a) >= 5 and len(a) % 2 == 1 for a in real["rows"])
 assert whole(real["trees"]) and len(real["trees"]) % 3 == 0 and whole(real["boats"]) and len(real["boats"]) % 5 == 0
 n = real["counts"]
+for file in (real, life.build({"elements": first["elements"] + first["elements"][4:5] + [node(33.05, 34.705, natural="tree", name="Δέντρο <b>Ağaç</b>")]}, woods, plain)):
+    outlines = list(map(tuple, shapes(file["pools"])))
+    points = run(file["trees"], 3)
+    assert (len(outlines), len(points)) == (len(set(outlines)), len(set(points))), "duplicate pools or trees"
 assert (len(real["pools"]), len(real["trees"]) // 3, len(real["rows"]), len(real["boats"]) // 5, len(real["lakes"]), len(real["bare"])) == (n["pools"], n["trees"], n["rows"], n["boats"], n["lakes"], n["bare"])
 assert n["pools"] > 3000 and n["trees"] > 3000 and n["rows"] > 100 and n["boats"] > 500 and n["lakes"] >= 1
 assert (ROOT / "3d/life.json").stat().st_size < 450_000, "the file has grown: it is loaded by everybody who comes near a town"

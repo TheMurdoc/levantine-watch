@@ -2123,6 +2123,68 @@ const lifeAt = async (page, when = '2027-01-15T10:00:00Z', view = {}) => {      
 const lifeOn = async (page, when) => { await page.waitForFunction(t => { if (t) LAYERS.life.now = () => Date.parse(t); return LAYERS.life.look(); }, when, {timeout: 20000}).catch(() => assert.fail('the layer could not look'));      // after a change of look the ground is not there at once
   return page.evaluate(() => { const l = LAYERS.life.list(); return {...Object.fromEntries(Object.entries(l).map(([k, v]) => [k, v.length])), list: l, lake: map.getPaintProperty('life-lake', 'fill-color'), count: LAYERS.life.count}; }); };
 const LIFE_ROW = '.layer:has-text("Life on the island")';
+T('life: review long roofs cannot carry heaters over excluded land', {files: LIFE, calm: true}, async page => {
+  await lifeAt(page);
+  const over = await page.evaluate(([r, edge]) => Array.from({length: 20}, (_, i) =>
+    LAYERS.life.roof(7 * (i + 1), {type: 'apartments', height: 12}, [r], 12, false)).flat().filter(h => h.lat >= edge).length,
+    [square(0, 160, 14, 100), there(0, 240)[1]]);
+  assert.equal(over, 0, 'the roof centre is clear but its end is not');
+});
+T('life: boundary review rejects an outsize exclusion mask', {files: {'3d/life.json': {...LIFE['3d/life.json'], bare: [[1000000, 500000, 1000000000, 0, 0, 50]]}}}, async page => {
+  await jump(page, {center: SHORE, zoom: 16});
+  await page.waitForFunction(() => LAYERS.life.lost || LAYERS.life.file());
+  assert.equal(await page.evaluate(() => !!LAYERS.life.lost && !HOUSES.roofs()), true);
+});
+const OCTOBER = Date.parse('2027-10-31T20:30:00Z');
+T('life: boundary review forecast crosses Cyprus midnight without a pan', weatherOf({}, {clock: OCTOBER}, {
+  before: 'Date.now = () => ' + OCTOBER, calm: true, files: {...LIFE, 'data/live.json': READINGS}
+}), async page => {
+  await jump(page, {center: SHORE, zoom: 16, pitch: 0});
+  await page.waitForFunction(() => LAYERS.life.list().umbrella.length === 36);
+  await sliderOpen(page);
+  await page.evaluate(() => LAYERS.weather.forecast.set(1));
+  await rests(page);
+  // Continuous rendering (cars) means there is no idle event to rescue a missed change of month.
+  await page.evaluate(() => { map.repaint = true; LAYERS.weather.forecast.set(2); });
+  await page.waitForFunction(() => !LAYERS.life.list().umbrella.length && LAYERS.life.list().flamingo.length > 0, null, {timeout: 6000});
+  assert.equal(await page.evaluate(() => map.getPaintProperty('life-lake', 'fill-color')), '#62aac4');
+});
+T('life: review courtyard holes are not roofs', {files: LIFE, calm: true}, async page => {
+  await lifeAt(page);
+  const result = await page.evaluate(([outer, hole]) => {
+    const found = Array.from({length: 10}, (_, i) => ({id: 7 * (i + 1), properties: {height: 12, type: 'apartments'},
+      geometry: {type: 'Polygon', coordinates: [[...outer, outer[0]], [...hole, hole[0]].reverse()]}}));
+    Object.assign(map, {querySourceFeatures: id => id === 'streets' ? found : [], isSourceLoaded: () => true, queryTerrainElevation: () => 0});
+    HOUSES.made = ''; houses(); LAYERS.life.look();
+    const list = LAYERS.life.list().heater;
+    return [list.length, list.filter(h => h.lon > hole[0][0] && h.lon < hole[2][0] && h.lat > hole[0][1] && h.lat < hole[2][1]).length];
+  }, [square(0, 0, 40, 40), square(8, 8, 24, 24)]);
+  assert(result[0] > 0); assert.equal(result[1], 0, 'heaters suspended above a courtyard');
+});
+T('life: review late reply stays dormant until keyboard re-enable', {files: LIFE, calm: true}, async page => {
+  await page.evaluate(() => {
+    const original = get;
+    get = (url, ...rest) => url !== '3d/life.json' ? original(url, ...rest) : new Promise(resolve => { window.releaseLife = () => resolve(original(url)); });
+  });
+  await jump(page, {center: SHORE, zoom: 16});
+  await page.waitForFunction(() => window.releaseLife);
+  await page.locator(LIFE_ROW).focus(); await page.keyboard.press('Enter');
+  await page.evaluate(() => {
+    window.writes = 0;
+    const src = map.getSource('life-pools'), set = src.setData.bind(src);
+    src.setData = d => { writes++; return set(d); };
+    releaseLife();
+  });
+  await page.waitForFunction(() => LAYERS.life.file());
+  assert.equal(await page.evaluate(() => writes), 0, 'off but the late file went to the map');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => LAYERS.life.on && writes === 1 && LAYERS.life.count > 0);
+});
+T('life: review empty island cannot authorize heaters', {files: {'3d/life.json': lifeFile({})}}, async page => {
+  await jump(page, {center: SHORE, zoom: 16});
+  await page.waitForFunction(() => LAYERS.life.lost || LAYERS.life.file());
+  assert.equal(await page.evaluate(() => !!LAYERS.life.lost && !HOUSES.roofs()), true);
+});
 // how often the layer is drawn in two seconds. The map itself may draw once or twice in that time, when a label fades or new data comes: sixty times a second is what must not be
 const lifeFrames = page => page.evaluate(() => new Promise(done => { const n = LAYERS.life.frames; setTimeout(() => done(LAYERS.life.frames - n), 2000); }));
 

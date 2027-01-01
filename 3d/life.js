@@ -35,12 +35,21 @@
 
   /* ---------- the file ---------- */
   let data = null, asked = null, heaters = [], version = 0;
+  // Reject broken deltas before sizing the grid or walking a row. Allow room around the island.
+  const point = (x, y) => {
+    if (!(x >= 32 && x <= 35 && y >= 34 && y <= 36)) throw Error('outside the life file bounds');
+    return [x, y];
+  };
   const unpack = (list, lead = 0, [lon0, lat0] = [32, 34.4], unit = 1e-6) => { let fx = 0, fy = 0;       // tools/life.py: each first point is counted from the one before it, each further point from the point before
-    return list.map(a => { let x = fx += a[lead], y = fy += a[lead + 1]; const pts = [[lon0 + x * unit, lat0 + y * unit]];
-      for (let i = lead + 2; i + 1 < a.length; i += 2) pts.push([lon0 + (x += a[i]) * unit, lat0 + (y += a[i + 1]) * unit]); return pts; }); };
+    return list.map(a => {
+      if (!Array.isArray(a) || a.length < (lead ? 5 : 6) || a.length % 2 !== lead || !a.every(Number.isSafeInteger) || (lead && a[0] < 0)) throw Error('broken life geometry');
+      let x = fx += a[lead], y = fy += a[lead + 1]; const pts = [point(lon0 + x * unit, lat0 + y * unit)];
+      for (let i = lead + 2; i + 1 < a.length; i += 2) pts.push(point(lon0 + (x += a[i]) * unit, lat0 + (y += a[i + 1]) * unit)); return pts; }); };
   const read = d => {
-    const o = d.origin, u = d.unit, run = (flat, n) => { let x = 0, y = 0; const out = []; for (let i = 0; i + n <= flat.length; i += n) out.push([o[0] + (x += flat[i]) * u, o[1] + (y += flat[i + 1]) * u, ...flat.slice(i + 2, i + n)]); return out; };
-    if (!Array.isArray(o) || !(u > 0) || ![d.pools, d.trees, d.rows, d.boats, d.lakes, d.bare].every(Array.isArray)) throw Error('not the file of tools/life.py');
+    const o = d.origin, u = d.unit, run = (flat, n) => {
+      if (flat.length % n || !flat.every(Number.isSafeInteger)) throw Error('broken life points');
+      let x = 0, y = 0; const out = []; for (let i = 0; i < flat.length; i += n) out.push([...point(o[0] + (x += flat[i]) * u, o[1] + (y += flat[i + 1]) * u), ...flat.slice(i + 2, i + n)]); return out; };
+    if (!Array.isArray(o) || !(u > 0) || ![d.pools, d.trees, d.rows, d.boats, d.lakes, d.bare].every(Array.isArray) || !d.bare.length) throw Error('not the file of tools/life.py');
     const boxOf = r => { let w = 180, s = 90, e = -180, n = -90; for (const [x, y] of r) { if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; } return [w, s, e, n]; };
     const bare = unpack(d.bare, 0, o, u).map(r => ({r, box: boxOf(r)})), cells = new Map();                    // found by squares of a hundredth of a degree
     for (const b of bare) for (let i = Math.floor(b.box[0] * 100 - .05); i <= Math.floor(b.box[2] * 100 + .05); i++) for (let j = Math.floor(b.box[1] * 100 - .05); j <= Math.floor(b.box[3] * 100 + .05); j++) { const k = i * 100000 + j; cells.get(k)?.push(b) || cells.set(k, [b]); }
@@ -52,7 +61,8 @@
   };
   let failed = -Infinity;
   const load = () => asked ??= performance.now() - failed < 60000 ? null : get('3d/life.json').then(d => {
-    data = read(d); L.items = data.items; L.lost = false; L.note = note(); areas(); HOUSES.roofless = true; housesSoon(); soon(0);       // the roofs are looked at, now that the page knows where no heater may stand. The houses themselves are not built again
+    data = read(d); L.items = data.items; L.lost = false; L.note = note();
+    if (L.on) { areas(); HOUSES.roofless = true; housesSoon(); soon(0); }
   }).catch(() => { asked = null; data = null; failed = performance.now(); L.lost = true; L.note = undefined; }).then(rows);       // the file did not come: the row says so, and it is asked for again a minute later at the earliest
   const note = () => SPEED.share < 1 ? NOTE + '; fewer, to keep the map smooth' : NOTE;
 
@@ -103,7 +113,7 @@
   };
   /* The heaters of one roof. `parts`: the outline of the building, in as many pieces as Mapbox's tiles cut it into. Everything here follows from the building's number and
      from the box round all its pieces, so the same roof has the same heaters every time, whatever else is in sight. */
-  const roof = (id, p, parts, top, tiles) => {
+  const roof = (id, p, parts, top, tiles, holes) => {
     if (tiles || !Number.isFinite(id) || !parts?.length || !HOMES.has(p.type ?? 'building') || p.height > TOWER || p.underground === 'true') return [];
     let w = 180, s = 90, e = -180, n = -90;
     for (const ring of parts) for (const [x, y] of ring) { if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; }
@@ -112,10 +122,11 @@
     const r = rnd((id % 4294967296 ^ Math.floor(id / 4294967296)) | 0);
     if (r() >= MOST_ROOFS || bareAt((w + e) / 2, (s + n) / 2) || landmark(w, s, e, n, parts)) return [];
     const floors = Math.max(1, Math.round((p.height || 3) / 3.3)), flats = FLATS.has(p.type) || floors >= 3 || area >= 260, want = flats ? Math.min(12, Math.max(2, Math.round(floors * area / 140))) : 1;
-    const turn = (r() - .5) * .3, out = [], within = (x, y) => parts.some(ring => inside(x, y, ring)), mx = 1.7 / kx, my = 1.7 / ky;      // south, give or take a few degrees
+    const turn = (r() - .5) * .3, out = [], within = (x, y) => parts.some(ring => inside(x, y, ring)) && !holes?.some(ring => inside(x, y, ring)), mx = 1.7 / kx, my = 1.7 / ky;      // south, give or take a few degrees
     for (let k = 0; k < want * 14 && out.length < want; k++) {
       const x = w + r() * (e - w), y = s + r() * (n - s);
       if (!within(x, y) || !within(x - mx, y - my) || !within(x + mx, y - my) || !within(x + mx, y + my) || !within(x - mx, y + my)) continue;      // all of it on the roof
+      if (bareAt(x, y)) continue;                       // the centre can be clear while a wing crosses the boundary
       if (!out.some(h => Math.hypot((h.lon - x) * kx, (h.lat - y) * ky) < 3.6)) out.push({kind: 'heater', id, n: id % 4 + out.length, lon: x, lat: y, z: top, turn, of: want});
     }
     return out;
@@ -127,7 +138,7 @@
     const list = [];
     // The same houses again give the same heaters: then nothing is built anew and no picture is asked for
     const sum = l => l.length + ' ' + l.reduce((a, h) => a + h.lon + h.lat + h.z / 1e4, 0).toFixed(7);
-    return {add(id, p, parts, top, tiles) { for (const h of roof(id, p, parts, top, tiles)) list.push(h); }, done() { if (sum(list) === sum(heaters)) return; heaters = list; version++; soon(0); }};
+    return {add(id, p, parts, top, tiles, holes) { for (const h of roof(id, p, parts, top, tiles, holes)) list.push(h); }, done() { if (sum(list) === sum(heaters)) return; heaters = list; version++; soon(0); }};
   };
 
   /* ---------- the flamingos: a few hundred in groups on the large lake, always the same ---------- */
@@ -256,7 +267,7 @@ void main() { o = vec4(v_col, 1.); }`;
   const drop = () => { if (gl && program) { try { gl.deleteProgram(program); Object.values(vaos).forEach(([v]) => gl.deleteVertexArray(v)); buffers.forEach(b => gl.deleteBuffer(b)); } catch { /* the graphics memory is gone already */ } } program = gl = null; vaos = {}; };
 
   /* ---------- what is in sight ---------- */
-  let origin = null, key = '', due = 0, total = 0, said = -1, wired = false, reach = 0, painted = 0;
+  let origin = null, key = '', due = 0, total = 0, said = -1, wired = false, reach = 0, painted = 0, builtMonth = 0;
   const mx = lon => (lon + 180) / 360, my = lat => .5 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / (2 * Math.PI);
   const running = () => ready && L.on && map.getZoom() >= FROM && !document.hidden;
   const rest = () => calm || L.still;
@@ -275,7 +286,7 @@ void main() { o = vec4(v_col, 1.); }`;
     const kx = Math.cos(c.lat * Math.PI / 180) / METRE, ky = 1 / METRE, away = (lon, lat) => Math.hypot((lon - c.lng) * kx, (lat - c.lat) * ky);
     const now = [Math.round(c.lng * kx / (reach / 6)), Math.round(c.lat * ky / (reach / 6)), Math.round(reach / 100), share, s.month, version].join();
     if (now === key) return;
-    key = now; const t = performance.now();
+    key = now; builtMonth = s.month; const t = performance.now();
     if (s.month !== painted) paint();                    // a new month may be a new season: the lake changes its colour
     if (!origin || Math.hypot(mx(c.lng) - origin[0], my(c.lat) - origin[1]) / origin[2] > 6000) origin = [mx(c.lng), my(c.lat), 1 / (40075016.686 * Math.cos(c.lat * Math.PI / 180))];
     const [ox, oy, k] = origin, X = lon => (mx(lon) - ox) / k, Y = lat => (oy - my(lat)) / k, most = kind => Math.max(1, Math.round(Math.ceil(MOST[kind] * few) * share));
@@ -350,7 +361,7 @@ void main() { o = vec4(v_col, 1.); }`;
   /* ---------- pools, lake and boats: plain layers of the map ---------- */
   const POOL = {day: ['#35b9d6', 0, 0], dawn: ['#3cc3dc', .45, .3], dusk: ['#4bd6e8', .8, .55], night: ['#5fe6f2', 1, .8]};      // colour, how much it shines by itself, how strong the glow round it is
   const paint = () => {
-    if (!ready || !map.getLayer('life-pools')) return;
+    if (!L.on || !ready || !map.getLayer('life-pools')) return;
     const [colour, shine, halo] = POOL[preset()] || POOL.day, s = season(); painted = s.month;
     map.setPaintProperty('life-pools', 'fill-color', colour); map.setPaintProperty('life-pools', 'fill-emissive-strength', shine); map.setPaintProperty('life-glow', 'line-opacity', halo);
     const plain = chosenLook === 'miniature';            // over the satellite's picture the lake shines through: that picture is of some other day
@@ -361,14 +372,16 @@ void main() { o = vec4(v_col, 1.); }`;
     if (JSON.stringify(map.getFilter('life-boats') ?? null) !== JSON.stringify(filter)) map.setFilter('life-boats', filter);
   };
   /* Hands the pools, the lakes and the boats to the map: once when the file has come, and again after a change of look. */
+  let supplied = false;
   const areas = () => {
-    if (!ready || !data || !map.getSource('life-pools')) return;
+    if (!L.on || !ready || !data || !map.getSource('life-pools')) return;
+    if (supplied) return paint();
     const n = data.pools.length, lakes = data.lakes.length;
     map.getSource('life-pools').setData(collection(data.pools.map((r, i) => feature('Polygon', [[...r, r[0]]], {i}))));
     map.getSource('life-lake').setData(collection(data.lakes.map((r, i) => feature('Polygon', [[...r, r[0]]], {i: n + i}))));
     map.getSource('life-boats').setData(collection(data.boats.map((b, i) => { const s = b.long / (b.sail ? 12 : 20);      // the models are 12 and 20 m long (3d/ride.js)
       return feature('Point', [b.lon, b.lat], {i: n + lakes + i, model: b.sail ? 'ship-sail' : 'ship-small', scale: [s, s, s], turn: [0, 0, b.way]}); })));
-    paint();
+    supplied = true; paint();
   };
   const sync = () => { if (ready && map.getLayer('life')) map.setLayoutProperty('life', 'visibility', L.on ? 'visible' : 'none'); };       // the layer of our own is not among `ids`: the map cannot be asked what lies under the mouse in it
   EXTRAS.push(add => {
@@ -381,7 +394,7 @@ void main() { o = vec4(v_col, 1.); }`;
     add({id: 'life-boats', slot: 'middle', type: 'model', source: 'life-boats', minzoom: FROM, layout: {'model-id': ['get', 'model']}, paint: {'model-scale': three('scale'), 'model-rotation': three('turn'), 'model-cast-shadows': false, 'model-receive-shadows': true}});
     add(layer); map.setLayerZoomRange('life', FROM, 24); sync();
     key = ''; for (const x of data?.trees || []) x.z = NaN; for (const r of data?.rows || []) r.z = null; for (const b of data?.birds || []) b.group.z = NaN;       // a new look: the ground is asked again
-    areas(); paint(); soon();
+    supplied = false; areas(); paint(); soon();
     if (wired) return; wired = true;
     for (const t of ['moveend', 'idle']) map.on(t, () => { if (L.on && !data && ready && map.getZoom() >= LOAD) load(); soon(); });
     map.on('webglcontextrestored', () => { program = null; });
@@ -416,8 +429,12 @@ void main() { o = vec4(v_col, 1.); }`;
 
   document.addEventListener('speed-changed', () => { if (!L.lost) L.note = note(); key = ''; paint(); soon(); rows(); });
   document.addEventListener('visibilitychange', () => { if (running()) { map.triggerRepaint(); soon(); } });
-  setInterval(() => { if (running()) soon(); }, 600000);       // a new month may be a new season
-  L.start = () => { sync(); key = ''; if (ready && map.getZoom() >= LOAD) load(); HOUSES.roofless = true; housesSoon(); soon(50); };       // switched on: the roofs are looked at again, the houses are not built again
+  // Midnight in Cyprus is on a whole UTC hour. Neither a moving map nor a night-to-night forecast step guarantees idle or a change of light.
+  const checkMonth = () => { if (running() && data && builtMonth !== month()) soon(0); };
+  document.addEventListener('forecast-time', checkMonth);
+  const nextHour = () => setTimeout(() => { checkMonth(); nextHour(); }, 3600000 - Date.now() % 3600000);
+  nextHour();
+  L.start = () => { sync(); key = ''; if (ready && map.getZoom() >= LOAD) load(); areas(); HOUSES.roofless = true; housesSoon(); soon(50); };       // switched on: the roofs are looked at again, the houses are not built again
   $('.layers').addEventListener('click', () => setTimeout(() => { sync(); if (!L.on) { clear(); heaters = []; } }));
   /* for the tests, and for the console: what is drawn now, and what the file holds */
   L.list = () => Object.fromEntries(KINDS.map(k => [k, store[k].list.slice(0, store[k].n).map(x => ({...x, group: undefined}))]));

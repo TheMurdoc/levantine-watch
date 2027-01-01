@@ -71,15 +71,22 @@ def ask(n: int) -> dict:
         return json.load(f)
 
 
+def checked(reply):
+    # Overpass can return HTTP 200 with a partial result and a timeout remark.
+    if reply.get("remark") or not reply.get("elements"):
+        raise ValueError("Incomplete Overpass answer; keeping the previous life file")
+    return reply
+
+
 def answers() -> list:
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else None
     out = []
     for n in range(len(QUERIES)):
         file = folder / f"life-{n + 1}.json" if folder else None
         if file and file.exists():
-            out.append(json.loads(file.read_text(encoding="utf-8")))
+            out.append(checked(json.loads(file.read_text(encoding="utf-8"))))
             continue
-        out.append(ask(n))
+        out.append(checked(ask(n)))
         if file:
             folder.mkdir(parents=True, exist_ok=True)
             file.write_text(json.dumps(out[-1]), encoding="utf-8")
@@ -267,6 +274,8 @@ class Lines:
 
 def build(first: dict, woods: dict, plain: dict) -> dict:
     """The file, from the three answers of the Overpass API. tests/cyprus-3d/life-test.py calls this with a made-up island."""
+    for reply in (first, woods, plain):
+        checked(reply)
     E = first["elements"]
     tag = lambda e, k: (e.get("tags") or {}).get(k)
     is_military = lambda e: tag(e, "landuse") == "military" or "military" in (e.get("tags") or {})
@@ -294,7 +303,11 @@ def build(first: dict, woods: dict, plain: dict) -> dict:
             left["pools indoors"] = left.get("pools indoors", 0) + 1
             continue
         for r in rings(e)[:1] if e["type"] == "way" else rings(e):
-            if quiet(r[0]):
+            # Cover the whole pool, even when a boundary runs between its corners.
+            w, s, east, north = box(r)
+            centre = ((w + east) / 2, (s + north) / 2)
+            radius = math.hypot(east - w, north - s) / 2
+            if military.holds(centre, MILITARY + radius) or any(math.dist(centre, q) < MILITARY_POINT + radius for q in posts.near(centre, MILITARY_POINT + radius)):
                 left["pools on military land"] = left.get("pools on military land", 0) + 1
                 continue
             r = simplify_ring(r, .6)
@@ -459,6 +472,9 @@ def build(first: dict, woods: dict, plain: dict) -> dict:
 
     # ---------- the file ----------
     whole = lambda p: (round((p[0] / KX - ORIGIN[0]) / UNIT), round((p[1] / KY - ORIGIN[1]) / UNIT))
+    # Different OSM objects can yield identical geometry at the file's precision.
+    pools = list({tuple(map(whole, ring)): ring for ring in pools}.values())
+    trees = list({(whole(p), kind): (p, kind) for p, kind in trees}.values())
     order = lambda p: (int(p[1] // 2000), p[0])        # in bands from south to north, from west to east in each: neighbours in the file are neighbours on the ground
 
     def packed(shapes, lead=lambda s: [], sort=True):

@@ -8,19 +8,19 @@ The code is `3d/life.js`, the places are in `3d/life.json` (OpenStreetMap, made 
 | Kind | How many | Where from | What is drawn |
 |---|---|---|---|
 | Water heaters | as many as there are flat roofs in sight, at most 1,800 at a time (1,800 over Finikoudes at zoom 16.1) | the page's own houses, in memory only | a tank on legs and two panels that face south; one on a house (85 in 100 flat roofs), 2 to 12 on a block of flats |
-| Swimming pools | 3,881 | OpenStreetMap, outlines | a blue area; a light rim and a glow at dusk and at night |
+| Swimming pools | 3,871 | OpenStreetMap, outlines | a blue area; a light rim and a glow at dusk and at night |
 | Rows of umbrellas | 205 lines, 27.3 km, on 52 beaches; an umbrella and two sunbeds every 5.6 m, so about 4,900 on the island | OpenStreetMap: 98 beaches with `surface=sand`, 52 of them within 300 m of a hotel | rows at 9, 15 and 21 m from the water, May to October |
-| Single trees | 4,637: 221 palms, 32 conifers, 4,384 others | OpenStreetMap `natural=tree` | a palm, a cypress-like cone or a round tree |
+| Single trees | 4,631: 221 palms, 32 conifers, 4,378 others | OpenStreetMap `natural=tree` | a palm, a cypress-like cone or a round tree |
 | Boats | 1,437 berths (658 sailing, 779 motor) at 233 piers of 19 marinas and harbours | OpenStreetMap: piers, marinas, harbours | `ship-sail.glb` and `ship-small.glb`, at rest, without a name |
 | Salt lake of Larnaca | 6 lakes | OpenStreetMap | water from November to May, white salt from June to October |
 | Flamingos | 344 in 14 groups, 4 of the groups fly up in turn | nobody: the page places them | 16 triangles standing, 17 flying; November to March |
 
-Left out by the tool, and counted: 106 pools that OpenStreetMap has as a point only, 3 indoor pools, 24 pools and 459 trees on military land, 2,178 trees inside a wood, a forest or an orchard.
+Left out by the tool, and counted: 106 pools that OpenStreetMap has as a point only, 3 indoor pools, 31 pools and 459 trees excluded by the military clearance rule, 2,178 trees inside a wood, a forest or an orchard.
 
-Against the numbers of the task (28 December): trees 7,272 there, 7,274 here (4,637 kept + 2,178 + 459). Pools 3,866 there; here 4,014 in all (3,881 + 106 + 24 + 3), I do not know which of them
+Against the numbers of the task (28 December): trees 7,272 there, 7,274 here (4,631 kept + 6 duplicates + 2,178 + 459). Pools 3,866 there; here 4,014 in all (3,871 kept + 3 duplicates + 106 + 31 + 3), I do not know which of them
 the task's count left out. Beaches 250 there; 98 of them are tagged as sand. Marinas and harbours 34 there, 36 here.
 
-`3d/life.json` is 394 kB (161 kB as the site sends it, gzip). It is asked for once, when the map first comes nearer than zoom 14 with the layer on.
+`3d/life.json` is 403,203 bytes (about 161 kB with gzip). It is asked for once, when the map first comes nearer than zoom 14 with the layer on.
 
 ## Pictures
 
@@ -74,7 +74,7 @@ What does hold: our JavaScript is 0.1 ms a picture, because nothing is computed 
 The drawing of our triangles was 5 to 7 in 100 of a whole picture when the processor drew both. If that share were the same on the laptop, whose picture of a town took about 45 ms
 (`cars-report.md`), it would be 2 to 3 ms. **That is a guess by proportion, not a measurement**; a graphics chip need not split its time as a processor does.
 
-How it obeys M10: the layer has no clock of its own. When `SPEED.share` goes to a half or a quarter, every second or fourth heater, umbrella, tree, flamingo and boat is drawn (always the same
+How it obeys M10: the layer has no animation timer of its own. When `SPEED.share` goes to a half or a quarter, every second or fourth heater, umbrella, tree, flamingo and boat is drawn (always the same
 ones), and on a small screen the most of each kind is 40 in 100 of the numbers above. Test: "life: both looks, the credit while the layer is on, fewer when the map is slow, pools that glow at night".
 
 To check on the laptop: go to Larnaca, zoom to 16, press **High** under "Quality", move the map for ten seconds and read "Measured while the map moved: … ms for a picture"; click the row
@@ -88,7 +88,7 @@ With reduced motion the flamingos stand or hang still and no picture is asked fo
 | | Real (and from where) | Decoration |
 |---|---|---|
 | Heaters | that a building stands there, and its kind (Mapbox Streets `building`, read in memory, never stored) | every heater: which roof has one, how many, where on the roof. Nobody looked at the roof. The same roof has the same heaters every time, from the building's number |
-| Pools | place and outline (OpenStreetMap, 1 January 2027, 03:06 UTC) | the colour, the glow at night; whether it is filled |
+| Pools | place and outline (OpenStreetMap, 1 January 2027, 10:16 UTC) | the colour, the glow at night; whether it is filled |
 | Umbrellas | the beach, that it is sand, that a hotel is within 300 m (OpenStreetMap) | the rows, their number, spacing and colour; the season is the calendar's (May to October), not the weather's or the lifeguards' |
 | Trees | the place of each tree; for 139 palms and 32 conifers also the kind (OpenStreetMap) | the shape and size; 82 trees drawn as palms by a guess: untagged trees within 150 m of the sea in Larnaca, Limassol and Paphos |
 | Boats | the piers, the marinas and harbours (OpenStreetMap) | every boat: its berth, its kind, its heading. 8 in 10 berths are taken. No names, no real boats |
@@ -100,7 +100,7 @@ The credit "Pools, trees, beaches, piers, salt lake: © OpenStreetMap contributo
 
 ### Military sites
 
-Nothing is drawn within 30 m of land that OpenStreetMap tags as military (80 m of a military point): no pool, tree, row or boat is in the file, and no heater is put on a roof there.
+The generator uses a 30 m margin around mapped military areas and 80 m around tagged points for pools, trees, beach rows and boats. Heaters use a different rule: a 25 m margin around the simplified exclusion mask, checked at the roof centre and each heater. Neither rule can catch an unmarked site.
 Mapbox's tiles do not say where such land is, so the page needs to know it for the roofs. The file therefore holds 1,343 outlines called `bare`: military land mixed with industry,
 quarries, landfills, airfields, power stations and cemeteries, rounded to 10 m, with no name and no word about which is which. The page never shows them and no card mentions them.
 See "Decisions".
@@ -121,7 +121,31 @@ See "Decisions".
 - `tests/cyprus-3d/test.js`, ten tests named "life:" (the last two are named below, with one for the landmarks' light): the same roof twice (also in another order, from another place and in two pieces); summer and winter; off, far away or hidden means that
   nothing runs and the file is not asked for; reduced motion; rest in summer; the cards; both looks, the credit, fewer when slow, the glow; a broken file.
 
-### The whole run, and what the layer did to the other tests
+### Publication review
+
+The generator now checks the whole bounding circle of a pool rather than its first corner and refuses empty or incomplete Overpass answers. Regenerated from OpenStreetMap on 1 January 2027 (10:16:48, 10:17:48 and 10:18:51 UTC). The new file omits seven more outlines under the conservative clearance rule, not necessarily seven pools inside a site. Three duplicate pool outlines and six duplicate tree records are gone. The other distinct geometry is unchanged. A fresh check of the mapped exclusions found no tree, boat centre or beach row sampled every two metres in their margins.
+
+On the stand-in map with the real file at 320 × 568, reduced motion, a July night and zoom 16, Tab reached the 48 px layer button and Enter toggled it. The Larnaca and Protaras miniature views had 317 and 281 umbrellas; Kyrenia in satellite had eight berths within the view bounds. The page remained 320 px wide throughout. This is emulation, not a physical phone.
+
+Browser regressions cover roof courtyards, the end of a long roof over excluded ground, an empty file, an out-of-bounds mask, an answer arriving while the layer is off, and crossing midnight into November on the forecast slider during continuous rendering. The last case used to wait for the map to rest. The layer now checks on forecast changes and on the hour.
+
+Review run, 1 January 2027: `bash tests/cyprus-3d/run.sh` printed `16 of 16 kinds passed`, `199 of 199 passed`, `test_cyprus3d: ok` and exited 0. The snapshot was refreshed during that run, so `python3 tests/cyprus-3d/life-test.py` was also run separately on the final file: 3,871 pools, 4,631 trees, 205 rows, 1,437 boats, ok. The report existence check passed. No previous assertion was removed.
+
+`node tests/cyprus-3d/measure.js first` reported 534 kB of our own files, including 46 kB for the life script but not the data file. The one browser error traced to the stand-in blocking Google Fonts. In a separate test a fetch that never answered timed out after 20 seconds, the row said "not available", the roof hook returned null and the map stayed ready.
+
+| Requirement | Reviewer finding |
+|---|---|
+| Roofs | Tested repeatability, type and landmark exclusions, courtyards and boundary crossings. A real Larnaca view at zoom 16 before the data refresh reached 1,800 heaters. Building classification still depends on the source tags. |
+| Pools | Distinct outlines and night glow checked. A point alone is not a pool outline. |
+| Beaches | Checked the hotel and sand rules, all twelve months and the October to November transition. |
+| Palms | Coastal proximity is a proxy, not a road match. The woodland filter is tested; M9 itself is absent. |
+| Marinas | Both anonymous models use fixed berths. The boat card test calls the card function directly, not a physical tap on a hull. |
+| Salt lake | The file produces 344 birds, not a survey. The number in view varies with distance, screen size and quality. |
+| Drawing and speed | Zoom, visibility, credits, both looks, reduced motion and quality changes tested. Instanced draw calls are visible in the custom code. Neither the internal boat draw count nor the 4 ms total GPU cost was independently measured. |
+| Exclusions | Checked the refreshed mapped data and synthetic boundaries. This is not certification of unmapped sites. Review the public mixed exclusion mask before publishing. |
+| Tests and pictures | Six additional browser regressions plus generator tests. Inspected all ten stand-in pictures. The illustrated street is synthetic, not a real village view. |
+
+### Original implementation run, before publication review
 
 On the final code the run passes: **193 of 193, `test_cyprus3d: ok`, the script ended with 0** (1 January, 11:18 to 11:44, on the commit with repair 4). Before that it had passed
 twice (192 of 192 at 09:39, 193 of 193 at 10:19) and then failed once more at 10:46 with one test, for a reason in this layer that repair 4 mends. It had failed four times before that, partly because of this layer and partly because of checks that fail by themselves now and then. All whole runs (`bash tests/cyprus-3d/run.sh`, two test browsers at a time, drawing without a graphics chip; the first and the

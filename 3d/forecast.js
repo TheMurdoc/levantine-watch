@@ -219,6 +219,7 @@
   const apply = (fresh) => {
     const t = at(), was = shown;
     shown = t;                                    // the page's light and the clocks of the buses and cars read it
+    if (was !== t) document.dispatchEvent(new Event('forecast-time'));
     if (ready) {
       if (t != null && raining) { raining = false; try { map.setRain?.(null); } catch { /* no rain in this Mapbox */ } }      // the rain of now ends; wet() lets it fall again at "Now"
       sky();
