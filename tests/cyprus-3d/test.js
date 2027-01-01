@@ -2086,6 +2086,173 @@ T('the daily layers on a laptop and a tablet: the credits of all five stand on t
   }
 });
 
+/* ---------- life on the island (task M14): water heaters, pools, umbrellas, palms, boats, the salt lake and its flamingos ---------- */
+// A made-up shore at Larnaca, in the form of tools/life.py: whole millionths of a degree from 32 E, 34.4 N, each first point counted from the first point of the thing before it
+const SHORE = [33.64, 34.91], LN = 1 / 111320, LE = LN / Math.cos(SHORE[1] * Math.PI / 180), there = (east, north) => [SHORE[0] + east * LE, SHORE[1] + north * LN];
+const square = (east, north, wide, high) => [there(east, north), there(east + wide, north), there(east + wide, north + high), there(east, north + high)];
+const lifeFile = ({pools = [], trees = [], rows = [], boats = [], lakes = [], bare = []}) => {
+  const whole = ([lon, lat]) => [Math.round((lon - 32) * 1e6), Math.round((lat - 34.4) * 1e6)];
+  const packed = (shapes, lead = () => []) => { let last = [0, 0]; return shapes.map(s => { const pts = (s.pts || s).map(whole), row = [...lead(s), pts[0][0] - last[0], pts[0][1] - last[1]];
+    for (let i = 1; i < pts.length; i++) row.push(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); last = pts[0]; return row; }); };
+  const run = (list, more) => { let last = [0, 0]; return list.flatMap(x => { const p = whole(x.at), out = [p[0] - last[0], p[1] - last[1], ...more(x)]; last = p; return out; }); };
+  return {credit: '© OpenStreetMap contributors, ODbL 1.0', made: 'a test', osm: '2027-01-01T00:00:00Z', origin: [32, 34.4], unit: 1e-6, counts: {},
+    pools: packed(pools), trees: run(trees, t => [t.kind]), rows: packed(rows, r => [r.beach]), boats: run(boats, b => [b.way, b.sail, b.dm]), lakes: packed(lakes), bare: packed(bare)};
+};
+// a pool, four trees, a row of umbrellas 200 m long with the sea in the east, two boats, a lake of 600 m, and bare ground in the north
+const LIFE = {'3d/life.json': lifeFile({pools: [square(100, 0, 6, 10)], trees: [{at: there(-50, 40), kind: 0}, {at: there(-60, 40), kind: 1}, {at: there(-70, 40), kind: 2}, {at: there(-80, 40), kind: 3}],
+  rows: [{beach: 0, pts: [there(200, -100), there(200, 100)]}], boats: [{at: there(300, 0), way: 90, sail: 1, dm: 110}, {at: there(300, 8), way: 90, sail: 0, dm: 90}],
+  lakes: [square(-900, -900, 600, 600), square(-900, 400, 100, 100)], bare: [square(-260, 240, 520, 50)]})};
+const lifeAt = async (page, when = '2027-01-15T10:00:00Z', view = {}) => {       // the map over the made-up shore, on a day of our choice
+  await page.evaluate(t => { LAYERS.life.now = () => Date.parse(t); }, when);
+  await jump(page, {center: SHORE, zoom: 16, pitch: 0, bearing: 0, ...view});
+  await page.waitForFunction(() => LAYERS.life.file() && LAYERS.life.count !== '' && LAYERS.life.last?.tree >= 0, null, {timeout: 20000}).catch(() => assert.fail('the layer never drew'));
+};
+const lifeOn = async (page, when) => { await page.waitForFunction(t => { if (t) LAYERS.life.now = () => Date.parse(t); return LAYERS.life.look(); }, when, {timeout: 20000}).catch(() => assert.fail('the layer could not look'));      // after a change of look the ground is not there at once
+  return page.evaluate(() => { const l = LAYERS.life.list(); return {...Object.fromEntries(Object.entries(l).map(([k, v]) => [k, v.length])), list: l, lake: map.getPaintProperty('life-lake', 'fill-color'), count: LAYERS.life.count}; }); };
+const LIFE_ROW = '.layer:has-text("Life on the island")';
+// how often the layer is drawn in two seconds. The map itself may draw once or twice in that time, when a label fades or new data comes: sixty times a second is what must not be
+const lifeFrames = page => page.evaluate(() => new Promise(done => { const n = LAYERS.life.frames; setTimeout(() => done(LAYERS.life.frames - n), 2000); }));
+
+T('life: the same roof has the same heaters every time; more on a block of flats; none on a church, a mosque, a shed, a tower, a hall, a tiled roof, a landmark or bare ground', {files: LIFE}, async page => {
+  await lifeAt(page);
+  const out = await page.evaluate(([SHORE, LE, LN]) => {
+    const ring = (east, north, wide, high) => [[east, north], [east + wide, north], [east + wide, north + high], [east, north + high], [east, north]].map(([x, y]) => [SHORE[0] + x * LE, SHORE[1] + y * LN]);
+    const f = (id, kind, height, rings, type) => ({id, kind, properties: {height, extrude: 'true', underground: 'false', ...(type ? {type} : {})}, geometry: {type: 'Polygon', coordinates: rings}});
+    // twelve buildings of each kind in a row, 40 m apart. A number that 7 divides has a flat roof in the miniature (see `tiles` in the page)
+    const ROWS = [['house', 6, 10, 12], ['flats', 12, 30, 30, 'apartments'], ['church', 6, 10, 12, 'church'], ['mosque', 6, 10, 12, 'mosque'], ['shed', 6, 10, 12, 'shed'], ['tower', 60, 20, 20], ['bare', 6, 10, 12], ['edge', 6, 10, 12], ['model', 6, 10, 12], ['pin', 6, 10, 12], ['tiled', 6, 10, 12]];
+    const NORTH = {bare: 260, edge: 298}, found = [];       // the bare ground of the made-up file lies from 240 to 290 m north: one row on it, one row 8 m north of it
+    ROWS.forEach(([kind, height, wide, deep, type], r) => { for (let i = 0; i < 12; i++) found.push(f(7 * (1 + r * 20 + i) + (kind === 'tiled' ? 1 : 0), kind, height, [ring(-240 + i * 40, NORTH[kind] ?? -330 + r * 50, wide, deep)], type)); });
+    for (let i = 0; i < 4; i++) found.push(f(7 * (500 + i), 'hall', 8, [ring(-200 + i * 100, 340, 80, 60)]));
+    const whole = found.find(x => x.kind === 'flats'), [a, , c] = whole.geometry.coordinates[0], midway = (a[0] + c[0]) / 2, metre = LE;      // one block of flats comes in two pieces, as from two tiles, each a little over the cut
+    const west = f(whole.id, 'flats', 12, [[[a[0], a[1]], [midway + 2 * metre, a[1]], [midway + 2 * metre, c[1]], [a[0], c[1]], [a[0], a[1]]]], 'apartments'), east = f(whole.id, 'flats', 12, [[[midway - 2 * metre, a[1]], [c[0], a[1]], [c[0], c[1]], [midway - 2 * metre, c[1]], [midway - 2 * metre, a[1]]]], 'apartments');
+    const middle = x => { const r = x.geometry.coordinates[0]; return [(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2]; };
+    LAYERS.models.items = found.filter(x => x.kind === 'model').map(x => ({id: 'made-up-' + x.id, hide: [x.geometry.coordinates[0]], lon: middle(x)[0], lat: middle(x)[1]}));      // a landmark with a model of ours stands on each of these, and one with a pin only on each of those
+    LAYERS.landmarks.items = found.filter(x => x.kind === 'pin').map(x => ({id: 'made-up-' + x.id, lon: middle(x)[0], lat: middle(x)[1]}));
+    let sight = found, mid = SHORE;
+    Object.assign(map, {querySourceFeatures: id => id === 'streets' ? sight : [], isSourceLoaded: () => true, queryTerrainElevation: () => 100, getZoom: () => 16, isZooming: () => false, getCenter: () => new mapboxgl.LngLat(...mid)});
+    map.getSource('houses').setData = () => {};
+    const heaters = () => { HOUSES.made = ''; houses(); LAYERS.life.look(); return LAYERS.life.list().heater.map(h => ({id: h.id, lon: h.lon, lat: h.lat, z: h.z, turn: h.turn, of: h.of})).sort((p, q) => p.id - q.id || p.lon - q.lon || p.lat - q.lat); };
+    const first = heaters(), second = heaters();
+    sight = [...found.filter(x => x !== whole && x.kind !== 'tower'), east, west].reverse(); mid = [SHORE[0] + 60 * LE, SHORE[1] - 40 * LN]; const other = heaters();      // other things in sight, in another order, from another place
+    sight = found.filter(x => x !== whole).concat(west, east); mid = SHORE; const pieces = heaters();
+    LAYERS.life.on = false; HOUSES.made = ''; houses(); const off = HOUSES.roofs();
+    return {first, second, other, pieces, off, kinds: Object.fromEntries(found.map(x => [x.id, x.kind])), rings: Object.fromEntries(found.map(x => [x.id, x.geometry.coordinates[0]])), flatsId: whole.id};
+  }, [SHORE, LE, LN]);
+  const {first, kinds, rings} = out, by = list => { const o = {}; for (const h of list) (o[kinds[h.id]] ||= {})[h.id] = (o[kinds[h.id]][h.id] || 0) + 1; return o; }, n = by(first);
+  assert.deepEqual(out.second, first, 'the second time is not the first time');
+  assert.deepEqual(out.other, first, 'with other things in sight, from another place, a roof has other heaters');
+  assert.deepEqual(out.pieces, first, 'a building that comes in two pieces has other heaters than in one');
+  assert.deepEqual(Object.keys(n).sort(), ['flats', 'house'], `heaters stand on: ${Object.keys(n)}`);
+  const houses = Object.values(n.house), flats = Object.values(n.flats);
+  assert(houses.length >= 8 && houses.length <= 12 && houses.every(k => k === 1), `most flat roofs of houses have one heater each: ${houses}`);
+  assert(flats.length >= 8 && flats.every(k => k >= 4 && k <= 12), `a block of flats has more of them: ${flats}`);
+  for (const h of first) {
+    const r = rings[h.id], e = (h.lon - r[0][0]) / LE, no = (h.lat - r[0][1]) / LN, wide = (r[2][0] - r[0][0]) / LE, deep = (r[2][1] - r[0][1]) / LN;
+    assert(e > 1.6 && e < wide - 1.6 && no > 1.6 && no < deep - 1.6, `a heater hangs over the edge of roof ${h.id}`);
+    assert.equal(h.z, 100 + (kinds[h.id] === 'flats' ? 12 : 6), 'it stands on the roof'); assert(Math.abs(h.turn) <= .15, 'its panels face south, give or take a few degrees');
+  }
+  for (const a of first) for (const b of first) if (a !== b && a.id === b.id) assert(Math.hypot((a.lon - b.lon) / LE, (a.lat - b.lat) / LN) >= 3.6, 'two heaters in one place');
+  assert.equal(out.off, null, 'with the layer off the page still looks at the roofs');
+});
+
+T('life: umbrellas from May to October by the date in Cyprus and an empty beach in winter; salt from June to October; flamingos from November to March; trees and pools all year', {files: LIFE}, async page => {
+  await lifeAt(page);
+  const SALT = '#f4f0e6', WATER = '#62aac4';
+  for (let month = 1; month <= 12; month++) {
+    const s = await lifeOn(page, `2027-${String(month).padStart(2, '0')}-15T10:00:00Z`), beach = month >= 5 && month <= 10, salt = month >= 6 && month <= 10, birds = month >= 11 || month <= 3;
+    assert.equal(s.umbrella, beach ? 36 : 0, `month ${month}: ${s.umbrella} umbrellas`); assert.equal(s.lake, salt ? SALT : WATER, `month ${month}: the lake is drawn as ${s.lake}`);
+    assert(birds ? s.flamingo > 100 && s.flamingo < 500 && s.flier > 5 && s.flier < s.flamingo / 2 : s.flamingo === 0 && s.flier === 0, `month ${month}: ${s.flamingo} flamingos, ${s.flier} of them fly`);
+    assert.deepEqual([s.tree, s.palm, s.conifer], [1, 2, 1], `month ${month}: the trees`); assert.equal(s.count, s.umbrella + s.flamingo + 4, 'the row counts what is drawn');
+  }
+  // the date is the one in Cyprus: half past midnight on 1 May there is half past nine in the evening of 30 April in Greenwich
+  assert.equal((await lifeOn(page, '2027-04-30T20:30:00Z')).umbrella, 0); assert.equal((await lifeOn(page, '2027-04-30T21:30:00Z')).umbrella, 36);
+  assert.equal((await lifeOn(page, '2027-10-31T21:30:00Z')).umbrella, 36); assert.equal((await lifeOn(page, '2027-10-31T22:30:00Z')).umbrella, 0);
+  // in rows along the beach: one every 5.6 m on the line of the file, their sunbeds' feet towards the sea in the east
+  const u = (await lifeOn(page, '2027-07-15T10:00:00Z')).list.umbrella.sort((a, b) => a.lat - b.lat);
+  for (const x of u) assert(Math.abs((x.lon - SHORE[0]) / LE - 200) < .3, 'an umbrella beside its row');
+  u.slice(1).forEach((x, i) => assert(Math.abs((x.lat - u[i].lat) / LN - 5.6) < .1, 'the umbrellas are not 5.6 m apart'));
+  // the flamingos stand in groups on the large lake, and on no other
+  const f = (await lifeOn(page, '2027-01-15T10:00:00Z')).list.flamingo, east = x => (x.lon - SHORE[0]) / LE, north = x => (x.lat - SHORE[1]) / LN;
+  for (const b of f) assert(east(b) > -900 && east(b) < -300 && north(b) > -900 && north(b) < -300, 'a flamingo stands outside the large lake');
+  assert(f.filter(b => b.phase >= 0).length > 5 && f.some(b => b.phase < 0), 'some fly up, the others stand');
+  assert.deepEqual((await lifeOn(page, '2027-01-15T10:00:00Z')).list.flamingo, f, 'the same flamingos every time');
+  assert.equal(await page.evaluate(() => map.querySourceFeatures('life-pools').length > 0 && map.getLayer('life-pools').minzoom), 15, 'the pools, from zoom 15');
+});
+
+T('life: off, far away or in a hidden tab nothing runs, and the file is not asked for before the map comes near', {files: LIFE}, async (page, log) => {
+  const asked = () => log.asked.filter(u => u.endsWith('3d/life.json')).length, frames = () => page.evaluate(() => LAYERS.life.frames);
+  assert.equal(asked(), 0, 'the whole island is in sight, and the file was asked for');
+  await page.click(LIFE_ROW); await page.evaluate(() => { LAYERS.life.now = () => Date.parse('2027-01-15T10:00:00Z'); });
+  await jump(page, {center: SHORE, zoom: 16, pitch: 0, bearing: 0}); await page.waitForTimeout(1500);
+  assert.equal(asked(), 0, 'switched off, and the file was asked for'); assert.equal(await page.evaluate(() => HOUSES.roofs()), null, 'switched off, and the roofs are looked at');
+  assert.deepEqual(await page.evaluate(() => ['life', 'life-pools', 'life-glow', 'life-lake', 'life-boats'].map(id => map.getLayoutProperty(id, 'visibility'))), ['none', 'none', 'none', 'none', 'none']);
+  const off = async why => { await page.waitForTimeout(300); await rests(page); const n = await frames(); assert.equal(await renders(page), 0, `${why}: the map is still drawn`); assert.equal(await frames(), n, `${why}: the layer is still drawn`);
+    assert.equal(await page.evaluate(() => LAYERS.life.count), '', `${why}: the row still counts`); };
+  await off('switched off from the start');
+  const moving = async why => page.waitForFunction(f => LAYERS.life.frames > f + 3 && LAYERS.life.last?.flier > 0, await frames(), {timeout: 20000}).catch(() => assert.fail(why + ': no flamingo flies'));
+  await page.click(LIFE_ROW); await moving('switched on'); assert.equal(asked(), 1);
+  assert.match(await page.locator(LIFE_ROW).innerText(), /drawn, not observed\s+\d+/, 'the row counts what is drawn');
+  await page.click(LIFE_ROW); await off('switched off'); assert.equal(await page.evaluate(() => Object.values(LAYERS.life.list()).flat().length), 0);
+  await page.click(LIFE_ROW); await moving('switched on again'); assert.equal(asked(), 1, 'the file was asked for twice');
+  await page.evaluate(() => map.jumpTo({zoom: 14.5})); await off('far away');
+  await page.evaluate(() => map.jumpTo({zoom: 16})); await moving('near again');
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', {get: () => true, configurable: true}); document.dispatchEvent(new Event('visibilitychange')); }); await off('a hidden tab');
+});
+
+T('life: with reduced motion nothing moves', {files: LIFE, calm: true}, async page => {
+  await lifeAt(page); const s = await lifeOn(page); assert(s.flamingo > 100 && s.flier > 5, 'the flamingos are there');
+  await rests(page); assert(await lifeFrames(page) <= 2, 'the map is drawn again and again for flamingos that stand');
+});
+T('life: in summer, when no flamingo is there, the map comes to rest', {files: LIFE}, async page => {
+  await lifeAt(page, '2027-07-15T10:00:00Z'); const s = await lifeOn(page); assert.equal(s.umbrella, 36); await rests(page); assert(await lifeFrames(page) <= 2, 'umbrellas and trees stand still, and the map is drawn again and again');
+});
+
+T('life: the row says that it is drawn; a pool, the lake, an umbrella, a tree, a flamingo, a heater and a boat say on their card what is real and what is not', {files: LIFE}, async page => {
+  assert.match(await page.locator(LIFE_ROW).innerText(), /^Life on the island\s+drawn, not observed$/);
+  await lifeAt(page, '2027-07-15T10:00:00Z'); await rests(page);
+  const boats = await page.evaluate(() => map.querySourceFeatures('life-boats').map(f => { const t = f.properties.turn; return [f.properties.model, (typeof t === 'string' ? JSON.parse(t) : t)[2]]; }).sort().filter((x, i, a) => !i || String(a[i - 1]) !== String(x)));
+  assert.deepEqual(boats, [['ship-sail', 90], ['ship-small', 90]], 'the two boats of the file, at rest, from zoom 15'); assert.equal(await page.evaluate(() => map.getLayer('life-boats').minzoom), 15);
+  const click = async (east, north) => { await page.mouse.click(...await at(page, ...there(east, north))); return await cardText(page) || ''; }, close = () => page.evaluate(() => { document.querySelector('#card').hidden = true; });
+  let t = await click(103, 5); assert.match(t, /Swimming pool\s+Its place and its outline are real/); assert.match(t, /the blue, and the glow at night/); assert.match(t, /OpenStreetMap contributors, ODbL/); await close();
+  t = await click(200, 2.8); assert.match(t, /Umbrella and sunbeds\s+Drawn, not observed/); assert.match(t, /within 300 m of a hotel/); assert.match(t, /from May to October/); await close();
+  t = await click(-60, 40); assert.match(t, /Palm\s+A tree stands here; its shape is drawn/); assert.match(t, /by the sea in Larnaca, Limassol or Paphos: our guess/); await close();
+  t = await click(-80, 40); assert.match(t, /a palm, says OpenStreetMap/); await close();
+  t = await click(-50, 40); assert.match(t, /Tree\s/); assert.match(t, /not known: drawn as a broad-leaved tree/); await close();
+  assert.equal(await click(60, -60) || null, null, 'a click on nothing');
+  await jump(page, {center: there(-600, -600), zoom: 16, pitch: 0, bearing: 0});
+  t = await click(-890, -890); assert.match(t, /Larnaca salt lake\s+Drawn as salt, as from June to October/); assert.match(t, /none drawn: they are drawn from November to March/); assert.match(t, /By the calendar, not by a measurement/); await close();
+  await lifeOn(page, '2027-01-15T10:00:00Z'); await page.evaluate(() => { LAYERS.life.still = true; map.triggerRepaint(); }); await page.waitForTimeout(300);
+  const bird = await page.evaluate(() => LAYERS.life.list().flamingo.find(b => b.phase < 0));
+  await page.mouse.click(...await at(page, bird.lon, bird.lat)); t = await cardText(page) || ''; assert.match(t, /Flamingo\s+Drawn, not observed/); assert.match(t, /Nobody counted the flamingos/); await close();
+  t = await click(-890, -890); assert.match(t, /Drawn as water, as from November to May/); assert.match(t, /\d+ drawn, in groups, from November to March/); await close();
+  // a heater and a boat, as the page would show them
+  t = await page.evaluate(() => { CARDS.life({kind: 'heater', of: 6}); const a = document.querySelector('#card').innerText; CARDS.life(LAYERS.life.items.find(x => x.kind === 'boat' && x.sail)); return [a, document.querySelector('#card').innerText]; });
+  assert.match(t[0], /Solar water heater\s+Drawn, not observed/); assert.match(t[0], /6 on this block of flats/); assert.match(t[0], /Nobody counted the heaters on this roof/);
+  assert.match(t[1], /Sailing boat\s+Drawn, not a real boat/); assert.match(t[1], /it has no name/);
+});
+
+T('life: both looks, the credit while the layer is on, fewer when the map is slow, pools that glow at night', {files: LIFE}, async page => {
+  await lifeAt(page, '2027-07-15T10:00:00Z');
+  const credits = () => page.evaluate(() => document.querySelector('.mapboxgl-ctrl-attrib').textContent), CREDIT = /Pools, trees, beaches, piers, salt lake: © OpenStreetMap contributors, ODbL/;
+  await page.waitForFunction(() => /Pools, trees/.test(document.querySelector('.mapboxgl-ctrl-attrib').textContent), null, {timeout: 10000}).catch(() => assert.fail('no credit while the layer is on'));
+  const pool = () => page.evaluate(() => [map.getPaintProperty('life-pools', 'fill-emissive-strength'), map.getPaintProperty('life-glow', 'line-opacity')]);
+  assert.deepEqual(await pool(), [0, 0], 'by day'); await page.locator('#light button', {hasText: 'Night'}).click(); assert.deepEqual(await pool(), [1, .8], 'at night the pools glow');
+  await page.locator('#look button', {hasText: 'Satellite'}).click();
+  await page.waitForFunction(() => ready && ['life', 'life-pools', 'life-glow', 'life-lake', 'life-boats'].every(id => map.getLayer(id)) && map.querySourceFeatures('life-pools').length > 0 && LAYERS.life.count > 0, null, {timeout: 30000}).catch(() => assert.fail('the other look has no life'));
+  assert.equal((await lifeOn(page)).umbrella, 36); assert.deepEqual(await pool(), [1, .8], 'the other look at night');
+  await page.evaluate(() => SPEED.hold(2)); let s = await lifeOn(page); assert.equal(s.umbrella, 18, 'half of them when the map is slow'); assert.match(await page.locator(LIFE_ROW).innerText(), /drawn, not observed; fewer, to keep the map smooth/);
+  assert.deepEqual(await page.evaluate(() => map.getFilter('life-boats')), ['<', ['%', ['get', 'i'], 4], 2], 'half of the boats');
+  await page.evaluate(() => SPEED.hold(0)); s = await lifeOn(page); assert.equal(s.umbrella, 36); assert.equal(await page.evaluate(() => map.getFilter('life-boats') ?? null), null);
+  await page.click(LIFE_ROW); await page.waitForFunction(() => !/Pools, trees/.test(document.querySelector('.mapboxgl-ctrl-attrib').textContent), null, {timeout: 10000}).catch(() => assert.fail('the credit stays when the layer is off'));
+  assert.doesNotMatch(await credits(), CREDIT);
+});
+
+T('life: when its file does not come the row says so, nothing is drawn, and no roof gets a heater', {files: {'3d/life.json': '{"pools": "none"}'}}, async page => {
+  await jump(page, {center: SHORE, zoom: 16, pitch: 0, bearing: 0}); await page.waitForFunction(() => LAYERS.life.lost, null, {timeout: 15000}).catch(() => assert.fail('the page never noticed'));
+  assert.match(await page.locator(LIFE_ROW).innerText(), /^Life on the island\s+not available$/);
+  assert.deepEqual(await page.evaluate(() => [HOUSES.roofs(), LAYERS.life.count, Object.values(LAYERS.life.list()).flat().length, map.querySourceFeatures('life-pools').length]), [null, '', 0, 0]);
+});
+
 (async () => {
   let bad = 0; const list = results.filter(r => !only || r[0].includes(only));
   // A second software renderer can starve the accelerated forecast's frame sampler.
