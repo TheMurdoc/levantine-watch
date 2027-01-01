@@ -22,6 +22,7 @@ const DAILY = {radar: /^https:\/\/api\.rainviewer\.com\/public\/weather-maps\.js
   bikes: /^https:\/\/gbfs\.nextbike\.net\//};
 /* o: size, ratio (device pixels for one CSS pixel), touch, calm (reduced motion), url, edit (changes the page's text), token (null = none saved), badToken, noLive, noShips, noRoads, noMeteo, wait, real, quality ('automatic': the page may leave things out when it is slow),
    before (JavaScript that runs before the page's own, once), watch (gets the page before it loads),
+   engine (true: the part of the map library that builds the houses is fetched from Mapbox, as the library itself is on the real page. It is no map data. The tests never ask for it),
    files: {'data/x.json': object or text, '3d/models/x.glb': Buffer} served as if they were on the site,
    daily: (kind, address) => answer for the daily layers of 3d/radar.js, snow.js, quakes.js and bikes.js; kind is 'radar' (the list of pictures), 'radar-tile', 'snow' (the tile of a day), 'quakes' or 'bikes'. An object is
      sent as JSON, a Buffer as a PNG, a number as that status without a body (204, 500); nothing means that the request fails,
@@ -54,6 +55,7 @@ exports.open = async (o = {}) => {
     const kind = Object.entries(DAILY).find(([, address]) => address.test(u))?.[0];
     if (kind) { const a = o.daily?.(kind, u);
       return a == null ? r.abort() : typeof a === 'number' ? r.fulfill({status: a, headers: open, body: ''}) : Buffer.isBuffer(a) ? r.fulfill({contentType: 'image/png', headers: open, body: a}) : json(a); }
+    if (o.engine && /\/mapbox-gl-js\/building-gen\/[\w.]+\.wasm$/.test(u.split('?')[0])) return r.continue();      // the engine that builds the houses, a part of the map library: only for a picture (districts-pictures.js)
     if (u.includes('/mapbox-gl-js/')) {           // the parts that are not in the npm package, such as the engine that builds the houses, are missing here
       const file = path.join(LIBRARY, path.basename(new URL(u).pathname));
       return fs.existsSync(file) ? r.fulfill({contentType: u.endsWith('.css') ? 'text/css' : 'text/javascript', headers: open, body: fs.readFileSync(file)}) : r.fulfill({status: 404, headers: open, body: ''});

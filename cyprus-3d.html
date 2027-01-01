@@ -325,12 +325,14 @@ const wind = fill => icon(g => { const p = new Path2D('M0-24L13-6H5V22H-5V-6H-13
    It leaves out buildings with a courtyard and those that cross the edge of a tile: the plain layer `blocks` below shows them. */
 const HOUSES = {from: 15, most: SMALL ? 2500 : 6000, made: '', due: 0, piece: 4, urls: []}, BUILT = ['==', ['get', 'extrude'], 'true'];
 const any = (n, ...colours) => ['match', ['%', ['to-number', ['id'], 0], n], ...colours.slice(1).flatMap((c, i) => [i, c]), colours[0]];     // a colour by the building's number, so it keeps it
+const kind = (key, rest) => { const k = Object.entries(HOUSES.kinds || {}).filter(([, l]) => l[key] != null).flatMap(([name, l]) => [name, Array.isArray(l[key]) ? ['literal', l[key]] : l[key]]); return k.length ? ['match', ['get', 'look'], ...k, rest] : rest; };      // what the look of a house says (3d/districts.js), or `rest` if it has none
 const GLOW = {day: ['#6f8799', 0, 0], dawn: ['#c9a873', .5, .15], dusk: ['#ffd08a', .8, .3], night: ['#ffd38a', 1, .4]};                      // windows: colour, strength, share that is lit
 function glow() {
   const [colour, strength, share] = GLOW[preset()];
   if (!map.getLayer('houses')) return;
-  map.setPaintProperty('houses', 'building-color', ['match', ['get', 'building-part'], 'roof', ['case', ['get', 'tiles'], any(5, '#c4714c', '#cf8158', '#b9643f', '#a9583a', '#c97a55'), any(4, '#d8cfc1', '#cfc6b8', '#e2dacc', '#c9c3ba')],
-    'window', colour, 'door', '#7a5a41', any(7, '#f3e6d6', '#f6ecdb', '#efe0c8', '#f7f3ea', '#ead6b9', '#f1dccb', '#e6dccd')]);
+  const own = (name, rest) => ['case', ['has', name], ['to-color', ['get', name], '#d9d2c4'], rest];       // 3d/districts.js gives a house the colours of its district; without it, the colours of before
+  map.setPaintProperty('houses', 'building-color', ['match', ['get', 'building-part'], 'roof', own('top', ['case', ['get', 'tiles'], any(5, '#c4714c', '#cf8158', '#b9643f', '#a9583a', '#c97a55'), any(4, '#d8cfc1', '#cfc6b8', '#e2dacc', '#c9c3ba')]),
+    'window', strength ? colour : own('pane', colour), 'door', kind('door', '#7a5a41'), own('wall', any(7, '#f3e6d6', '#f6ecdb', '#efe0c8', '#f7f3ea', '#ead6b9', '#f1dccb', '#e6dccd'))]);      // shutters and glass have their colour by day; lit windows are as before
   map.setPaintProperty('houses', 'building-emissive-strength', ['match', ['get', 'building-part'], 'window', strength, 0]);
   map.setPaintProperty('houses', 'building-facade-emissive-chance', share);
 }
@@ -340,20 +342,21 @@ function* housesWork(send) {
   if (!ready || map.getZoom() < HOUSES.from || map.isZooming() || !map.getSource('houses') || !map.isSourceLoaded('streets') || !map.isSourceLoaded('ground')) return false;
   const began = performance.now(), mid = map.getCenter(), metre = Math.cos(mid.lat * Math.PI / 180), best = new Map(), found = map.querySourceFeatures('streets', {sourceLayer: 'building', filter: HOUSES.filter || BUILT});
   const roofs = HOUSES.roofs?.(), parts = new Map(), holes = new Map();           // 3d/life.js: all roof pieces, minus courtyards
+  const district = HOUSES.district?.(mid);                                       // 3d/districts.js: the look of each house by its place. Nothing while its row is off or its files are not there
   HOUSES.asked = performance.now() - began;                                      // the one part that cannot be cut: Mapbox hands over all outlines in one go
   let sum = 0, k = 0;
   for (const f of found) { sum += f.id || 0; if (!(++k & 2047)) yield; }
   const made = [found.length, sum, Math.round(map.queryTerrainElevation(mid) ?? 0), ...(found.length > HOUSES.most ? [mid.lng.toFixed(3), mid.lat.toFixed(3)] : [])].join();
   const same = made === HOUSES.made;
-  if (same && !(roofs && HOUSES.roofless)) return false;                         // nothing new in sight
+  if (same && !(roofs && HOUSES.roofless) && !district?.due) return false;       // nothing new in sight
   HOUSES.made = made;
-  if (same) send = () => {};                                                     // only the roofs are asked for (3d/life.js has just got its file, or was switched on): the houses stay as they are, Mapbox is not handed them again
+  if (same) send = () => {};                                                     // only the roofs are asked for (3d/life.js has just got its file, or was switched on), or the small things round the houses (3d/districts.js: the middle of the map has moved): the houses stay as they are, Mapbox is not handed them again
   for (const f of found) {                                                       // a building on the edge of a tile comes in pieces: the largest is kept
     const outlines = (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates);
     let w = 180, s = 90, e = -180, n = -90, corners = 0;
     for (const [ring] of outlines) for (const [x, y] of ring) { corners++; if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; }
     const box = (e - w) * metre * (n - s) / METRE ** 2, size = box * (1 + corners / 1000);
-    if (!(best.get(f.id)?.size >= size)) best.set(f.id, {f, outlines, box, size, away: Math.hypot(((w + e) / 2 - mid.lng) * metre, (s + n) / 2 - mid.lat)});
+    if (!(best.get(f.id)?.size >= size)) best.set(f.id, {f, outlines, box, size, w, s, e, n, away: Math.hypot(((w + e) / 2 - mid.lng) * metre, (s + n) / 2 - mid.lat)});
     if (roofs) for (const polygon of outlines) {
       parts.get(f.id)?.push(polygon[0]) || parts.set(f.id, [polygon[0]]);
       if (polygon.length > 1) holes.get(f.id)?.push(...polygon.slice(1)) || holes.set(f.id, polygon.slice(1));
@@ -368,15 +371,18 @@ function* housesWork(send) {
     list = list.filter(x => x[1].away < edge || x[1].away === edge && room-- > 0).sort((a, b) => a[1].away - b[1].away);
     yield;
   }
-  for (const [id, {f, outlines, box}] of list) {
+  for (const [id, {f, outlines, box, w, s, e, n, away}] of list) {
     const ground = outlines[0][0].map(c => map.queryTerrainElevation(c) ?? 0), middle = ground.reduce((a, b) => a + b) / ground.length, {height: high, min_height: above = 0} = f.properties;
-    const tiles = high < 9 && box < 700 && id % 7 > 0, to = Math.max(1, middle + high);
-    send({type: 'Feature', id, geometry: f.geometry, properties: {source_id: id, high, tiles, from: Math.max(0, above ? middle + above : Math.min(...ground) - 1), to}});
-    roofs?.add(id, f.properties, parts.get(id), to, tiles, holes.get(id));
-    for (const [ring] of outlines) send({type: 'Feature', id, geometry: {type: 'LineString', coordinates: ring}, properties: {source_id: id, cross_perc: .5, distance_to_road: 5}});
+    const look = district?.look(id, f.properties, (w + e) / 2, (s + n) / 2, middle, box), low = Math.min(...ground) - 1;      // a look: its roof, its colours and whether it has windows
+    const tiles = look ? look.tiles : high < 9 && box < 700 && id % 7 > 0, to = Math.max(1, middle + high + (look?.rise || 0));      // `rise`: the tiled roof of a low house is drawn on top of its walls
+    send({type: 'Feature', id, geometry: f.geometry, properties: {source_id: id, high, tiles, from: Math.max(0, above ? middle + above : low), to, ...look?.props}});
+    if (!look || look.style) roofs?.add(id, f.properties, parts.get(id), to, tiles, holes.get(id));
+    district?.add(id, look, outlines[0][0], away, low, middle, high, box, w, s, e, n);
+    if (!look || look.windows) for (const [ring] of outlines) send({type: 'Feature', id, geometry: {type: 'LineString', coordinates: ring}, properties: {source_id: id, cross_perc: .5, distance_to_road: 5}});
     if (!(++k & 15)) yield;
   }
   if (roofs) { roofs.done(); HOUSES.roofless = false; }
+  if (district) yield* district.done();
   return !same;
 }
 /* All at once. The page itself never does this any more: it is what the houses are, and what the tests ask. */
@@ -433,9 +439,12 @@ function addLayers() {
   map.getSource('streets') || map.addSource('streets', {type: 'vector', url: 'mapbox://mapbox.mapbox-streets-v8'});
   map.getSource('houses') || map.addSource('houses', {type: 'geojson', data: empty, maxzoom: 14, buffer: 64, tolerance: .1});      // large tiles, so that few houses cross an edge; a layer that starts above zoom 14 would never get them
   add({id: 'blocks', slot: 'middle', type: 'fill-extrusion', source: 'streets', 'source-layer': 'building', minzoom: 14, filter: BUILT, paint: {'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-base': ['get', 'min_height'],
-    'fill-extrusion-color': ['case', ['<', ['get', 'height'], 9], any(3, '#dcae92', '#e2bb9f', '#e9dccb'), any(3, '#ece1d0', '#e6dac6', '#f0e8da')], 'fill-extrusion-ambient-occlusion-intensity': .4, 'fill-extrusion-cast-shadows': false}});
-  add({id: 'houses', slot: 'middle', type: 'building', source: 'houses', minzoom: 14, layout: {'building-base': ['get', 'from'], 'building-height': ['get', 'to'], 'building-roof-shape': ['case', ['get', 'tiles'], ['match', ['%', ['to-number', ['id'], 0], 3], 0, 'gabled', 'hipped'], 'parapet'],
-    'building-facade': true, 'building-facade-floors': ['max', 1, ['round', ['/', ['get', 'high'], 3.3]]], 'building-facade-unit-width': 3.2, 'building-facade-window': ['case', ['>', ['get', 'high'], 32], ['literal', [.8, .65]], ['literal', [.45, .5]]]},
+    'fill-extrusion-color': ['case', ['>', ['get', 'height'], 40], any(3, '#9fb6c2', '#a9bcc6', '#93acb9'), ['in', ['get', 'type'], ['literal', ['industrial', 'warehouse', 'factory', 'manufacture', 'hangar']]], any(3, '#b9c0c4', '#a9b3b8', '#c9c6bb'),       // from afar a district differs by its colour alone: what a block's own height and kind say (3d/districts.js has the rules)
+      ['<', ['get', 'height'], 9], any(3, '#dcae92', '#e2bb9f', '#e9dccb'), any(3, '#ece1d0', '#e6dac6', '#f0e8da')], 'fill-extrusion-ambient-occlusion-intensity': .4, 'fill-extrusion-cast-shadows': false}});
+  add({id: 'houses', slot: 'middle', type: 'building', source: 'houses', minzoom: 14, layout: {'building-base': ['get', 'from'], 'building-height': ['get', 'to'],
+    'building-roof-shape': ['case', ['has', 'roof'], ['get', 'roof'], ['get', 'tiles'], ['match', ['%', ['to-number', ['id'], 0], 3], 0, 'gabled', 'hipped'], 'parapet'],
+    'building-facade': true, 'building-facade-floors': ['max', 1, ['round', ['/', ['get', 'high'], kind('floor', 3.3)]]], 'building-facade-unit-width': kind('unit', 3.2),
+    'building-facade-window': kind('window', ['case', ['>', ['get', 'high'], 32], ['literal', [.8, .65]], ['literal', [.45, .5]]])},
     paint: {'building-ambient-occlusion-intensity': .6, 'building-cast-shadows': true}});
   HOUSES.made = ''; glow(); housesSoon();
   map.getSource('traffic') || map.addSource('traffic', {type: 'vector', url: 'mapbox://mapbox.mapbox-traffic-v1'});
@@ -721,7 +730,9 @@ function begin(token) {
     document.body.style.setProperty('--credits', (open ? h : 0) + 'px'); document.body.style.setProperty('--credits-over', over + 'px'); }).observe($('#map .mapboxgl-ctrl-attrib'));      // --credits: how high the opened credits are, for whatever must end above them
   new ResizeObserver(([e]) => { const h = e.target.offsetHeight; document.body.style.setProperty('--credit', h + 'px'); document.body.style.setProperty('--credit-over', Math.max(0, h - 21) + 'px'); }).observe($('#credit'));      // --credit: how high our own line of credits is, --credit-over: how much of that is more than one line. Every layer that is on makes it longer
   map.on('error', e => {
-    if (e.sourceId === 'houses' && !HOUSES.plain) { HOUSES.plain = true; HOUSES.made = ''; return housesSoon(); }      // this browser's worker cannot read the houses at an address: hand them over themselves
+    const own = e.sourceId === 'houses' || e.sourceId === 'districts';      // the houses, and the small things round them of 3d/districts.js
+    if (own && !HOUSES.plain) { HOUSES.plain = true; HOUSES.made = ''; return housesSoon(); }      // this browser's worker cannot read the houses at an address: hand them over themselves
+    if (own && /blob:/.test(e.error?.message)) return;                      // the other of the two, a moment later: it comes again with the houses
     if (![401, 403].includes(e.error?.status)) return console.warn('Map:', e.error);
     if ($('#ask').open) return;
     if (MAPBOX_TOKEN) $('#trouble').hidden = false;
@@ -776,5 +787,6 @@ else ask();
 <script src="3d/snow.js"></script>
 <script src="3d/life.js"></script>
 <script src="3d/nature.js"></script>
+<script src="3d/districts.js"></script>
 </body>
 </html>

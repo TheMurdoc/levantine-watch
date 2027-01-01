@@ -19,6 +19,11 @@ sources:
       2027-01-01 near Platres, Morphou and Omodos), and not where it has a road or a building (layers `road`, `building`). The page reads what is in sight in the visitor's
       browser, in memory only, as it does for the houses. No outline, place or height is in a file of ours; the trees are our own drawing on a net of our own.
       The basemap's own trees (`show3dTrees`) were seen along a street in Limassol on 2027-01-01 and not in a wood: ours keep out of built-up blocks.
+    districts: >-
+      The looks of 3d/districts.js (task M17) follow from what Mapbox Streets v8 says about a building in the visitor's browser, in memory only: its height, its `type`
+      (apartments, hotel, warehouse, church and so on) and whether its middle lies in `landuse` of the `class` industrial (seen 2027-01-01 in Nicosia and Limassol; the
+      layer has no military land), and from the height of the ground (`queryTerrainElevation`). No outline, kind or height is in a file of ours. Mapbox's engine builds
+      the houses and the small boxes round them (`building` layers); the measurements of docs/cyprus-3d/districts-report.md count its triangles and keep none of them.
     read: 2026-12-26
     seen: 2026-12-26
 
@@ -244,6 +249,11 @@ sources:
       file with their place and their light and without name, number or link. The page credits both in the map's own credits at the bottom ("Wind turbines, lighthouses:
       © OpenStreetMap contributors, ODbL") and on every card. Three requests during implementation: one to look at the tags, one by the tool, one for the number of orchards and vineyards
       (docs/cyprus-3d/nature-report.md).
+      Task M17 (1 January 2027): 3d/districts.json, made by tools/districts.py with one request to Overpass (OpenStreetMap as of 1 January 2027, 15:05 UTC): 692 outlines of
+      ground on which a house keeps the plain look and nothing of ours is drawn: the UN buffer zone, which OpenStreetMap draws as one area (relation 3263909), and military
+      land on both sides of it. The file does not say which is which and holds no name, kind or number. One more request during implementation, to find how OpenStreetMap
+      draws the buffer zone. The page credits it in the map's own credits at the bottom while the row "Houses by district" is on ("Ground where houses stay plain:
+      © OpenStreetMap contributors, ODbL"). The two rings of old walls are those of 3d/models.json (task M6, above). docs/cyprus-3d/districts-report.md.
     note: the address forwards to europe/cyprus/cyprus-latest.osm.pbf. The extract covers the whole island. No key, 38 MB
     read: 2026-12-26
     seen: 2026-12-26  # extract of 25 December 2026: 1,920 places, 560 of them north of 35.23 N
