@@ -1,0 +1,134 @@
+# Life on the island (task M14)
+
+1 January 2027. One new row on the 3D map: **"Life on the island: drawn, not observed"**, on from the start, from zoom 15.
+The code is `3d/life.js`, the places are in `3d/life.json` (OpenStreetMap, made by `tools/life.py`), the roofs come from the page's own houses.
+
+## What is there, in numbers
+
+| Kind | How many | Where from | What is drawn |
+|---|---|---|---|
+| Water heaters | as many as there are flat roofs in sight, at most 1,800 at a time (1,800 over Finikoudes at zoom 16.1) | the page's own houses, in memory only | a tank on legs and two panels that face south; one on a house (85 in 100 flat roofs), 2 to 12 on a block of flats |
+| Swimming pools | 3,881 | OpenStreetMap, outlines | a blue area; a light rim and a glow at dusk and at night |
+| Rows of umbrellas | 205 lines, 27.3 km, on 52 beaches; an umbrella and two sunbeds every 5.6 m, so about 4,900 on the island | OpenStreetMap: 98 beaches with `surface=sand`, 52 of them within 300 m of a hotel | rows at 9, 15 and 21 m from the water, May to October |
+| Single trees | 4,637: 221 palms, 32 conifers, 4,384 others | OpenStreetMap `natural=tree` | a palm, a cypress-like cone or a round tree |
+| Boats | 1,437 berths (658 sailing, 779 motor) at 233 piers of 19 marinas and harbours | OpenStreetMap: piers, marinas, harbours | `ship-sail.glb` and `ship-small.glb`, at rest, without a name |
+| Salt lake of Larnaca | 6 lakes | OpenStreetMap | water from November to May, white salt from June to October |
+| Flamingos | 344 in 14 groups, 4 of the groups fly up in turn | nobody: the page places them | 16 triangles standing, 17 flying; November to March |
+
+Left out by the tool, and counted: 106 pools that OpenStreetMap has as a point only, 3 indoor pools, 24 pools and 459 trees on military land, 2,178 trees inside a wood, a forest or an orchard.
+
+Against the numbers of the task (28 December): trees 7,272 there, 7,274 here (4,637 kept + 2,178 + 459). Pools 3,866 there; here 4,014 in all (3,881 + 106 + 24 + 3), I do not know which of them
+the task's count left out. Beaches 250 there; 98 of them are tagged as sand. Marinas and harbours 34 there, 36 here.
+
+`3d/life.json` is 394 kB (161 kB as the site sends it, gzip). It is asked for once, when the map first comes nearer than zoom 14 with the layer on.
+
+## Pictures
+
+**None of these is a picture of Mapbox's map**: no picture of it may be in a file of ours (AGENTS.md). They are made by `tests/cyprus-3d/life-pictures.js` on the stand-in map of the tests:
+plain ground, no sea, no road, no house. What stands on it at Finikoudes, Protaras and the lake is exactly what the page draws from `3d/life.json` at the real places, plus our own landmark models.
+Because the heaters need houses and the stand-in has none, **the village street is made up**: 23 boxes of our invention, to show the rule for roofs. On the real map I looked at the same places
+(see "What I saw on the real map"); those pictures are not in the repository.
+
+| | By day | At night |
+|---|---|---|
+| Finikoudes, Larnaca, in July: three rows of umbrellas, 11 palms, 32 other trees, the boats of the marina at the right edge | ![](pictures/life-finikoudes-day.jpg) | ![](pictures/life-finikoudes-night.jpg) |
+| Protaras, Fig Tree Bay, in July: 77 pools, umbrellas on two beaches | ![](pictures/life-protaras-day.jpg) | ![](pictures/life-protaras-night.jpg) |
+| A village street (made up): a heater on each flat roof but one, twelve on the block of flats, none on tiles, on the church (the tall box on the right) or on the shed | ![](pictures/life-street-day.jpg) | ![](pictures/life-street-night.jpg) |
+
+| Finikoudes in January: the beach is empty | The salt lake in January: water, 344 flamingos | The salt lake in July: salt, no bird | A group of flamingos |
+|---|---|---|---|
+| ![](pictures/life-finikoudes-winter.jpg) | ![](pictures/life-lake-winter.jpg) | ![](pictures/life-lake-summer.jpg) | ![](pictures/life-flamingos.jpg) |
+
+### What I saw on the real map
+
+With `look.js`-like pictures of the published page and this checkout's files (software drawing, 1000 x 700):
+- Over the old town of Larnaca the heaters stand inside the parapets of the flat roofs and all face south. That churches, mosques, sheds, towers and landmarks get none is tested on made-up
+  buildings; I did not go through the real ones one by one.
+- At Finikoudes the three rows lie on the sand between the water and the promenade, and the palms stand along the promenade. At the marina the boats lie at the piers, in the water.
+- At Protaras the pools lie between the hotels; at night they are the brightest thing in the picture, with a soft rim. The heaters were hard to see at night; after that I made them darker still, so that no white tank shines on a dark roof,
+  and saw that on the stand-in only.
+- Over the lake in January the flamingos were first too small and too pale to be seen from zoom 15.6. They are now drawn 9 times life size at zoom 15 (2 times at zoom 19) and pinker.
+  I saw the new size on the stand-in only (picture above), not again on the real map.
+- Not looked at on the real map: a village in the hills, Protaras by day, Limassol and Paphos, the satellite look by eye (a test covers that the layer is drawn in both looks).
+
+## The time of a picture, before and after
+
+The task asks for at most 4 ms a picture over Larnaca at zoom 16. **I could not measure that.** This machine has no graphics chip that the test browser can use; it draws with the
+processor (SwiftShader), where one picture of the real map takes 2 to 3 seconds and the time changes by half from one run to the next. What I measured instead
+(`node tests/cyprus-3d/measure.js life real`, window 1022 x 904, pixel ratio 1.25, the view of the place button "Larnaca", `16.1/34.9125/33.6365/-35/66`, cars off):
+
+| | Before (layer off) | After, January | After, July |
+|---|---|---|---|
+| Drawn of ours | nothing | 1,800 heaters, 11 palms, 31 trees; 175 boats and 5 pools in the picture | the same and 317 umbrellas |
+| Triangles of our own layer | 0 | 65,684 in at most 7 orders to the chip | 77,730 in at most 7 |
+| Triangles of the boats (Mapbox's `model` layer) | 0 | about 16,000 in 2 orders | about 16,000 in 2 |
+| Our code in one picture (JavaScript) | 0 | 0.1 ms (longest 0.2) | 0.1 ms (longest 2.8, once) |
+| Putting the list together, once when the view has changed | 0 | 8.9 ms | 6.5 ms |
+| Our code and the drawing of our triangles **by the processor** | 0 | 136 ms | 160 ms |
+| From one picture to the next, real map, by the processor | 3,283 ms (11 pictures in 30 s) | 2,000 ms (14) | 2,650 ms (9) |
+| The same on the stand-in map (1,501 made-up heaters) | 550 ms, and 1,200 ms when asked again at the end | 467 ms | 1,133 ms |
+
+The last two rows prove nothing: "before" is slower than "after", and the same measurement twice differs by a factor of two. At the end of the run on the real map the layer was switched
+off once more and the counter showed 25 pictures in 30 s with a typical gap of 67 ms, which cannot be the map drawing; I did not find out why and do not use that line.
+What does hold: our JavaScript is 0.1 ms a picture, because nothing is computed per picture (the places are sent to the chip only when the view changes, and flamingos move in the chip).
+The drawing of our triangles was 5 to 7 in 100 of a whole picture when the processor drew both. If that share were the same on the laptop, whose picture of a town took about 45 ms
+(`cars-report.md`), it would be 2 to 3 ms. **That is a guess by proportion, not a measurement**; a graphics chip need not split its time as a processor does.
+
+How it obeys M10: the layer has no clock of its own. When `SPEED.share` goes to a half or a quarter, every second or fourth heater, umbrella, tree, flamingo and boat is drawn (always the same
+ones), and on a small screen the most of each kind is 40 in 100 of the numbers above. Test: "life: both looks, the credit while the layer is on, fewer when the map is slow, pools that glow at night".
+
+To check on the laptop: go to Larnaca, zoom to 16, press **High** under "Quality", move the map for ten seconds and read "Measured while the map moved: … ms for a picture"; click the row
+"Life on the island" off and do the same. In the console, `LAYERS.life.last` says what was drawn and `ms`, our own code in a picture.
+
+When nothing runs: layer off, farther away than zoom 15, a hidden tab. In summer, and anywhere without a flying flamingo in reach, the layer asks for no picture: the map rests.
+With reduced motion the flamingos stand or hang still and no picture is asked for.
+
+## What is real and what is decoration
+
+| | Real (and from where) | Decoration |
+|---|---|---|
+| Heaters | that a building stands there, and its kind (Mapbox Streets `building`, read in memory, never stored) | every heater: which roof has one, how many, where on the roof. Nobody looked at the roof. The same roof has the same heaters every time, from the building's number |
+| Pools | place and outline (OpenStreetMap, 1 January 2027, 03:06 UTC) | the colour, the glow at night; whether it is filled |
+| Umbrellas | the beach, that it is sand, that a hotel is within 300 m (OpenStreetMap) | the rows, their number, spacing and colour; the season is the calendar's (May to October), not the weather's or the lifeguards' |
+| Trees | the place of each tree; for 139 palms and 32 conifers also the kind (OpenStreetMap) | the shape and size; 82 trees drawn as palms by a guess: untagged trees within 150 m of the sea in Larnaca, Limassol and Paphos |
+| Boats | the piers, the marinas and harbours (OpenStreetMap) | every boat: its berth, its kind, its heading. 8 in 10 berths are taken. No names, no real boats |
+| Salt lake | its outline (OpenStreetMap) | water or salt by the month (June to October salt). Nobody measured the water; in a wet year it stays longer |
+| Flamingos | nothing but the lake | all of them: number, groups, places, flight. They come by the calendar (November to March), not by a count |
+
+Every card says so: a click on a pool, a boat, the lake, an umbrella, a tree, a flamingo or a heater opens "Drawn, not observed" with what is OpenStreetMap's and what is ours.
+The credit "Pools, trees, beaches, piers, salt lake: © OpenStreetMap contributors, ODbL" stands in the map's credits while the layer is on.
+
+### Military sites
+
+Nothing is drawn within 30 m of land that OpenStreetMap tags as military (80 m of a military point): no pool, tree, row or boat is in the file, and no heater is put on a roof there.
+Mapbox's tiles do not say where such land is, so the page needs to know it for the roofs. The file therefore holds 1,343 outlines called `bare`: military land mixed with industry,
+quarries, landfills, airfields, power stations and cemeteries, rounded to 10 m, with no name and no word about which is which. The page never shows them and no card mentions them.
+See "Decisions".
+
+## What I left out
+
+- **Street lamps** (275 in OpenStreetMap): not drawn. They were in "Know", not in "Do", and 275 on the island would be seen almost nowhere.
+- **106 pools that are only a point** in OpenStreetMap: a pool without an outline would have an invented shape.
+- **Boats in 17 of the 36 harbours**: OpenStreetMap has no pier near them, and I did not invent berths.
+- **The woods of M9** are not in this checkout. Instead of checking against them, the tool leaves out single trees inside OpenStreetMap's woods, forests and orchards.
+- **Sails down, umbrellas shut at night**: the sailing boat is the model that was there, with its sails up; the umbrellas stay open in the dark.
+- **Heaters on tiled roofs**: only roofs that the miniature draws flat get one (all larger and taller houses, 1 in 7 small ones).
+- **The 4 ms on a real graphics chip**, see above.
+
+## Tests
+
+- `tests/cyprus-3d/life-test.py`: `tools/life.py` on a made-up island (a pool, trees in and out of a wood, a beach with and without a hotel, a marina, a military site that gets nothing), then the real file.
+- `tests/cyprus-3d/test.js`, eight tests named "life:": the same roof twice (also in another order, from another place and in two pieces); summer and winter; off, far away or hidden means that
+  nothing runs and the file is not asked for; reduced motion; rest in summer; the cards; both looks, the credit, fewer when slow, the glow; a broken file.
+
+## Decisions for the owner
+
+1. **Pictures.** The report's pictures show the stand-in map, because a screenshot of Mapbox's map in the repository is against AGENTS.md. If you read the rule differently, `look.js` makes the real ones.
+2. **`bare` in a public file.** The outlines of military land are in `3d/life.json`, unlabelled and mixed with six other kinds of ground. They are public in OpenStreetMap, but the file is ours.
+   The other way: leave them out and accept heaters on roofs inside such sites (pools, trees and boats would still be left out by the tool).
+3. **The lake from farther away.** Everything starts at zoom 15, as the task says. The salt lake is 2 km wide and would be worth showing from zoom 11.
+4. **More flat roofs.** In Cyprus most houses have a flat roof; the miniature gives 6 of 7 small houses tiles, so a village shows few heaters. Changing that is a change to `houses()`, not to this layer.
+5. **Flamingos 9 times life size** at zoom 15. Smaller they cannot be seen; larger they look like ostriches from close by (they shrink to 2 times at zoom 19).
+6. **The calendar.** May to October, June to October, November to March are my choice of whole months. Say if other months are right.
+7. **Refreshing the file** is by hand: `python3 tools/life.py` (three requests to Overpass, about 27 MB, a minute). No workflow runs it.
+8. **On from the start.** Like the cars. One word in `3d/life.js` (`on: false`) makes it a choice.

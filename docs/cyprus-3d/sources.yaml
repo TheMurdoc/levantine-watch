@@ -10,6 +10,10 @@ sources:
       https://docs.mapbox.com/data/tilesets/reference/mapbox-traffic-v1/ (read 2026-12-30). Each line has `congestion` (low, moderate, heavy, severe) and `class`, and is
       renewed about every 8 minutes. In regions that drive on the left the lines are turned round, so a positive `line-offset` is right everywhere: seen for Cyprus on
       2026-12-30. The cars of 3d/cars.js are drawn from these lines in the visitor's browser, in memory only; they are our own drawing, not Mapbox's data and not real cars.
+    roofs: >-
+      The water heaters of 3d/life.js (task M14) stand on the page's own houses, which it builds from Mapbox's outlines in the visitor's browser, in memory only. The kind of a
+      building (`type`: church, mosque, shed and so on; seen 2027-01-01) decides whether a roof may have one. No outline, kind or height is in a file of ours, and the pictures
+      in docs/cyprus-3d/pictures show no map of Mapbox's.
     read: 2026-12-26
     seen: 2026-12-26
 
@@ -222,6 +226,13 @@ sources:
       Task M13 (31 December 2026): 3d/dams.json, the outline of the full lake behind each of the 21 dams and the line of its wall, made by tools/dams.py with one
       request to Overpass (about four more while looking for the right objects). Each lake names its object in `osm`. Two lakes have no wall in OpenStreetMap
       (Kalavasos, Lefkara). The page credits it in the map's own credits at the bottom while the layer "Dams" is on ("Lakes: © OpenStreetMap contributors, ODbL"), and on every card of a dam.
+      Task M14 (1 January 2027): 3d/life.json, made by tools/life.py with three requests to Overpass (OpenStreetMap as of 1 January 2027, 03:06 UTC): the outlines of 3,881
+      swimming pools, the places of 4,637 single trees, lines along 52 sandy beaches that have a hotel within 300 m, berths at the piers of 19 marinas and boat harbours,
+      the six salt lakes of Larnaca, and 1,343 pieces of ground on which the page draws nothing of home life (military land, industry, quarries, landfills, airfields,
+      power stations, cemeteries; the file does not say which is which, and holds no name). Read for it and not kept: hotels, the coastline, breakwaters, woods, forests and
+      orchards. Nothing of it lies on military land. The page credits it in the map's own credits at the bottom while the layer "Life on the island" is on ("Pools, trees,
+      beaches, piers, salt lake: © OpenStreetMap contributors, ODbL"), and on every card. What is OpenStreetMap's and what is our drawing: docs/cyprus-3d/life-report.md.
+      Six requests to Overpass while building it, 60 MB in all
     note: the address forwards to europe/cyprus/cyprus-latest.osm.pbf. The extract covers the whole island. No key, 38 MB
     read: 2026-12-26
     seen: 2026-12-26  # extract of 25 December 2026: 1,920 places, 560 of them north of 35.23 N

@@ -205,7 +205,7 @@ void main() {
 precision mediump float;
 in vec3 v_col; out vec4 o;
 void main() { o = vec4(v_col, 1.); }`;
-  const LIGHT = {day: [.62, .5], dawn: [.52, .34], dusk: [.42, .26], night: [.24, .06]};      // all round, and from the sun
+  const LIGHT = {day: [.62, .5], dawn: [.5, .32], dusk: [.34, .2], night: [.13, .04]};      // all round, and from the sun. At night a white tank is as dark as the roof it stands on
   const STRIDE = 28, store = Object.fromEntries(KINDS.map(k => { const b = new ArrayBuffer(Math.ceil(MOST[k] * few) * STRIDE); return [k, {f: new Float32Array(b), b: new Uint8Array(b), n: 0, list: [], sent: -1}]; }));
   const M = new Float32Array(16);
   let gl = null, program = null, vaos = {}, buffers = [], where = {}, cost = 0, began = performance.now(), filled = 0;

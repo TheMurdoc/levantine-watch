@@ -1,7 +1,7 @@
 {
 "credit":"© OpenStreetMap contributors, ODbL 1.0",
 "made":"tools/life.py",
-"osm":"2027-01-01T02:12:21Z",
+"osm":"2027-01-01T03:06:36Z",
 "origin":[32.0,34.4],
 "unit":1e-06,
 "counts":{"pools":3881,"trees":4637,"palms":221,"palms that OpenStreetMap names":139,"conifers":32,"sandy beaches":98,"beaches with rows":52,"rows":205,"metres of rows":27335,"harbours":36,"harbours with boats":19,"piers":233,"boats":1437,"sailing boats":658,"lakes":6,"bare":1343,"left out":{"pools that are only a point":106,"pools on military land":24,"pools indoors":3,"trees in a wood, a forest or an orchard":2178,"trees on military land":459}},
