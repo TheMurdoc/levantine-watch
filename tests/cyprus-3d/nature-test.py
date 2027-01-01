@@ -45,6 +45,20 @@ ANSWER = {"osm3s": {"timestamp_osm_base": "made up"}, "elements": [
 
 
 def main():
+    # A partial Overpass answer can contain every light but omit the land that must hide its name.
+    try:
+        nature.make({**ANSWER, "remark": "runtime error: Query timed out"})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("accepted partial Overpass results")
+    edge = way(99, square(33, 35, .01), landuse="military")
+    for x, y in square(33, 35, .01):
+        assert nature.bare_ground([edge])(x, y), "unprotected boundary"
+    assert nature.kilowatts("1500000 W") == 1500, "watts treated as kW"
+    assert nature.rhythm({"seamark:light:sequence": "1+(4)"})[1] == [1, 4], "lost explicit sequence"
+    for group in ("0", "99999999999999999999"):
+        assert nature.rhythm({"seamark:light:character": "Fl", "seamark:light:group": group, "seamark:light:period": "5"})[1] is None
     turbines, lights = nature.make(ANSWER)
     by = {x.get("osm"): x for x in turbines + lights}
     assert len(turbines) == 3 and len(lights) == 7, (len(turbines), len(lights))

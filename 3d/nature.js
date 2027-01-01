@@ -34,7 +34,8 @@
   const place = (x, n0) => ({...x, lon: x.c[0], lat: x.c[1], n0});      // n0: its place in the file
   const fetched = {};
   const load = (layer, file, take) => fetched[file] ??= get('3d/' + file).then(list => {
-    if (!Array.isArray(list) || !list.every(x => Array.isArray(x.c) && near(x.c[0], x.c[1]))) throw Error('not the file of tools/nature.py');
+    if (!Array.isArray(list) || !list.length || !list.every(x => Array.isArray(x?.c) && x.c.length === 2 && x.c.every(Number.isFinite) && near(...x.c) &&
+      (x.s == null || Array.isArray(x.s) && x.s.length % 2 === 0 && x.s.every(v => Number.isFinite(v) && v >= 0) && x.s.some(v => v > 0)))) throw Error('not the file of tools/nature.py');
     take(list.map(place)); layer.lost = false;
   }).catch(() => { layer.lost = true; layer.note = undefined; setTimeout(() => { delete fetched[file]; }, 60000); }).then(() => { if (ready) { refresh(layer === T ? 'turbines' : 'lighthouses'); soon(0); } else rows(); });      // it did not come: the row says so, and it is asked for again a minute later at the earliest
   const loadTurbines = () => load(T, 'turbines.json', list => { T.all = list; T.items = list.filter(t => !t.bare); T.note = 'they turn with the wind at the nearest weather place'; });       // what has a dot and a card
@@ -129,7 +130,8 @@ void main() { float d = length(v_at), core = smoothstep(.24, .1, d), halo = pow(
   const LIGHT = {day: [.62, .5], dawn: [.5, .32], dusk: [.34, .2], night: [.14, .05]};      // all round, and from the sun
   const STRIDE = 24, ROOM = {pine: MOST, round: MOST, vine: MOST, tower: 32};
   const store = Object.fromEntries(KINDS.map(k => { const b = new ArrayBuffer(ROOM[k] * STRIDE); return [k, {f: new Float32Array(b), b: new Uint8Array(b), n: 0, list: [], sent: -1, version: 0}]; }));
-  const lamps = new Float32Array(32 * 7), M = new Float32Array(16);
+  let lamps = new Float32Array(ROOM.tower * 7);
+  const M = new Float32Array(16);
   let gl = null, program = null, shine = null, vaos = {}, lampVao = null, lampEach = null, buffers = [], where = {}, lampWhere = {}, cost = 0;
   const make = g => {
     gl = g; const shader = (type, text) => { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); return s; };
@@ -195,7 +197,10 @@ void main() { float d = length(v_at), core = smoothstep(.24, .1, d), halo = pow(
             const I = i * stride, J = j * stride, id = ((net.id * 16 + a) * 4194304 + I + 2097152) * 4194304 + J + 2097152;      // one number for each crossing of each net
             if (seen.has(id)) continue;
             const h = mix(I, J, net.id * 16 + a); let u = i * su, w = v;
-            if (net.rows) u += ((h & 255) / 255 - .5) * net.along * .24;      // in a row, a little uneven
+            if (net.rows) {
+              u += ((h & 255) / 255 - .5) * net.along * .24;
+              if (u < cuts[k] || u >= cuts[k + 1]) continue;      // the variation must not cross a field edge or a hole
+            }
             else { const loose = net.along * .42 * (I % 2 || J % 2 ? 1 : 2); u += ((h & 255) / 255 - .5) * 2 * loose; w += ((h >>> 8 & 255) / 255 - .5) * 2 * loose; if (!inside(u, w)) continue; }      // in a wood, anywhere round its crossing, but in the wood
             const x = u * cos - w * sin, y = u * sin + w * cos, far = Math.hypot(x - cx, y - cy);
             if (far > reach) continue;
@@ -259,6 +264,7 @@ void main() { float d = length(v_at), core = smoothstep(.24, .1, d), halo = pow(
   /* in pieces of 4 ms with room for a picture of the map in between, as the houses are built */
   const piece = state => {
     if (state.cancelled) return;
+    if (!treesOn()) { busy = 0; again = false; clear(); return; }
     slice = performance.now(); const until = slice + 4; let step;
     try { do step = state.run.next(); while (!step.done && performance.now() < until); spent += performance.now() - slice; } catch (e) { step = {done: true, value: true}; console.warn('Map: trees', e); }
     if (!step.done) { busy = setTimeout(piece, 0, state); return; }
@@ -266,7 +272,7 @@ void main() { float d = length(v_at), core = smoothstep(.24, .1, d), halo = pow(
   };
   let running = null;
   const build = () => { due = 0; towers(); turbines(); if (busy) { again = true; return; } const state = running = {run: work()}; busy = -1; piece(state); };
-  const soon = (ms = 250) => { if (!due && ready) due = setTimeout(build, ms); };
+  const soon = (ms = 250) => { if (!due && ready && (W.on || H.on || T.on)) due = setTimeout(build, ms); };
   const clear = () => { if (drawn || key) { empty(); told(); } };
   const told = () => { const n = treesOn() ? drawn : -1; if (n === said || n >= 0 && said >= 0 && Math.abs(n - said) <= Math.max(3, said * .15)) return; said = n; rows(); };      // the number in the row, when it has changed enough to be worth it
   Object.defineProperty(W, 'count', {get: () => treesOn() && drawn ? drawn : '', enumerable: true});
@@ -274,6 +280,17 @@ void main() { float d = length(v_at), core = smoothstep(.24, .1, d), halo = pow(
   /* ---------- the lighthouses: a tower where OpenStreetMap has only a point, and the light ---------- */
   const towers = () => {
     const q = store.tower; q.n = 0; q.list.length = 0; q.version++; if (!lightsOn()) { towersAt = ''; return; }
+    if (H.all.length > ROOM.tower) {
+      ROOM.tower = H.all.length;
+      q.b = new Uint8Array(ROOM.tower * STRIDE); q.f = new Float32Array(q.b.buffer);
+      lamps = new Float32Array(ROOM.tower * 7);
+      if (program) {
+        for (const [buffer, bytes] of [[vaos.tower[1], q.b.byteLength], [lampEach, lamps.byteLength]]) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.DYNAMIC_DRAW);
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, null);
+      }
+    }
     setOrigin(map.getCenter()); const [ox, oy, scale] = origin;
     H.all.forEach(x => {
       const z = ground(x.lon, x.lat), high = lampHeight(x, map.queryTerrainElevation([x.lon, x.lat], {exaggerated: false}) ?? 0);
@@ -390,7 +407,7 @@ void main() { float d = length(v_at), core = smoothstep(.24, .1, d), halo = pow(
   /* ---------- what a click says ---------- */
   const power = kw => kw >= 1000 ? `${+(kw / 1000).toFixed(2)} MW` : `${kw} kW`;
   const windWords = w => !w ? 'not known: no weather place has a wind now' : `${Math.round(w.knots)} knots${w.knots >= 1 && w.from != null ? ' from ' + compass(w.from) : ''} at ${w.name}, ${w.km < 10 ? w.km.toFixed(1) : Math.round(w.km)} km away, ` +
-    (w.forecast != null ? `a model's forecast for ${utc(w.forecast)} (Open-Meteo)` : w.own ? `measured ${ago(w.at)} (Department of Meteorology)` : `a model's value for now (Open-Meteo)`);
+    (w.forecast != null ? `a model's forecast for ${utc(w.forecast)} (Open-Meteo)` : w.own ? `measured ${ago(w.at)} (Department of Meteorology)` : `a model's value for ${Number.isFinite(w.at) ? utc(w.at) : 'an unknown time'} (Open-Meteo)`);
   CARDS.turbines = t => {
     const w = windAt(t.lon, t.lat), n = turns(w?.knots), sized = t.hub || t.rotor;
     card(t.n || 'Wind turbine', t.farm ? `Wind turbine of ${/wind farm/i.test(t.farm) ? t.farm : t.farm + ' wind farm'}` : 'Wind turbine', [['Power', t.kw ? power(t.kw) : null], ['Type', [t.make, t.model].filter(Boolean).join(' ')], ['Hub', t.hub ? `${t.hub} m above the ground` : null],

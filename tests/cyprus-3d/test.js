@@ -2479,6 +2479,74 @@ T('nature: a lighthouse is dark by day and at dawn and lit at dusk and at night,
   await loaded(page); assert.deepEqual(await ask(page, 'made-up point'), ['Made-up Point | Lighthouse']); assert((await ask(page, 'Φάρος')).includes('Made-up Point | Lighthouse'), 'not found by its Greek name');
   await page.fill('#q', ''); await page.click(LIGHTS_ROW); await page.waitForTimeout(300); assert.deepEqual(await page.evaluate(() => [map.getLayoutProperty('lighthouses', 'visibility'), LAYERS.lighthouses.list().some(x => x.lit)]), ['none', false], 'switched off');
 });
+T('nature: review: no trees outside the field after the row spacing varies', {}, async page => {
+  await jump(page, {center: WILD, zoom: 17, pitch: 0});
+  await page.evaluate(land => {
+    Object.assign(map, {querySourceFeatures: (id, o) => o.sourceLayer === 'landuse' ? [land.landuse[2]] : [],
+      isSourceLoaded: () => true, isZooming: () => false, queryTerrainElevation: () => 0});
+  }, wildLand());
+  const list = await trees(page);
+  assert(list.length > 500);
+  assert(list.every(t => { const [x, y] = fromWild(t); return x >= -300.06 && x <= -49.94 && y >= -400.06 && y <= -149.94; }), 'an olive outside the orchard');
+});
+T('nature: review: switching off cancels a tree search between pieces', {}, async page => {
+  await jump(page, {center: WILD, zoom: 17, pitch: 0}); await wild(page);
+  await page.evaluate(() => {
+    const ask = map.querySourceFeatures;
+    window.afterOff = 0;
+    map.querySourceFeatures = (id, o) => {
+      if (o.sourceLayer === 'landuse' && LAYERS.woods.on) {
+        setTimeout(() => [...document.querySelectorAll('.layer')].find(b => b.textContent.startsWith('Woods and orchards')).click());
+        const end = performance.now() + 6; while (performance.now() < end) {}
+      }
+      if (!LAYERS.woods.on && o.sourceLayer === 'road') afterOff++;
+      return ask(id, o);
+    };
+    LAYERS.woods.start();
+  });
+  await page.waitForFunction(() => !LAYERS.woods.on);
+  await page.waitForTimeout(700);
+  assert.equal(await page.evaluate(() => afterOff), 0, 'roads still queried for trees');
+});
+T('nature: review: more than 32 towers and lamps at Cyprus midnight', {calm: true, files: {
+  '3d/lighthouses.json': Array.from({length: 128}, (_, i) => ({c: [33 + i / 1000, 35], n: ''}))
+}}, async page => {
+  await page.evaluate(() => { shown = Date.parse('2027-01-02T00:00:00+02:00'); light(); LAYERS.woods.look(); });
+  assert.equal(await page.evaluate(() => preset()), 'night');
+  assert.equal((await lamps(page, 0))[0], 128);
+});
+T('nature: review: empty files and invalid flash data are unavailable', {files: {
+  '3d/turbines.json': [], '3d/lighthouses.json': [{c: [33, 35], n: '', s: [0, 0]}]
+}}, async page => {
+  assert.deepEqual(await page.evaluate(() => [LAYERS.turbines.lost, LAYERS.lighthouses.lost]), [true, true]);
+});
+T('nature: review: a late model wind says when, not now', {files: TURBINES}, async page => {
+  await page.evaluate(() => {
+    LAYERS.weather.items = [{name: 'Model', lon: 33, lat: 34.9, now: {wind: 15, dir: 90, at: Date.parse('2026-12-31T22:00Z')}}];
+    CARDS.turbines(LAYERS.turbines.items[0]);
+  });
+  assert.match(await cardText(page), /1 Jan, 00:00.*Open-Meteo/);
+});
+T('nature: review: delayed Turkish and Greek names on a 320px phone by keyboard', {size: {width: 320, height: 568}, touch: true, calm: true,
+  before: `const original = window.fetch; window.fetch = (url, ...args) => String(url).endsWith('lighthouses.json') ? new Promise(resolve => window.releaseLights = () => resolve(original(url, ...args))) : original(url, ...args);`,
+  files: {'3d/lighthouses.json': [{c: [33.32, 35.34], n: '<b>Φάρος</b>', names: {el: 'Φάρος', tr: 'Deniz Feneri'}}]}}, async page => {
+  await page.keyboard.press('/'); await loaded(page);
+  for (let i = 0; i < 2; i++) await page.keyboard.press('Escape');
+  await page.evaluate(() => window.releaseLights());
+  await page.waitForFunction(() => LAYERS.lighthouses.items.length);
+  for (const q of ['Φάρος', 'Deniz Feneri']) {
+    await page.keyboard.press('/'); await page.keyboard.insertText(q);
+    await page.waitForFunction(() => document.querySelector('#search [role=option]')?.textContent.includes('Φάρος'));
+    await page.keyboard.press('Enter');
+    assert.match(await cardText(page), /<b>Φάρος<\/b>/);
+    assert.equal(await page.locator('#card h2 b').count(), 0);
+    assert(await page.evaluate(() => document.querySelector('#card').scrollWidth <= 320));
+    for (let i = 0; i < 80 && !await page.evaluate(() => document.activeElement.matches('#card .close')); i++) await page.keyboard.press('Tab');
+    assert(await page.evaluate(() => document.activeElement.matches('#card .close')));
+    await page.keyboard.press('Enter');
+    assert.equal(await cardText(page), null);
+  }
+});
 T('nature: with reduced motion every light is steady', {files: LIGHTS, calm: true}, async page => {
   await jump(page, {center: [33.015, 34.6], zoom: 13, pitch: 0, bearing: 0}); await lightsThere(page); await page.evaluate(() => light('night'));
   for (const time of [500, 1500, 3000]) assert.deepEqual(await lamps(page, time), [4, [true, true, true, true]]);

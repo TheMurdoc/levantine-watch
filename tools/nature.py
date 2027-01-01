@@ -67,7 +67,7 @@ def kilowatts(text):
     m = re.match(r"\s*(\d+(?:[.,]\d+)?)\s*([kKmMgG])?[wW]", text or "")
     if not m:
         return None
-    return round(float(m.group(1).replace(",", ".")) * {"k": 1, "m": 1000, "g": 1e6}[(m.group(2) or "k").lower()])
+    return tidy(float(m.group(1).replace(",", ".")) * {"": .001, "k": 1, "m": 1000, "g": 1e6}[(m.group(2) or "").lower()])
 
 
 def tidy(x):
@@ -108,6 +108,9 @@ def rings(e):
 def inside(x, y, ring):
     is_in = False
     for (a, b), (c, d) in zip(ring, ring[1:]):
+        # Treat the boundary as inside, including a point shared with the outline.
+        if min(a, c) <= x <= max(a, c) and min(b, d) <= y <= max(b, d) and abs((x-a)*(d-b) - (y-b)*(c-a)) <= 1e-14:
+            return True
         if (b > y) != (d > y) and x < (c - a) * (y - b) / (d - b) + a:
             is_in = not is_in
     return is_in
@@ -136,9 +139,9 @@ def rhythm(t):
     def tag(k):
         return t.get(f"seamark:light:{k}") or t.get(f"seamark:light:1:{k}")
     char, period, group, sequence = tag("character"), number(tag("period")), tag("group"), tag("sequence")
-    if not char:
+    if not char and not sequence:
         return None, None, False
-    text = char + (f"({group})" if group else "") + (f" {tidy(period)}s" if period else "")
+    text = char + (f"({group})" if group else "") + (f" {tidy(period)}s" if period else "") if char else None
     if sequence:
         parts = re.findall(r"(\()?\s*(\d+(?:\.\d+)?)\s*\)?", sequence)
         s = []
@@ -153,8 +156,10 @@ def rhythm(t):
             s.append(0.0)
         if s and sum(s) > 0 and any(x > 0 for x in s[::2]) and any(x > 0 for x in s[1::2]):
             return text, [tidy(round(x, 2)) for x in s], False
-    n = int(group) if (group or "").isdigit() else 1
     if char == "Fl" and period:
+        if period <= 0 or group and not re.fullmatch(r"[1-9][0-9]?", group):
+            return text, None, False
+        n = int(group or "1")
         flash = min(FLASH, period / (4 * n))
         s = [flash, 2 * flash] * n
         s[-1] = period - sum(s[:-1])
@@ -169,6 +174,8 @@ def rhythm(t):
 
 
 def make(answer):
+    if answer.get("remark"):
+        raise ValueError("Incomplete Overpass answer: cannot verify the exclusion areas")
     elements = answer["elements"]
     bare = bare_ground(elements)
     farms, plants = {}, {}
@@ -214,11 +221,11 @@ def main():
         answer = json.loads(saved.read_text(encoding="utf-8"))
     else:
         answer = ask()
-        if saved:
-            saved.write_text(json.dumps(answer), encoding="utf-8")
     turbines, lighthouses = make(answer)
     if len(turbines) < 50 or len(lighthouses) < 4:
         sys.exit(f"Only {len(turbines)} turbines and {len(lighthouses)} lighthouses: the answer looks broken, nothing written.")
+    if saved and not saved.exists():
+        saved.write_text(json.dumps(answer), encoding="utf-8")
     for path, data in ((TURBINES, turbines), (LIGHTHOUSES, lighthouses)):
         path.write_text("[\n" + ",\n".join(json.dumps(x, ensure_ascii=False, separators=(",", ":")) for x in data) + "\n]\n", encoding="utf-8")
     sized = sum(1 for x in turbines if "hub" in x or "rotor" in x)

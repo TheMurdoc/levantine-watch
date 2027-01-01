@@ -168,6 +168,30 @@ the same trees twice in the same place (and after going away and coming back, an
 a turbine in a calm, in a wind and in a storm; with reduced motion; a light by day, at dawn, at dusk and at night in its rhythm; steady with reduced motion;
 the real files; missing files. `python3 tests/cyprus-3d/nature-test.py` runs the tool on a made-up island.
 
+## Independent review, 1 January 2027
+
+The checked-in files agree with the totals: 92 distinct turbine positions, 87 in farms, 21 with dimensions and 169,500 kW where tagged; 13 lights, nine with rhythms,
+four of those with estimated flash lengths and two with no identifying fields. This checks the files, not the completeness of the original Overpass response. I did not
+download it again. The Paphos light matches the 20 m model by location; the separate lighthouse card still reports the file's 40 m, not a second measurement.
+
+The review reproduced and corrected these failures:
+
+- The importer accepted an Overpass timeout remark, even though the missing part could include exclusion areas. It now refuses such replies before caching or replacing data.
+  A point exactly on the edge of an excluded area now counts as inside. The test uses a made-up outline.
+- Watts without a prefix were counted as kilowatts. A sequence without a character was ignored, and zero or huge flash groups could stop the import.
+- A small variation along a row could put a tree outside the field. Switching the layer off during a search still let it query roads.
+- An empty file and a zero-length flash cycle looked available. More than 32 point lights overflowed the drawing buffers. The new test draws 128 at midnight in Cyprus.
+- An old model wind was labelled “now”. The card now gives the model time in Cyprus, or says that the time is unknown.
+
+The six additional browser tests include a delayed file on a 320 × 568 touch viewport, keyboard searches by Greek and Turkish names and literal HTML-like text.
+In a separate withheld-response check the turbine row said “not available” after the page's 20-second timeout and all 13 lights remained loaded.
+The offline first-view measurement was 593 kB of project files, before compression. The offline harness blocked the Google Fonts request.
+
+Before these fixes, the real forest view at zoom 15.2 gave 4,000 trees and 52,002 triangles. Software rendering took 2,018 / 1,547 / 1,529 ms per picture
+(on / off / on). The layer's smoothed drawing time was 0.066 ms. Finding the trees took 119.5 ms of work, including a 7.2 ms land-use query.
+The 4 ms target between pauses is not a hard limit: one synchronous map query can take longer. Neither the drawing time alone nor these noisy software frames
+establish a 5 ms incremental cost on a laptop. Check the same view with hardware acceleration before claiming that target.
+
 ## Decisions for the owner
 
 1. **Lights that OpenStreetMap does not call a lighthouse** (five major, 38 minor): add them as lights without a tower, or keep to `man_made=lighthouse` as the task says. I kept to the task.
