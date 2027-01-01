@@ -630,10 +630,15 @@ async function tour() {
 }
 function stopTour() { touring++; const b = $('#places').lastChild; if (b.textContent === 'Stop') { b.textContent = 'Tour'; map.stop(); } document.dispatchEvent(new Event('tour-stopped')); }      // 3d/tours.js pauses its tour then
 
+function sizeCard() {
+  document.body.style.setProperty('--card-height', $('#card').offsetHeight + 'px');
+}
 function card(title, kind, facts, text) {
   $('#card').replaceChildren(el('button', {className: 'close', textContent: '×', ariaLabel: 'Close', onclick: () => { $('#card').hidden = true; }}), el('h2', {textContent: title}), el('p', {className: 'kind', textContent: kind}),
     el('dl', {}, ...facts.filter(([, v]) => v != null && v !== '').flatMap(([k, v]) => [el('dt', {textContent: k}), el('dd', {textContent: v})])), ...(text ? [el('pre', {textContent: text})] : []));
   $('#card').hidden = false; $('#card').scrollTop = 0;
+  // Lift the phone dock immediately, even when a slow map delays the next resize notification.
+  if (matchMedia('(max-width:720px)').matches) sizeCard();
 }
 const compass = d => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(d / 45) % 8];
 const utc = t => { const d = new Date(t); return isNaN(d) ? t : d.toLocaleString('en-GB', {timeZone: 'Asia/Nicosia', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); };
@@ -698,7 +703,7 @@ function begin(token) {
     projection: 'mercator', hash: true, antialias: SPARE.smooth, ...(SMALL ? {maxTileCacheSize: SPARE.tiles} : {}), customAttribution: 'Aircraft: adsb.lol. GNSS: Wingbits. Notices: FAA. Sea warnings: SeaLagom. Cameras and roads: <a href="https://www.traffic4cyprus.org.cy/en/" target="_blank" rel="noopener">CyNAP</a>, Waze. Weather: Department of Meteorology, <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Forecast air: <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener">CAMS ENSEMBLE</a>. Marine: <a href="https://open-meteo.com/en/docs/marine-weather-api" target="_blank" rel="noopener">Météo-France, E.U. Copernicus Marine Service, ECMWF, NOAA NCEP, DWD</a>. Air: <a href="https://www.airquality.dli.mlsi.gov.cy/" target="_blank" rel="noopener">Department of Labour Inspection</a>'});
   map.setPadding(padding);
   map.addControl(new mapboxgl.NavigationControl({visualizePitch: true}), 'top-right');
-  new ResizeObserver(([e]) => { document.body.style.setProperty('--card-height', e.target.offsetHeight + 'px'); }).observe($('#card'));
+  new ResizeObserver(sizeCard).observe($('#card'));
   // on a phone the credits open at a button, right where the places are: the places move up and leave them free
   // On a wider screen the credits are always open, at the very bottom. Every source adds to them: from the third line on the dock stands on top of them (--credits-over)
   new ResizeObserver(([e]) => { const open = e.target.classList.contains('mapboxgl-compact-show'), h = e.target.offsetHeight, over = !e.target.classList.contains('mapboxgl-compact') && h > 34 ? h - 32 : 0;

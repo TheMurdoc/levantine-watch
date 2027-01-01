@@ -1722,7 +1722,12 @@ T('forecast on a phone: one line above the places; on a tablet and a laptop it s
     assert.deepEqual(parts.filter(p => p[2]).map(p => p[0]), ['play', 'INPUT', 'shut', 'line'].sort((a, b) => parts.findIndex(p => p[0] === a) - parts.findIndex(p => p[0] === b)), 'what a phone shows');
     assert(parts.find(p => p[0] === 'INPUT')[2] >= 84, 'the slider is too short for a thumb');
     assert.match(await page.innerText('#forecast .line'), /^Forecast Sat 01:00: 11 °C · wind 12 kn \(Beaufort 4\)/); assert.equal(await page.evaluate(() => document.querySelector('#forecast .line').tabIndex), 0, 'the keyboard cannot scroll the line'); }
-  await page.evaluate(() => CARDS.weather(LAYERS.weather.items[0])); await page.waitForTimeout(300); assert(!hit(await box('#forecast'), await box('#card')), 'the card covers the slider'); assert((await box('#forecast')).top > 60); await page.click('#card .close');
+  const opening = await page.evaluate(() => {
+    CARDS.weather(LAYERS.weather.items[0]);
+    return [$('#forecast').getBoundingClientRect().bottom, $('#card').getBoundingClientRect().top];
+  });
+  assert(opening[0] <= opening[1], 'the card covers the slider before ResizeObserver runs: ' + opening);
+  await page.waitForTimeout(300); assert(!hit(await box('#forecast'), await box('#card')), 'the card covers the slider'); assert((await box('#forecast')).top > 60); await page.click('#card .close');
   await page.click('#fold'); assert.equal(await page.isVisible('#forecast'), false, 'the open list of layers needs the room'); assert.equal((await sky(page)).hour, 6); await page.click('#fold'); assert.equal(await page.isVisible('#forecast'), true);
   for (const [w, h] of [[768, 1024], [1024, 768], [1280, 800], [1920, 1080]]) { await page.setViewportSize({width: w, height: h}); await page.waitForTimeout(300); await page.evaluate(() => CARDS.weather(LAYERS.weather.items[0])); await page.waitForTimeout(200);
     const bar = await box('#forecast'), clash = (await Promise.all(['#side', '#card', '#places', '#credit', '#light', '#look'].map(async q => hit(bar, await box(q)) && q))).filter(Boolean); assert.deepEqual(clash, [], `${w}x${h}: the slider lies on ${clash}`);
