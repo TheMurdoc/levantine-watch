@@ -123,8 +123,8 @@ See "Decisions".
 
 ### The whole run, and what the layer did to the other tests
 
-The run passed twice (192 of 192 at 09:39, **193 of 193, `test_cyprus3d: ok`** at 10:19) and then failed once more at 10:46 with one test, for a reason in this layer that is
-now mended (repair 4). It had failed four times before that, partly because of this layer and partly because of checks that fail by themselves now and then. All whole runs (`bash tests/cyprus-3d/run.sh`, two test browsers at a time, drawing without a graphics chip; the first and the
+On the final code the run passes: **193 of 193, `test_cyprus3d: ok`, the script ended with 0** (1 January, 11:18 to 11:44, on the commit with repair 4). Before that it had passed
+twice (192 of 192 at 09:39, 193 of 193 at 10:19) and then failed once more at 10:46 with one test, for a reason in this layer that repair 4 mends. It had failed four times before that, partly because of this layer and partly because of checks that fail by themselves now and then. All whole runs (`bash tests/cyprus-3d/run.sh`, two test browsers at a time, drawing without a graphics chip; the first and the
 third took 48 minutes, the last two 26, and I do not know what else the computer was doing during the slow ones):
 
 | Run | Result | Failed |
@@ -136,6 +136,7 @@ third took 48 minutes, the last two 26, and I do not know what else the computer
 | Mine, 09:39, the same code | **192 of 192** | none |
 | Mine, 10:19, with repair 3 and its test | **193 of 193** | none |
 | Mine, 10:46, the same code, committed | 192 of 193, `EXIT 1` | "houses in pieces…" (`[1, true]` for `[1, false]`: the houses were still being built after 1.5 s), as at 07:52 |
+| Mine, 11:18, with repair 4, committed | **193 of 193**, `EXIT 0` | none |
 
 **What was wrong in the layer, and is mended** (each with a test that fails on the old code and passes on the new):
 
@@ -157,7 +158,7 @@ third took 48 minutes, the last two 26, and I do not know what else the computer
 4. **Looking at the roofs took fifty times as long as building the houses.** For every flat roof the layer asked whether it stands on bare ground, and for that it went along every
    corner of every outline near it. One outline of the file has 1,409 corners and lies round all of old Nicosia. With 4,000 made-up houses there, as in the test "houses in pieces…":
    building them took 5 to 15 ms with the layer off and 370 to 460 ms with it on, and each time the map was asked for two more pictures although the heaters were the same.
-   That test gives the page 1.5 s to build them twice, and the layer used up 0.8 to 1.0 s of it on a quiet computer. Now only the edges near the house are looked at
+   That test gives the page 1.5 s to build them twice; with the layer on that took 0.8 to 1.0 s on a quiet computer, and more on a busy one. Now only the edges near the house are looked at
    (found once for each square of a hundredth of a degree), and the same heaters again ask for no picture: 110 to 190 ms, and the two builds of the test take 0.36 s
    (0.30 s with the layer off). The heaters are the same as before: 1,800 of them, the same sum of places, on the old and on the new code.
 
