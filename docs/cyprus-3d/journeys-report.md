@@ -29,7 +29,7 @@ All times are for leaving after 08:00 on Monday 11 January 2027, on an AMD Ryzen
 | Tests | 11 of the search alone (`journey-test.js`), 7 in a browser (`test.js`, names begin with "journey") |
 
 The goal was 300 ms with a warm timetable. It is met with room to spare on this machine. The first search of a visit is slower, because the
-files must come over the network (3 to 7 seconds in the test browser) and be put in order once.
+files must come over the network (2.5 to 7 seconds in three runs of the test browser) and be put in order once.
 
 "Only the operators that can matter" works in two steps. First the operators that have a line within walking reach of the start or of the end.
 Only if that finds no way at all, the operators that can link the two through up to four lines. So a faster way through a third operator's
