@@ -37,3 +37,9 @@ description: Add a feature to the 3D map (cyprus-3d.html), such as a layer of po
 10. **Search.** One line lets the search box find your items by name: `FINDS.stops = {kind: 'Bus stop', zoom: 16.5, names: s => [s.name, s.code]};`
     Each item needs `lon` and `lat`. The comment at `FINDS` in the page says the rest. Add a test that types a name.
 11. **Credits.** Add the source to `docs/cyprus-3d/sources.yaml`, and to the page while its layer is on.
+    A source that asks to be in sight: `thanks: a => ['Radar: ', a(address, name)]` on the layer puts it in the line above the places. Any other:
+    `CREDITS['its-source'] = '...'` puts it in the map's own credits at the bottom. A line of credits can be several lines high: what ends above it
+    uses `--raised` (see the page's style).
+12. **A source that the page asks itself.** `const turn = again(layer, ms, ask)` asks while the layer is on and the tab is visible, at most once in `ms`, also after
+    an answer that failed. Call `turn()` when the layer is switched on (`start() { turn(); }`). `dayOf(day)` names a day for a row. In a test, `daily` in the options
+    of `tests/cyprus-3d/page.js` answers such an address; add yours to `DAILY` there. The scripts of task M13 (`3d/quakes.js` is the shortest) show the pattern.

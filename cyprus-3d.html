@@ -30,7 +30,7 @@ a{color:var(--accent)}
 .panel{position:fixed;z-index:2;background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px)}
 
 /* title and layers */
-#side{top:12px;left:var(--gap);width:264px;max-height:calc(100vh - 100px);overflow:auto;padding:14px 14px 10px}
+#side{top:12px;left:var(--gap);width:264px;max-height:calc(100vh - 100px - var(--credits-over,0px));overflow:auto;padding:14px 14px 10px}
 #side h1{margin:0;font:700 19px/1.2 var(--mono)}
 #side .home{display:inline-block;margin:4px 0 10px;font-size:13px}
 .layer{display:grid;grid-template-columns:14px 1fr auto;align-items:center;column-gap:10px;width:100%;min-height:44px;padding:6px 8px;margin:2px -8px;width:calc(100% + 16px);
@@ -58,9 +58,14 @@ a{color:var(--accent)}
 #places{position:static;display:flex;max-width:calc(100vw - 24px);overflow-x:auto;padding:3px;scrollbar-width:none;pointer-events:auto}
 #places::-webkit-scrollbar{display:none}
 #credit{margin:0;padding:2px 9px;font-size:12px;color:var(--dim);background:var(--panel);border-radius:6px;pointer-events:auto}
+/* every layer that is on adds its source to the credits: the line breaks rather than run over the list of layers. --raised: how much higher the dock stands than with one
+   line of credits and the places alone (more lines of credit, the radar's line, the map's own credits from their third line on). What ends above the dock (a card, the tour) takes it off */
+body{--raised:calc(var(--credit-over,0px) + var(--radar-height,0px) + var(--credits-over,0px))}
+@media (min-width:1241px){ #credit{max-width:calc(100vw - 2 * var(--gap) - 552px);text-align:center} }
+@media (min-width:721px) and (max-width:1240px){ #credit{align-self:flex-start;margin-left:calc(var(--gap) + 276px);max-width:calc(100vw - 2 * var(--gap) - 276px)} }
 
 /* what was clicked */
-#card{top:64px;right:52px;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 200px);overflow:auto;padding:14px 16px 16px}
+#card{top:64px;right:52px;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 200px - var(--raised,0px));overflow:auto;padding:14px 16px 16px}
 #card h2{margin:0 34px 2px 0;font:700 16px/1.3 var(--mono);overflow-wrap:anywhere}
 #card .kind{margin:0 0 10px;color:var(--dim);font-size:13px}
 #card dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
@@ -84,6 +89,8 @@ dialog button{margin-top:16px;min-height:44px;padding:0 20px;border:0;border-rad
 
 @media (max-width:720px){
   #side{width:auto;right:52px;padding:8px 10px}
+  /* Keep the scrollable list above the places, wrapped credits and attribution. */
+  #side:not(.closed){max-height:calc(100vh - 68px - var(--credit,0px) - max(34px, env(safe-area-inset-bottom) + 30px, var(--credits,0px) + 16px))}
   #side h1{font-size:16px} #side .home{display:none}
   #fold{display:block;position:absolute;top:0;right:0;min-height:40px;padding:0 14px;border:0;background:none;color:var(--accent);font-weight:500}
   #side.closed .layers,#side.closed .note{display:none}
@@ -196,6 +203,7 @@ const LAYERS = {
 /* A feature is a plain script in 3d/, loaded after this one. It adds itself to LAYERS, SOURCES and CARDS, and puts a function here
    that adds its map layers. The function runs again after every change between satellite and map, which removes all layers. */
 const EXTRAS = [];
+const CREDITS = {};       // the name of a source in SOURCES -> its credit as HTML of our own, for the map's own credits at the bottom. It shows while a layer of that source does
 /* What the search box (3d/search.js) finds in a layer's `items`. A feature adds its own with one line:
      FINDS.stops = {kind: 'Bus stop', zoom: 16.5, names: s => [s.name, s.code]};
    The first name is shown, all of them are searched. `kind` and `zoom` may be functions of the item. The search flies to the item's `lon` and `lat`, switches the layer on and shows
@@ -407,7 +415,7 @@ function addLayers() {
   image('pill-forecast', pill(css('--accent')), {stretchX: [[18, 46]], stretchY: [[16, 24]], content: [10, 3, 54, 37]});      // a forecast never wears the frame of a reading
   image('speed-camera', sign(css('--cameras'), MARKS.camera)); image('cctv', sign('#e6d6ff', MARKS.camera)); image('road-jam', sign('#ff8a3c', MARKS.jam)); image('road-accident', sign('#ff5a5a', MARKS.warning));
   image('road-road_closed', sign('#d8262f', MARKS.closed, '#fff')); image('road-hazard', sign(css('--roads'), MARKS.warning));
-  for (const [, ...ids] of Object.values(SOURCES)) ids.forEach(id => map.getSource(id) || map.addSource(id, {type: 'geojson', data: empty}));
+  for (const [, ...ids] of Object.values(SOURCES)) ids.forEach(id => map.getSource(id) || map.addSource(id, {type: 'geojson', data: empty, ...(CREDITS[id] ? {attribution: CREDITS[id]} : {})}));
   // mountains three times their height seen from afar, true to scale in the towns
   map.getSource('ground') || map.addSource('ground', {type: 'raster-dem', url: 'mapbox://mapbox.mapbox-terrain-dem-v1', tileSize: 512, maxzoom: 14});
   map.setTerrain({source: 'ground', exaggeration: ['interpolate', ['linear'], ['zoom'], 8.5, 3, 11.5, 1.5, 14, 1]});
@@ -462,6 +470,31 @@ async function get(url, as = 'json') {
   const r = await fetch(url, {cache: 'no-store', signal: AbortSignal.timeout(20000)});
   if (!r.ok) throw Error(r.status);
   return r[as]();
+}
+/* For a feature that asks a source again and again: `ask` runs while the layer is on and the tab is in sight, at most once in `ms`, also after an answer that failed.
+   It returns the function that looks whether a turn is due: call it when the layer is switched on. */
+function again(layer, ms, ask) {
+  let last = -Infinity, busy = false;
+  // A multi-request round may have gone into the background during its previous request.
+  const resume = async () => {
+    while (document.hidden) await new Promise(resolve => document.addEventListener('visibilitychange', resolve, {once: true}));
+    if (layer.on) last = Date.now();
+    return layer.on;
+  };
+  const turn = async () => {
+    if (busy || !layer.on || document.hidden || Date.now() - last < ms) return;
+    busy = true; last = Date.now();
+    try { await ask(resume); } catch (e) { console.warn('Map:', layer.name, e); } finally { busy = false; }
+  };
+  setInterval(turn, Math.min(ms, 30000)); document.addEventListener('visibilitychange', turn);
+  return turn;
+}
+/* A day in words, for what comes once a day: "Thu 31 Dec, today", "Thu 24 Dec, 7 days ago". `day` is a date such as 2026-12-31, or a time. */
+const DAY = {timeZone: 'Asia/Nicosia', weekday: 'short', day: 'numeric', month: 'short'};
+function dayOf(day, year) {
+  const t = typeof day === 'string' && day.length === 10 ? Date.parse(day + 'T12:00:00Z') : +new Date(day), local = x => new Date(x).toLocaleDateString('en-CA', {timeZone: 'Asia/Nicosia'});
+  const n = Math.round((Date.parse(local(Date.now())) - Date.parse(local(t))) / 864e5);
+  return `${new Date(t).toLocaleDateString('en-GB', year ? {...DAY, year: 'numeric'} : DAY).replace(/,/g, '')}, ${n <= 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'}`;
 }
 async function loadLive() {
   try { live = await get(DATA); LAYERS.aircraft.lost = false; } catch { LAYERS.aircraft.lost = !live; }
@@ -518,7 +551,8 @@ const RAIN = {density: ['interpolate', ['linear'], ['zoom'], 11, 0, 13, .5], int
 let raining = false;
 function wet() {
   if (calm || shown != null) return;              // the slider stands on an hour: 3d/forecast.js lets the rain of that hour fall
-  const c = map.getCenter(), away = s => Math.hypot((s.lon - c.lng) * .82, s.lat - c.lat), s = [...(LAYERS.weather.items || [])].sort((a, b) => away(a) - away(b))[0], now = !!s && LAYERS.weather.on && chosenLight === 'now' && s.now.rain > .1 && away(s) < .25;
+  const c = map.getCenter(), away = s => Math.hypot((s.lon - c.lng) * .82, s.lat - c.lat), s = [...(LAYERS.weather.items || [])].sort((a, b) => away(a) - away(b))[0], radar = LAYERS.radar?.rain?.(),      // true or false while the radar layer is on and has a fresh picture: then the radar says where rain falls (3d/radar.js)
+    now = LAYERS.radar?.on ? !!radar : !!s && LAYERS.weather.on && chosenLight === 'now' && s.now.rain > .1 && away(s) < .25;
   if (ready && now !== raining) { raining = now; try { map.setRain?.(now ? RAIN : null); } catch { /* rain is experimental in Mapbox: the page does without */ } }
 }
 
@@ -596,10 +630,15 @@ async function tour() {
 }
 function stopTour() { touring++; const b = $('#places').lastChild; if (b.textContent === 'Stop') { b.textContent = 'Tour'; map.stop(); } document.dispatchEvent(new Event('tour-stopped')); }      // 3d/tours.js pauses its tour then
 
+function sizeCard() {
+  document.body.style.setProperty('--card-height', $('#card').offsetHeight + 'px');
+}
 function card(title, kind, facts, text) {
   $('#card').replaceChildren(el('button', {className: 'close', textContent: '×', ariaLabel: 'Close', onclick: () => { $('#card').hidden = true; }}), el('h2', {textContent: title}), el('p', {className: 'kind', textContent: kind}),
     el('dl', {}, ...facts.filter(([, v]) => v != null && v !== '').flatMap(([k, v]) => [el('dt', {textContent: k}), el('dd', {textContent: v})])), ...(text ? [el('pre', {textContent: text})] : []));
   $('#card').hidden = false; $('#card').scrollTop = 0;
+  // Lift the phone dock immediately, even when a slow map delays the next resize notification.
+  if (matchMedia('(max-width:720px)').matches) sizeCard();
 }
 const compass = d => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(d / 45) % 8];
 const utc = t => { const d = new Date(t); return isNaN(d) ? t : d.toLocaleString('en-GB', {timeZone: 'Asia/Nicosia', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); };
@@ -664,10 +703,13 @@ function begin(token) {
     projection: 'mercator', hash: true, antialias: SPARE.smooth, ...(SMALL ? {maxTileCacheSize: SPARE.tiles} : {}), customAttribution: 'Aircraft: adsb.lol. GNSS: Wingbits. Notices: FAA. Sea warnings: SeaLagom. Cameras and roads: <a href="https://www.traffic4cyprus.org.cy/en/" target="_blank" rel="noopener">CyNAP</a>, Waze. Weather: Department of Meteorology, <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Forecast air: <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener">CAMS ENSEMBLE</a>. Marine: <a href="https://open-meteo.com/en/docs/marine-weather-api" target="_blank" rel="noopener">Météo-France, E.U. Copernicus Marine Service, ECMWF, NOAA NCEP, DWD</a>. Air: <a href="https://www.airquality.dli.mlsi.gov.cy/" target="_blank" rel="noopener">Department of Labour Inspection</a>'});
   map.setPadding(padding);
   map.addControl(new mapboxgl.NavigationControl({visualizePitch: true}), 'top-right');
-  new ResizeObserver(([e]) => { document.body.style.setProperty('--card-height', e.target.offsetHeight + 'px'); }).observe($('#card'));
+  new ResizeObserver(sizeCard).observe($('#card'));
   // on a phone the credits open at a button, right where the places are: the places move up and leave them free
-  new ResizeObserver(([e]) => { const open = e.target.classList.contains('mapboxgl-compact-show'); $('#dock').style.bottom = open ? e.target.offsetHeight + 16 + 'px' : '';
-    document.body.style.setProperty('--credits', (open ? e.target.offsetHeight : 0) + 'px'); }).observe($('#map .mapboxgl-ctrl-attrib'));      // --credits: how high the opened credits are, for whatever must end above them
+  // On a wider screen the credits are always open, at the very bottom. Every source adds to them: from the third line on the dock stands on top of them (--credits-over)
+  new ResizeObserver(([e]) => { const open = e.target.classList.contains('mapboxgl-compact-show'), h = e.target.offsetHeight, over = !e.target.classList.contains('mapboxgl-compact') && h > 34 ? h - 32 : 0;
+    $('#dock').style.bottom = open ? h + 16 + 'px' : over ? 34 + over + 'px' : '';
+    document.body.style.setProperty('--credits', (open ? h : 0) + 'px'); document.body.style.setProperty('--credits-over', over + 'px'); }).observe($('#map .mapboxgl-ctrl-attrib'));      // --credits: how high the opened credits are, for whatever must end above them
+  new ResizeObserver(([e]) => { const h = e.target.offsetHeight; document.body.style.setProperty('--credit', h + 'px'); document.body.style.setProperty('--credit-over', Math.max(0, h - 21) + 'px'); }).observe($('#credit'));      // --credit: how high our own line of credits is, --credit-over: how much of that is more than one line. Every layer that is on makes it longer
   map.on('error', e => {
     if (e.sourceId === 'houses' && !HOUSES.plain) { HOUSES.plain = true; HOUSES.made = ''; return housesSoon(); }      // this browser's worker cannot read the houses at an address: hand them over themselves
     if (![401, 403].includes(e.error?.status)) return console.warn('Map:', e.error);
@@ -717,5 +759,10 @@ else ask();
 <script src="3d/tours.js"></script>
 <script src="3d/cars.js"></script>
 <script src="3d/forecast.js"></script>
+<script src="3d/dams.js"></script>
+<script src="3d/quakes.js"></script>
+<script src="3d/bikes.js"></script>
+<script src="3d/radar.js"></script>
+<script src="3d/snow.js"></script>
 </body>
 </html>

@@ -43,11 +43,11 @@
     #tour .keys button:disabled{opacity:.45;cursor:default}
     @media (min-width:721px){
       /* beside the layers, above the places; a card on the right ends above it */
-      #tour{position:fixed;left:calc(var(--gap) + 276px);bottom:112px;width:min(460px,calc(100vw - var(--gap) - 288px));max-height:calc(100vh - 190px)}
+      #tour{position:fixed;left:calc(var(--gap) + 276px);bottom:calc(112px + var(--raised,0px));width:min(460px,calc(100vw - var(--gap) - 288px));max-height:calc(100vh - 190px - var(--raised,0px))}
       #tours:not([hidden])~#tour{display:none}
     }
     @media (min-width:721px) and (max-width:1160px){
-      body.touring #card{max-height:calc(100vh - 200px - var(--tour-height,0px))}
+      body.touring #card{max-height:calc(100vh - 200px - var(--tour-height,0px) - var(--raised,0px))}
     }
     @media (max-width:720px){
       #tour{max-height:46vh}

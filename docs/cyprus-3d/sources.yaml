@@ -71,11 +71,91 @@ sources:
     read: 2026-12-26
     seen: 2026-12-26  # 11 stations
 
-  - name: nextbike Cyprus (bicycles at each station, not used yet)
-    urls: [https://gbfs.nextbike.net/maps/gbfs/v2/nextbike_cy/en/station_information.json, https://gbfs.nextbike.net/maps/gbfs/v2/nextbike_cy/en/station_status.json]
-    terms: CC0
-    note: a web page may read it directly
-    seen: 2026-12-26  # 323 stations
+  - name: nextbike Cyprus (shared bikes at each station, task M13)
+    url: https://gbfs.nextbike.net/maps/gbfs/v2/nextbike_cy/gbfs.json
+    terms: CC0-1.0, stated as `license_id` in the feed's own system_information.json. GBFS 2.3
+    limits: no key; a web page may read it. The feed says that an answer is good for 60 seconds (`ttl`)
+    credit: "Bikes: nextbike Cyprus, with a link (not asked for under CC0; the page names it anyway)"
+    where: >-
+      3d/bikes.js, off until switched on. gbfs.json names the addresses; the page then asks station_information.json (the places, once an hour) and
+      station_status.json (how many bikes stand there, once a minute at most), never while the tab is hidden. free_bike_status.json is not asked: each
+      bike's own number and place are in it, and the page has no use for them. Nothing is stored.
+    note: >-
+      A station shows the bikes that stand there, up to eight small ones; more than eight show eight and the number. A bike on the road is not on the map.
+      Numbers older than 15 minutes are not drawn: the stations then stand without bikes and the row names the day of the last numbers.
+    read: 2026-12-31
+    seen: 2026-12-31  # 323 stations, 303 of them renting, 896 bikes; every station reported within the minute
+
+  - name: RainViewer (rain radar of the last two hours, task M13)
+    url: https://api.rainviewer.com/public/weather-maps.json
+    terms: https://www.rainviewer.com/api.html
+    allows: personal, educational and small community use, free and without a key; the pictures may be changed
+    asks: >-
+      a visible credit with a link to https://www.rainviewer.com/ ("mandatory under the free terms"). Not for commercial or high-volume use.
+      No promise that it answers: the radars belong to others, who may withdraw them
+    limits: tiles up to zoom 7, one colour scheme (https://www.rainviewer.com/api/weather-maps-api.html); no rate limit is posted, "cache aggressively"
+    credit: "Radar: RainViewer, with a link, in the map's credits and in the radar's own line"
+    where: >-
+      3d/radar.js, off until switched on. The list is asked once in ten minutes at most and never while the tab is hidden. The map asks for the tiles of the newest
+      picture only; the other twelve are asked for when somebody presses play. The page reads the two tiles over the island once more for each picture shown, to
+      see where it has an echo: rain drops fall only there. No tile is stored.
+    note: >-
+      A picture's time is when RainViewer put it together. Its radar for Cyprus is a composite; a faint echo (less than 48 of 255 in opacity) counts as no rain, and that
+      limit is our guess. A picture older than 30 minutes is shown without drops, one older than three hours not at all.
+    read: 2026-12-31
+    seen: 2026-12-31  # 13 pictures ten minutes apart, the newest under ten minutes old; its coverage picture has Cyprus inside
+
+  - name: NASA GIBS (snow on Troodos, task M13)
+    url: https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_NDSI_Snow_Cover/default/{day}/GoogleMapsCompatible_Level8/8/101/151.png
+    terms: https://earthdata.nasa.gov/gibs
+    allows: free and open use, no key
+    asks: >-
+      the acknowledgement "We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science
+      Data and Information System (ESDIS)"
+    credit: "Snow: NASA GIBS, VIIRS on NOAA-20, with a link, in the map's credits while the layer is on. The acknowledgement in full is in docs/cyprus-3d/daily-layers-report.md"
+    where: >-
+      3d/snow.js, off until switched on. One tile of zoom 8 holds the whole of Troodos. The page asks for today's, then yesterday's, back to the last of eight days
+      on which four fifths of the land round the high Troodos were seen: one to eight small pictures, then at most once an hour, never while the tab is hidden.
+      The white on the map is our own picture, made in the browser from the pixels with a snow index of 20 or more inside 32.70-33.10 E, 34.85-35.02 N. No picture is stored.
+    note: >-
+      One picture a day, about 375 m a pixel (500 m in the tile of zoom 8). Cloud hides the ground: the row then names an older day and says "cloud since".
+      The limit of 20 and the box are ours, not NASA's. The satellite passes about midday; before that today's picture is empty.
+    read: 2026-12-31
+    seen: 2026-12-31  # 30 and 31 December clear, about twenty pixels of snow round Mount Olympus; 27 to 29 December under cloud
+
+  - name: EMSC-CSEM SeismicPortal (earthquakes, task M13)
+    url: https://www.seismicportal.eu/fdsnws/event/1/query?format=json&minlat=33.8&maxlat=36.2&minlon=31&maxlon=35.5&limit=500&start={30 days ago}
+    terms: https://www.seismicportal.eu/terms.html
+    allows: CC BY 4.0 for what its data services give, commercial use included
+    forbids: copying the database in bulk or mirroring the site without written permission
+    asks: 'the credit "EMSC-CSEM SeismicPortal, https://www.seismicportal.eu"'
+    credit: "Earthquakes: EMSC-CSEM SeismicPortal, with a link, in the map's credits; every card names the institute that measured the earthquake and the EMSC as the collector"
+    where: >-
+      3d/quakes.js, off until switched on. One request for the last 30 days in the box of the page, at most once an hour (also after a failure), never while the tab
+      is hidden. Nothing is stored. A search that finds nothing answers with status 204 and no body.
+    note: >-
+      The EMSC's disclaimer: for information only, may be incomplete, late or wrong; ask the national authorities for decisions. The page is no warning service:
+      its row and every card say so, and it gives no alarm and no advice. Place, depth and magnitude are often revised; the card has the time of the last revision.
+    read: 2026-12-31
+    seen: 2026-12-31  # 45 earthquakes since 1 December, the newest of 26 December, the strongest 4.1; measured by AFAD, EMSC, GSD and KOERI
+
+  - name: Water Development Department, Cyprus Dams Monitor (water in the dams, task M13)
+    url: https://dams.wdd.moa.gov.cy/api/data
+    page: https://www.gov.cy/moa-wdd/en/documents/dams-and-off-stream-ponds/reservoir-storage/
+    terms: >-
+      the monitor states none. The Department publishes its daily dam figures as open data under CC BY 4.0 in the national catalogue
+      (https://www.data.gov.cy/en/dataset/467; that file was last renewed on 7 November 2024). Used with the credit that CC BY 4.0 asks for. A decision for the owner
+    limits: its answer allows 100 requests in its window (`x-ratelimit-limit`); no key
+    credit: "Dams: Water Development Department, with a link to the monitor, in the map's own credits at the bottom while the layer is on, and on every card"
+    where: >-
+      collector/dams.py, once in three hours (one request; after a failure once an hour), into `dams` of data/live.json. The monitor sends no permission for other web
+      pages (no Access-Control-Allow-Origin; Cross-Origin-Resource-Policy: same-origin), so the page cannot ask it. 3d/dams.js reads `dams` with the rest of
+      data/live.json: no request of its own. Readings stay for 30 days if the monitor fails, each with its own day.
+    note: >-
+      21 dams, all in the government-controlled area: the Department lists no other. What is measured is the volume; where the water stands in the lake is drawn for the
+      eye from the outline alone, and every card says so. The lakes are from OpenStreetMap (see there).
+    read: 2026-12-31
+    seen: 2026-12-31  # readings of 31 December for 21 dams; Kouris 45.34 of 115 million cubic metres, 39.4 %
 
   - name: Bus timetables, seven operators (task M2)
     page: https://www.traffic4cyprus.org.cy/en/dataset/publictransportstatic
@@ -139,6 +219,9 @@ sources:
       Task L5 (31 December 2026): what OpenStreetMap maps inside and round the nine landmarks of its list (walls, buildings, entrances): one request to Overpass.
       The walls of the lower ward of Saint Hilarion (ways 204181145, 204181148, 204181158, 204181161, 204181167), two of its buildings, a building and a guest
       house of Apostolos Andreas and the wings of Saint Barnabas are drawn from it (tools/landmarks/outlines.txt and build.py; docs/cyprus-3d/landmarks-L5-report.md).
+      Task M13 (31 December 2026): 3d/dams.json, the outline of the full lake behind each of the 21 dams and the line of its wall, made by tools/dams.py with one
+      request to Overpass (about four more while looking for the right objects). Each lake names its object in `osm`. Two lakes have no wall in OpenStreetMap
+      (Kalavasos, Lefkara). The page credits it in the map's own credits at the bottom while the layer "Dams" is on ("Lakes: © OpenStreetMap contributors, ODbL"), and on every card of a dam.
     note: the address forwards to europe/cyprus/cyprus-latest.osm.pbf. The extract covers the whole island. No key, 38 MB
     read: 2026-12-26
     seen: 2026-12-26  # extract of 25 December 2026: 1,920 places, 560 of them north of 35.23 N
@@ -249,6 +332,11 @@ not_used:
       it is plain http from a bare address, so a web page on https cannot read it. cyprusbus.info passes its positions on, see above. What is only here: the trip, its start time and
       the delays. Task M11 read it on the developer's computer on 29 December 2026, once in 31 seconds, to measure the page's estimates (tools/buses/record.js, docs/cyprus-3d/live-buses-report.md); nothing of it is in the page or in the repository. The National Access Point lists it as "Public Transport Real-Time Data (GTFS-RT)". Seen on 28 December 2026 at 04:34: real GPS positions of three buses of NPT, 21 to 69 seconds old, each with its trip, route, start time, direction,
       speed and vehicle, and trip updates. /9 is NPT, /6 EMEL, /10 LPT, /2 OSYPA, /4 OSEA, /5 Intercity, /11 Pame Express. Empty at night
+  - name: cyprus-water.appspot.com (dam levels, by Computing at UCLan Cyprus)
+    why: >-
+      stale. Seen on 31 December 2026: every date after 17 June 2026 answers with the figures of 17 June, so "27 December: Kouris 41.9 %" was six months old
+      (the Department had 39.4 % on 31 December). Its terms would allow it: "licensed under CC BY 2.0", fair use, no guarantee (https://cyprus-water.appspot.com/guide,
+      read 2026-12-31). The Department's own monitor has the same figures first-hand and every day, see above
   - name: Smart Nicosia (counts of its traffic cameras, street air, parking bays; nokia.smartnicosia.eu)
     why: only with the municipality's permission. Its camera pictures are private
   - name: nicosia.abasis.ai
