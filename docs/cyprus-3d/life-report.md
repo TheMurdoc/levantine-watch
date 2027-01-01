@@ -118,19 +118,50 @@ See "Decisions".
 ## Tests
 
 - `tests/cyprus-3d/life-test.py`: `tools/life.py` on a made-up island (a pool, trees in and out of a wood, a beach with and without a hotel, a marina, a military site that gets nothing), then the real file.
-- `tests/cyprus-3d/test.js`, eight tests named "life:": the same roof twice (also in another order, from another place and in two pieces); summer and winter; off, far away or hidden means that
+- `tests/cyprus-3d/test.js`, ten tests named "life:" (the last two are named below): the same roof twice (also in another order, from another place and in two pieces); summer and winter; off, far away or hidden means that
   nothing runs and the file is not asked for; reduced motion; rest in summer; the cards; both looks, the credit, fewer when slow, the glow; a broken file.
 
-### The whole run did not pass
+### The whole run, and what the layer did to the other tests
 
-`bash tests/cyprus-3d/run.sh`, once, alone on the machine, 48 minutes: **188 of 190 passed**, all eight "life:" tests among them. Two failed, and `run.sh` stopped there:
-- "forecast: "Now", the left end, a time of day and closing all bring the measured values, the chosen light and the rain of now back": `page.waitForFunction: Timeout 6000ms exceeded`.
-  Alone, twice: `1 of 1 passed`. It had failed in the same way in a run before my last changes.
-- "shared bikes: off until switched on; a station shows as many small bikes as stand there, up to eight; the card has the number": the click on the station opened no card (`'' == '× | Old Port | …'`).
-  Alone, twice: `1 of 1 passed`. Three at once: one of three failed with this layer on, and two of three with this layer switched off in the code. So it fails when the machine
-  is busy, with or without this layer; the suite runs two tests at a time.
+The run does not pass, and part of the reason was this layer. Three whole runs (`bash tests/cyprus-3d/run.sh`, 48 minutes each, two test browsers at a time, drawing without a graphics chip):
 
-I changed neither test. There was no time for a second whole run. `collector/tests/test_cyprus3d.py`, which `run.sh` did not reach: `test_cyprus3d: ok`.
+| Run | Result | Failed |
+|---|---|---|
+| Mine, 1 January, 05:23 | 188 of 190 | forecast "Now, the left end…" (`Timeout 6000ms`), shared bikes "off until switched on…" (the click opened no card) |
+| The owner's, before 07:02 | 187 of 190 | forecast "on a phone…" (`1280x800: the slider lies on #credit`), shared bikes (the same), one more that I did not see |
+| Mine, 07:52, with the two repairs below and a third that I took out again | 190 of 193 | forecast "play runs through the 24 hours…" (`after 2.6 s it stands on +1 h`), forecast "a change of look…" (`Timeout 6000ms`), "houses in pieces…" |
+
+**What was wrong in the layer, and is mended** (each with a test that fails on the old code and passes on the new):
+
+1. **Every change of light made Mapbox read all boats anew.** The layer set the boats' filter to "none" and their shine for the night whenever the light changed. For a `model` layer Mapbox
+   answers both by loading the source again, also when nothing has changed: 36 loads of boat tiles for two changes of light over the old port of Limassol. The forecast changes the light with
+   every hour, so every step of its slider brought that work. Now the filter is set only when it differs, and the boats have no shine of their own.
+   Test: "life: a change of light changes the colours and does not make the map read the boats, the pools or the lake anew".
+2. **When the file came, or the layer was switched on, all houses were built again and handed to Mapbox again**, only to find the roofs. Over Larnaca that is 12,000 houses.
+   Now `housesWork()` goes through the houses for the roofs alone (`HOUSES.roofless`) and hands Mapbox nothing.
+   Test: "life: when the layer is switched on, only the roofs are looked at: the houses are not handed to the map again".
+
+A third change, asking for the file only when the map has come to rest, made "houses in pieces" fail in the run of 07:52: the file then came in the middle of another test's work instead
+of before it. I took it out; after that the five tests with "houses" in their name passed. **No whole run was made on the final code**: there was no time for a fourth.
+Run on the final code instead: the ten "life:" tests, the five with "houses" in their name and the two of the shared bikes passed; of the 18 forecast tests 17 passed, and
+"play runs through…" failed ("the hours it went through: 3,11,12,22,24"), see below.
+
+**What is wrong in the checks themselves.** I changed none of them.
+
+- **Shared bikes, "off until switched on…"** clicks on the station as soon as the helper `jump` returns. `jump` returns when the map is at rest, or at the first picture after four seconds
+  with the tiles loaded, and then the station's sign need not be placed yet: in a busy test browser a picture takes two to eight seconds. I ran the test with a clock in it, two at a time
+  as the whole run does. With the layer on and only the boats' filter mended: the sign came after the click in 3 of 12. With the layer switched off: in 1 of 12, then in 2 of 12.
+  With both repairs and the third change: 2 of 12. The final code, without the third change, I did not measure this way. These are small numbers: they show a test that fails now and
+  then with and without the layer, not how much the layer added to it. One line would mend it, and it is the owner's to
+  decide: wait for the sign before the click, with the helper `until` that the file has for this.
+- **Forecast "on a phone…"** changes the size of the window, waits 300 ms, opens a card, waits 200 ms and measures where the slider lies. The layer has no part in that picture: at the
+  zoom of the whole island its credit is not among the map's credits (measured: 40 px high with the layer on and off) and nothing of it is drawn. `daily-layers-report.md` has the same
+  failure on the commit before task M13.
+- **Forecast "play runs through…"** counts the hours that it can see in a few seconds of the wall clock, and the test browser needs a good part of a second for a picture.
+  Alone on the final code, four times each, in turn: with the layer on it passed 2 of 4, with the layer switched off in the code 1 of 4 ("the hours it went through: 3,8,12,19,24",
+  "after 2.6 s it stands on +0 h"). `daily-layers-report.md` has three of six before task M13. While this test is in the run, the run passes about every second time at best,
+  whatever a task does.
+- **Forecast "Now…" and "a change of look…"** wait 6 seconds for each step. Repair 1 takes this layer's work out of every step; whether that is enough I cannot say from one run.
 
 ## Decisions for the owner
 

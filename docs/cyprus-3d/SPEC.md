@@ -128,13 +128,16 @@ the streets. Everything on top is ours.
   - Roofs: `housesWork()` in the page hands every house to `HOUSES.roofs()` with all its pieces, the height of its roof and whether the miniature gives it tiles. A flat roof of a house or a small block
     gets one heater (85 in 100 do), a block of flats 2 to 12; none on a church, a mosque, a shed, a tower (over 45 m), a hall (over 2,500 m²), a landmark of ours or bare ground. Which roof, and where
     on it, follows from the building's number and the box round all its pieces alone: the same roof has the same heaters every time. While the layer is off `HOUSES.roofs()` gives nothing, and the
-    houses are built as before.
+    houses are built as before. When the file has come, or the layer is switched on, `HOUSES.roofless` asks `housesWork()` for the roofs alone: the houses in sight are gone through once more,
+    and Mapbox is not handed them again.
   - The seasons are the calendar's, by the date in Cyprus (`LAYERS.life.now`, which is the hour that the map shows): umbrellas from May to October, salt on the lake from June to October and water
     from November to May, flamingos from November to March. Nobody measured the lake or counted the birds, and the cards say so.
   - Heaters, umbrellas, palms, trees and flamingos are one mesh of seven small shapes in a layer of our own (`type: 'custom'`), each shape drawn once for all of its kind: seven orders to the
     graphics chip. Their places go to the chip when the view has changed, never in every picture. They are drawn larger than life, as the cars are (a heater 1.7 times at zoom 15, a flamingo 9 times).
     Only flamingos move, and they move in the chip: the layer asks for the next picture only while a flying one is in reach, and never with reduced motion. The boats are `3d/models/ship-sail.glb` and
     `ship-small.glb` in a `model` layer on GeoJSON, which Mapbox draws in one go each. Pools, their glow and the lake are plain areas.
+    A change of light changes the colour of the pools and their glow and nothing else. No property of the boats is set then, and their filter only when it differs: for a `model` layer Mapbox
+    answers either by reading every boat anew.
   - A click on a pool, a lake or a boat is the page's own; what stands in our own layer is found by the layer itself, the nearest within 16 pixels. Every card says what is real (the place, from
     OpenStreetMap) and what is drawn. `LAYERS.life.list()` says what is drawn now, `LAYERS.life.last` what the last look cost, `LAYERS.life.still = true` stops the flamingos for a picture.
   - With `SPEED.share` at a half or a quarter, every second or fourth heater, umbrella, tree, flamingo and boat is drawn, always the same ones. `docs/cyprus-3d/life-report.md` has the numbers and

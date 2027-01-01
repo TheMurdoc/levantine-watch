@@ -52,7 +52,7 @@
   };
   let failed = -Infinity;
   const load = () => asked ??= performance.now() - failed < 60000 ? null : get('3d/life.json').then(d => {
-    data = read(d); L.items = data.items; L.lost = false; L.note = note(); areas(); HOUSES.made = ''; housesSoon(); soon(0);       // the houses are looked at again: now the page knows where no heater may stand
+    data = read(d); L.items = data.items; L.lost = false; L.note = note(); areas(); HOUSES.roofless = true; housesSoon(); soon(0);       // the roofs are looked at, now that the page knows where no heater may stand. The houses themselves are not built again
   }).catch(() => { asked = null; data = null; failed = performance.now(); L.lost = true; L.note = undefined; }).then(rows);       // the file did not come: the row says so, and it is asked for again a minute later at the earliest
   const note = () => SPEED.share < 1 ? NOTE + '; fewer, to keep the map smooth' : NOTE;
 
@@ -327,8 +327,10 @@ void main() { o = vec4(v_col, 1.); }`;
     map.setPaintProperty('life-pools', 'fill-color', colour); map.setPaintProperty('life-pools', 'fill-emissive-strength', shine); map.setPaintProperty('life-glow', 'line-opacity', halo);
     const plain = chosenLook === 'miniature';            // over the satellite's picture the lake shines through: that picture is of some other day
     map.setPaintProperty('life-lake', 'fill-color', s.salt ? '#f4f0e6' : '#62aac4'); map.setPaintProperty('life-lake', 'fill-opacity', plain ? 1 : s.salt ? .6 : .45);
-    map.setPaintProperty('life-boats', 'model-emissive-strength', preset() === 'night' ? .22 : preset() === 'dusk' ? .1 : 0);
-    const keep = Math.round(SPEED.share * 4); map.setFilter('life-boats', keep < 4 ? ['<', ['%', ['get', 'i'], 4], keep] : null);       // fewer boats when the map is slow
+    // The boats keep the light that the map gives them. A shine of their own at night would be one more property to set, and for a `model` layer Mapbox answers that by reading every boat anew
+    // Fewer boats when the map is slow. Only when that share has changed: to Mapbox "no filter" set again is a change, for which it reads all boats anew, and this runs with every change of light
+    const keep = Math.round(SPEED.share * 4), filter = keep < 4 ? ['<', ['%', ['get', 'i'], 4], keep] : null;
+    if (JSON.stringify(map.getFilter('life-boats') ?? null) !== JSON.stringify(filter)) map.setFilter('life-boats', filter);
   };
   /* Hands the pools, the lakes and the boats to the map: once when the file has come, and again after a change of look. */
   const areas = () => {
@@ -387,7 +389,7 @@ void main() { o = vec4(v_col, 1.); }`;
   document.addEventListener('speed-changed', () => { if (!L.lost) L.note = note(); key = ''; paint(); soon(); rows(); });
   document.addEventListener('visibilitychange', () => { if (running()) { map.triggerRepaint(); soon(); } });
   setInterval(() => { if (running()) soon(); }, 600000);       // a new month may be a new season
-  L.start = () => { sync(); key = ''; if (ready && map.getZoom() >= LOAD) load(); HOUSES.made = ''; housesSoon(); soon(50); };       // switched on: the roofs are looked at again
+  L.start = () => { sync(); key = ''; if (ready && map.getZoom() >= LOAD) load(); HOUSES.roofless = true; housesSoon(); soon(50); };       // switched on: the roofs are looked at again, the houses are not built again
   $('.layers').addEventListener('click', () => setTimeout(() => { sync(); if (!L.on) { clear(); heaters = []; } }));
   /* for the tests, and for the console: what is drawn now, and what the file holds */
   L.list = () => Object.fromEntries(KINDS.map(k => [k, store[k].list.slice(0, store[k].n).map(x => ({...x, group: undefined}))]));

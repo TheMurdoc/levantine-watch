@@ -2253,6 +2253,33 @@ T('life: when its file does not come the row says so, nothing is drawn, and no r
   assert.deepEqual(await page.evaluate(() => [HOUSES.roofs(), LAYERS.life.count, Object.values(LAYERS.life.list()).flat().length, map.querySourceFeatures('life-pools').length]), [null, '', 0, 0]);
 });
 
+// What the layer must not do to the rest of the page. Each of these was a fault: the page's other parts waited for work that brought nothing
+T('life: a change of light changes the colours and does not make the map read the boats, the pools or the lake anew', {files: LIFE}, async page => {
+  await lifeAt(page); await page.waitForFunction(() => map.loaded(), null, {timeout: 20000}).catch(() => {}); await page.waitForTimeout(500);
+  const out = await page.evaluate(async () => { const read = [], f = e => { if (/^life-/.test(e.sourceId || '')) read.push(e.sourceId); }, colours = [];
+    map.on('sourcedata', f); map.on('sourcedataloading', f);
+    for (const w of ['dusk', 'night', 'dawn', 'day']) { light(w); colours.push(map.getPaintProperty('life-pools', 'fill-color')); await new Promise(r => setTimeout(r, 700)); }
+    map.off('sourcedata', f); map.off('sourcedataloading', f); return {read, colours}; });
+  assert.equal(new Set(out.colours).size, 4, 'the pools have a colour for each light: ' + out.colours);
+  assert.deepEqual(out.read, [], 'a change of light made the map load these again');
+});
+T('life: when the layer is switched on, only the roofs are looked at: the houses are not handed to the map again', {files: LIFE}, async page => {
+  await lifeAt(page);
+  const heaters = () => page.evaluate(() => { LAYERS.life.look(); return [window.handed, LAYERS.life.list().heater.length]; });
+  await page.evaluate(([SHORE, LE, LN]) => {        // twelve houses with a flat roof, and a count of how often the page hands its houses to the map
+    const ring = (east, north) => [[east, north], [east + 10, north], [east + 10, north + 12], [east, north + 12], [east, north]].map(([x, y]) => [SHORE[0] + x * LE, SHORE[1] + y * LN]);
+    const found = [...Array(12).keys()].map(i => ({id: 7 * (i + 1), properties: {height: 6, extrude: 'true', underground: 'false'}, geometry: {type: 'Polygon', coordinates: [ring(-240 + i * 40, -100)]}}));
+    Object.assign(map, {querySourceFeatures: id => id === 'streets' ? found : [], isSourceLoaded: () => true, queryTerrainElevation: () => 100, getZoom: () => 16, isZooming: () => false});
+    window.handed = 0; map.getSource('houses').setData = () => { window.handed++; };
+    HOUSES.made = ''; houses();
+  }, [SHORE, LE, LN]);
+  const first = await heaters(); assert.equal(first[0], 1, 'the houses were not built'); assert(first[1] >= 8 && first[1] <= 12, 'heaters on twelve flat roofs: ' + first[1]);
+  await page.evaluate(() => houses()); assert.deepEqual(await heaters(), first, 'nothing new in sight, and something changed');
+  await page.click(LIFE_ROW); await page.waitForFunction(() => LAYERS.life.list().heater.length === 0, null, {timeout: 8000}).catch(() => {}); assert.equal((await heaters())[1], 0, 'switched off, and the heaters stay');
+  await page.click(LIFE_ROW); await page.waitForFunction(n => { LAYERS.life.look(); return LAYERS.life.list().heater.length === n; }, first[1], {timeout: 15000}).catch(() => {});
+  assert.deepEqual(await heaters(), first, 'switched on again: the same heaters, and the houses handed over once in all');
+});
+
 (async () => {
   let bad = 0; const list = results.filter(r => !only || r[0].includes(only));
   // A second software renderer can starve the accelerated forecast's frame sampler.
