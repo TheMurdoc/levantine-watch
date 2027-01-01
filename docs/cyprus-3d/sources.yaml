@@ -187,6 +187,8 @@ sources:
     where: >-
       data/buses/ on the site, made by collector/buses.py: each zip once a week at most, otherwise the finished files of the last run. The page
       (3d/buses.js) credits the source in the map's credits while the layer is on, and in every card. docs/cyprus-3d/buses-report.md has the numbers.
+      The journeys (3d/journey.js, "From here to there") search the same files in the browser, and credit the source in the panel and in the map's credits
+      while a journey is open. docs/cyprus-3d/journeys-report.md has ten journeys checked against the operators' own pages.
     note: >-
       Timetables, not positions. All seven are in the zone Asia/Nicosia, give whole minutes, and list every day of service in calendar_dates.txt
       (there is no calendar.txt). Stops have the same id in every operator's file. The publisher cuts headsigns at 17 characters.
