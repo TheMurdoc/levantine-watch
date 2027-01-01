@@ -39,6 +39,10 @@ Seen on the real map on 1 January 2027 (the pictures may not be kept, see "Pictu
 What OpenStreetMap has on the whole island, for scale (one request, not kept): 10,586 orchards, 516 of them north of 35.2°N; 1,249 vineyards, none north of 35.2°N. The rule is the same
 on both sides of the UN buffer zone; where nobody has mapped a field, no tree is drawn.
 
+"Always in the same places" means: a crossing of the net has the same tree every time, whatever the zoom, the bearing or the day. Which woods the page knows of depends on the pieces of
+Mapbox's map that are loaded for the view: the same view gave 3,224 trees in one picture and 3,393 after the map had turned, because more pieces had come. A tree never moves; it can be missing
+at the far edge.
+
 ### Wind turbines
 
 `3d/turbines.json`: 92 turbines, 11.5 kB. OpenStreetMap as of 1 January 2027, 11:20 UTC.
@@ -104,14 +108,18 @@ the owner's laptop is. The map turns two degrees a picture; the number is the mi
 
 | View | Trees | Triangles of ours | A picture without the trees | With them | With them, once more | Our own code in a picture |
 |---|---|---|---|---|---|---|
-| Platres, zoom 16.4 | 3,393 | 44,119 | 1,034 ms | 977 ms | 1,170 ms | 0.02 ms |
-| Forest north of Platres, zoom 15.2 | 4,000 | 52,002 | 1,494 ms | 1,571 ms | 1,522 ms | 0.05 ms |
+| Platres, zoom 16.4 | 3,393 | 44,119 | 1,073 ms | 1,062 ms | 1,151 ms | 0.06 ms |
+| Forest north of Platres, zoom 15.2 | 4,000 | 52,002 | 1,442 ms | 1,571 ms | 1,452 ms | 0.04 ms |
 
-What holds: our own code needs 0.02 to 0.05 ms in a picture, because nothing is computed per picture: the places of the trees go to the chip once when the view has changed, and a picture is
-three orders. Finding the trees took 35 ms near Platres and 65 ms over the forest, cut into pieces of 4 ms with room for a picture between them, as the houses are.
-What does not hold: the difference between "with" and "without" (-57 to +136 ms near Platres, +28 to +77 ms over the forest) is smaller than the difference between two equal runs.
-So these runs cannot say what the drawing of 52,000 triangles costs; they only say that it is not a large part of a picture drawn by the processor. **Whether that is under 5 ms on the laptop's graphics chip I could not measure here.**
-Over the forest the two differences are 2 and 5 in 100 of a picture. If the share were the same on the laptop, where a picture of a town took about 45 ms (`cars-report.md`), that would be 1 to 2 ms. That is a guess by proportion, not a measurement.
+An earlier run of the same script, before the last change to the code, gave 1,034 / 977 / 1,170 ms and 1,494 / 1,571 / 1,522 ms, and 0.02 and 0.05 ms for our own code.
+
+What holds: our own code needs 0.02 to 0.06 ms in a picture, because nothing is computed per picture: the places of the trees go to the chip once when the view has changed, and a picture is
+three orders. Finding the trees took 55 ms near Platres and 96 ms over the forest (35 and 65 ms in the earlier run), cut into pieces of 4 ms with room for a picture between them, as the houses are.
+The old trees stay in the picture until all the new ones are found.
+What does not hold: the difference between "with" and "without" (-11 to +78 ms near Platres, +10 to +129 ms over the forest) is no larger than the difference between two equal runs (89 and 119 ms).
+So these runs cannot say what the drawing of 52,000 triangles costs; they only say that it is a small part of a picture that the processor draws. **Whether it is under 5 ms on the laptop's
+graphics chip I could not measure here.** The largest difference was 9 in 100 of a picture and the smallest 1 in 100. If the share were the same on the laptop, where a picture of a town took
+about 45 ms (`cars-report.md`), that would be between half a millisecond and 4 ms. That is a guess by proportion, not a measurement.
 
 To check on the laptop: go to Platres, press **High** under "Quality", move the map for ten seconds and read "Measured while the map moved"; click "Woods and orchards" off and do the same.
 In the console `LAYERS.woods.last` says what was drawn, `ms` (our code in a picture) and `built` (finding the trees).

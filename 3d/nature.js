@@ -237,7 +237,7 @@ void main() { float d = length(v_at), core = smoothstep(.24, .1, d), halo = pow(
     /* 3. the nearest, as many as there is room for; fewer when the map is slow, and always the same ones */
     list.sort((p, q) => p.far - q.far || p.id - q.id);
     setOrigin(c); const mine = origin, [ox, oy, scale] = origin; let n = 0, k = 0;
-    empty();
+    const next = {pine: [], round: [], vine: []};      // the new trees are written behind the old picture: what is drawn changes once, when all of them are there
     if (heights.size > 60000) heights.clear();
     for (const t of list) {
       if (n >= most) break;
@@ -245,12 +245,13 @@ void main() { float d = length(v_at), core = smoothstep(.24, .1, d), halo = pow(
       if (share < 1 && (t.h >>> 16 & 255) / 256 >= share || !free(t)) continue;
       const lon = LON0 + t.x / KX, lat = LAT0 + t.y / KY; let z = heights.get(t.id); if (z === undefined) heights.set(t.id, z = ground(lon, lat));
       const r = (t.h >>> 24) / 255, g = (t.h >>> 16 & 255) / 255, wood = t.net === NETS.wood, vine = t.net === NETS.vineyard;
-      const kind = vine ? 'vine' : wood && (z >= HIGH || (t.h >>> 12 & 15) < 9) ? 'pine' : 'round', q = store[kind], o = q.n * 6;
+      const kind = vine ? 'vine' : wood && (z >= HIGH || (t.h >>> 12 & 15) < 9) ? 'pine' : 'round', q = store[kind], m = next[kind].length, o = m * 6;
       const size = vine ? [1, 1.5, 2.3, 3.4][Math.log2(t.big)] : kind === 'pine' ? (z >= HIGH ? .85 : .7) + r * .5 : wood ? 1.1 + r * .45 : .8 + r * .35, shade = 150 + g * 55;
       q.f[o] = (mx(lon) - ox) / scale; q.f[o + 1] = (oy - my(lat)) / scale; q.f[o + 2] = z; q.f[o + 3] = vine ? Math.PI / 2 - t.turn : r * 6.283; q.f[o + 4] = size;
-      q.b.set(wood && kind === 'round' ? [shade * .8, shade * .92, shade * .7, 255] : [shade * (.9 + r * .1), shade, shade * (.86 + g * .14), 255], q.n * STRIDE + 20);
-      q.list[q.n++] = {kind: kind === 'round' ? (wood ? 'tree' : 'orchard') : kind, lon: +lon.toFixed(6), lat: +lat.toFixed(6), size: +size.toFixed(3), id: t.id}; n++;
+      q.b.set(wood && kind === 'round' ? [shade * .8, shade * .92, shade * .7, 255] : [shade * (.9 + r * .1), shade, shade * (.86 + g * .14), 255], m * STRIDE + 20);
+      next[kind][m] = {kind: kind === 'round' ? (wood ? 'tree' : 'orchard') : kind, lon: +lon.toFixed(6), lat: +lat.toFixed(6), size: +size.toFixed(3), id: t.id}; n++;
     }
+    for (const kind of ['pine', 'round', 'vine']) { const q = store[kind]; q.list = next[kind]; q.n = q.list.length; q.version++; }
     key = now; stale = false; drawn = n;
     W.last = {...W.last, built: spent + performance.now() - slice, took: performance.now() - began, asked, pieces: found.length, corners, crossings: list.length, reach: Math.round(reach), pine: store.pine.n, round: store.round.n, vine: store.vine.n};
     told(); map.triggerRepaint(); return true;
@@ -263,7 +264,8 @@ void main() { float d = length(v_at), core = smoothstep(.24, .1, d), halo = pow(
     if (!step.done) { busy = setTimeout(piece, 0, state); return; }
     busy = 0; if (again || step.value === false) { again = false; soon(step.value === false ? 400 : 0); }
   };
-  const build = () => { due = 0; towers(); turbines(); if (busy) { again = true; return; } const state = {run: work()}; busy = -1; piece(state); };
+  let running = null;
+  const build = () => { due = 0; towers(); turbines(); if (busy) { again = true; return; } const state = running = {run: work()}; busy = -1; piece(state); };
   const soon = (ms = 250) => { if (!due && ready) due = setTimeout(build, ms); };
   const clear = () => { if (drawn || key) { empty(); told(); } };
   const told = () => { const n = treesOn() ? drawn : -1; if (n === said || n >= 0 && said >= 0 && Math.abs(n - said) <= Math.max(3, said * .15)) return; said = n; rows(); };      // the number in the row, when it has changed enough to be worth it
@@ -414,7 +416,7 @@ void main() { float d = length(v_at), core = smoothstep(.24, .1, d), halo = pow(
 
   /* for the tests, and for the console */
   W.list = () => ['pine', 'round', 'vine'].flatMap(k => store[k].list.slice(0, store[k].n));
-  W.look = () => { clearTimeout(due); due = 0; key = ''; stale = true; towers(); turbines(); slice = performance.now(); const run = work(); let step; do step = run.next(); while (!step.done); return step.value; };       // all at once; true when it could look
+  W.look = () => { clearTimeout(due); due = 0; if (running) running.cancelled = true; clearTimeout(busy); busy = 0; again = false; key = ''; stale = true; towers(); turbines(); slice = performance.now(); const run = work(); let step; do step = run.next(); while (!step.done); return step.value; };       // all at once; true when it could look
   W.triangles = () => ['pine', 'round', 'vine'].reduce((a, k) => a + store[k].n * SHAPES[k][1] / 3, 0);      // of the trees that are drawn now
   W.shapes = Object.fromEntries(KINDS.map(k => [k, SHAPES[k][1] / 3]));
   H.list = (time = H.clock()) => H.all.map(x => ({n: x.n, bare: !!x.bare, tower: !x.b && !x.bare && !modelAt(x), rhythm: x.s || null, lit: lightsOn() && dark() && beat(x, x.n0, time)[0]}));
