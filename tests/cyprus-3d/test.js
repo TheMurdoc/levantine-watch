@@ -2355,6 +2355,157 @@ T('life: when the layer is switched on, only the roofs are looked at: the houses
   assert.deepEqual(await heaters(), first, 'switched on again: the same heaters, and the houses handed over once in all');
 });
 
+/* ---------- task M9: woods and orchards, wind turbines, lighthouses (3d/nature.js) ---------- */
+const WILD = [32.87, 34.9], NKY = 111320, NKX = NKY * Math.cos(35 * Math.PI / 180);
+const WOODS_ROW = '.layer:has-text("Woods and orchards")', TURBINES_ROW = '.layer:has-text("Wind turbines")', LIGHTS_ROW = '.layer:has-text("Lighthouses")';
+// Made-up land round WILD, in metres east and north of it: a wood 1,200 m wide (twice in part, as from two tiles) whose west half lies high, an orchard and a vineyard south
+// of it, a field and a park that get no tree, a road through the wood and a house in it. The stand-in for Mapbox has no land of its own.
+const wildLand = (mid = WILD, wood = [-600, -100, 600, 500]) => { const at = (x, y) => [mid[0] + x / NKX, mid[1] + y / NKY], box = (x0, y0, x1, y1) => [[at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1), at(x0, y0)]];
+  const area = (properties, b, id) => ({...(id ? {id} : {}), properties, geometry: {type: 'Polygon', coordinates: box(...b)}});
+  return {landuse: [area({class: 'wood', type: 'wood'}, wood), area({class: 'wood', type: 'wood'}, [wood[0], 200, wood[2], wood[3]]), area({class: 'agriculture', type: 'orchard'}, [-300, -400, -50, -150], 77),
+    area({class: 'agriculture', type: 'vineyard'}, [50, -400, 300, -150], 78), area({class: 'agriculture', type: 'farmland'}, [-300, -700, 300, -450]), area({class: 'park', type: 'park'}, [-900, -400, -700, -150])],
+    road: [{properties: {class: 'secondary'}, geometry: {type: 'LineString', coordinates: [at(wood[0], 200), at(wood[2], 200)]}}],
+    building: [area({height: 6, extrude: 'true', underground: 'false'}, [100, 300, 120, 315], 5)]}; };
+const wild = (page, mid = WILD, wood) => page.evaluate(([mid, land]) => { Object.assign(map, {querySourceFeatures: (id, o) => id === 'streets' ? land[o?.sourceLayer] || [] : [], isSourceLoaded: () => true, isZooming: () => false,
+  queryTerrainElevation: c => (Array.isArray(c) ? c[0] : c.lng) < mid[0] ? 1100 : 100}); }, [mid, wildLand(mid, wood)]);
+const trees = page => page.evaluate(() => { if (!LAYERS.woods.look()) throw Error('the layer could not look'); return LAYERS.woods.list(); });
+const fromWild = t => [(t.lon - WILD[0]) * NKX, (t.lat - WILD[1]) * NKY];
+const inRows = (list, apart) => [...Array(8).keys()].some(a => { const turn = a * Math.PI / 8; return list.every(t => { const v = ((t.lat - 34.4) * NKY * Math.cos(turn) - (t.lon - 32) * NKX * Math.sin(turn)) / apart; return Math.abs(v - Math.round(v)) < .03; }); });
+T('nature: the same trees stand in the same places every time; pines on the mountain, round trees and vines in rows; none on a road, at a house, in a field or in a park', {}, async page => {
+  await jump(page, {center: WILD, zoom: 16, pitch: 0, bearing: 0}); await wild(page);
+  const first = await trees(page); assert(first.length > 1200 && first.length < 4000, 'trees: ' + first.length);
+  assert.deepEqual(await trees(page), first, 'a second look, and other trees');
+  await page.evaluate(c => map.jumpTo({center: [c[0] + .05, c[1]]}), WILD); assert.equal((await trees(page)).length, 0, 'no wood there, and trees');
+  await page.evaluate(c => map.jumpTo({center: c}), WILD); assert.deepEqual(await trees(page), first, 'away and back, and other trees');
+  assert.equal(new Set(first.map(t => t.id)).size, first.length, 'a wood in two tiles, and a tree twice');
+  const wood = first.filter(t => fromWild(t)[1] > -125), orchard = first.filter(t => t.kind === 'orchard'), vines = first.filter(t => t.kind === 'vine');
+  assert(wood.length > 900 && wood.every(t => t.kind === 'pine' || t.kind === 'tree'), 'the wood'); assert(wood.filter(t => t.lon < WILD[0]).every(t => t.kind === 'pine'), 'on the mountain, and not a pine');
+  const low = wood.filter(t => t.lon >= WILD[0]); assert(low.some(t => t.kind === 'pine') && low.some(t => t.kind === 'tree'), 'in the lowland, pines and round trees');
+  assert(wood.every(t => { const [x, y] = fromWild(t); return x > -601 && x < 601 && y > -101 && y < 501; }), 'a tree outside its wood');
+  assert(wood.every(t => Math.abs(fromWild(t)[1] - 200) >= 5), 'a tree on the road'); assert(wood.every(t => { const [x, y] = fromWild(t); return !(x > 95 && x < 125 && y > 295 && y < 320); }), 'a tree at the house');
+  assert(orchard.length > 150 && orchard.every(t => { const [x, y] = fromWild(t); return x > -302 && x < -48 && y > -402 && y < -148; }), 'the orchard: ' + orchard.length); assert(inRows(orchard, 16), 'the orchard is not in rows');
+  assert(vines.length > 150 && vines.every(t => { const [x, y] = fromWild(t); return x > 48 && x < 302 && y > -402 && y < -148; }), 'the vineyard: ' + vines.length); assert(inRows(vines, 20), 'the vines are not in rows');
+  assert.equal(first.length, wood.length + orchard.length + vines.length, 'a tree in the field or in the park');
+  assert.match(await page.locator(WOODS_ROW).innerText(), new RegExp('trees drawn where the map shows woods and fields\\s+' + first.length + '$'));
+  await page.mouse.click(...await at(page, wood[0].lon, wood[0].lat)); assert.equal(await cardText(page), null, 'a tree has no card');
+  // nearer, more trees, and those that stood still stand. Never more than 4,000, the nearest
+  await page.evaluate(() => map.jumpTo({zoom: 17.2})); const close = await trees(page), ids = new Set(close.map(t => t.id)); assert.equal(close.length, 4000);
+  assert.equal(await page.evaluate(() => LAYERS.woods.count), 4000); assert(first.filter(t => Math.hypot(...fromWild(t)) < 200).every(t => ids.has(t.id)), 'a tree that stood from afar is gone from near');
+  // a slow map: every second tree, and always the same ones
+  await page.evaluate(() => { map.jumpTo({zoom: 16}); SPEED.hold(2); }); const few = await trees(page), before = new Set(first.map(t => t.id));
+  assert(few.length > first.length * .35 && few.length < first.length * .65, 'half of them: ' + few.length); assert(few.every(t => before.has(t.id))); assert.match(await page.locator(WOODS_ROW).innerText(), /fewer, to keep the map smooth/);
+  assert(await page.evaluate(() => Object.values(LAYERS.woods.shapes).slice(0, 3).every(n => n <= 16)), 'a few triangles each');
+});
+T('nature: on a phone at most 1,000 trees', {size: {width: 390, height: 844}, touch: true}, async page => {
+  await jump(page, {center: WILD, zoom: 17.2, pitch: 0, bearing: 0}); await wild(page); assert.equal((await trees(page)).length, 1000);
+});
+T('nature: switched off, far away or in a hidden tab no tree is drawn, and with the lighthouses off too the layer is not drawn at all', {}, async page => {
+  await jump(page, {center: WILD, zoom: 16, pitch: 0, bearing: 0}); await wild(page); const first = await trees(page); assert(first.length > 1200);
+  const frames = () => page.evaluate(() => new Promise(r => { const n = LAYERS.woods.frames; map.triggerRepaint(); map.once('render', () => setTimeout(() => r(LAYERS.woods.frames - n), 50)); }));
+  assert(await frames() > 0, 'the layer is not drawn');
+  await page.click(WOODS_ROW); await page.waitForTimeout(300); assert.deepEqual(await page.evaluate(() => [LAYERS.woods.list().length, LAYERS.woods.count, LAYERS.woods.triangles()]), [0, '', 0], 'switched off');
+  assert.match(await page.locator(WOODS_ROW).innerText(), /fields$/, 'the row still counts'); assert.equal(await page.evaluate(() => map.getLayoutProperty('nature', 'visibility')), 'visible', 'the lighthouses are in the same layer');
+  await page.click(LIGHTS_ROW); await page.waitForTimeout(300); assert.equal(await page.evaluate(() => map.getLayoutProperty('nature', 'visibility')), 'none'); assert.equal(await frames(), 0, 'both off, and the layer is drawn');
+  await page.click(WOODS_ROW); assert.deepEqual(await trees(page), first, 'switched on again'); assert.equal(await page.evaluate(() => map.getLayoutProperty('nature', 'visibility')), 'visible');
+  await page.evaluate(() => map.jumpTo({zoom: 14.2})); assert.equal((await trees(page)).length, 0, 'far away'); await page.evaluate(() => map.jumpTo({zoom: 14.6})); assert((await trees(page)).length > 200, 'from zoom 14.5');
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', {get: () => true, configurable: true}); document.dispatchEvent(new Event('visibilitychange')); }); assert.equal((await trees(page)).length, 0, 'a hidden tab');
+});
+
+const TURBINES = {'3d/turbines.json': [{c: [33, 34.9], n: 'ONE', farm: 'Made-up wind farm', hub: 85, rotor: 82.3, kw: 2000, make: 'Maker', model: 'M1', since: '2012', osm: 'node/1'}, {c: [33.01, 34.9], n: '', kw: 800, osm: 'node/2'}, {c: [33.005, 34.905], n: '', bare: 1}]};
+// the wind at a made-up weather station 1.8 km east of the first turbine; `more` are other weather places
+const blow = (page, knots, from, more = []) => page.evaluate(([knots, from, more]) => { SOURCES.weather[0] = () => { LAYERS.weather.items = [{name: 'Near', lon: 33.02, lat: 34.9, own: true, at: new Date().toISOString(), now: {wind: knots, dir: from, t: 12}}, ...more]; return [collection([])]; };
+  refresh('weather'); }, [knots, from, more]);
+const turbines = page => page.evaluate(() => LAYERS.turbines.list());
+const turbinesStand = page => page.waitForFunction(() => LAYERS.turbines.list().length === 3 && map.getSource('turbines-3d').getModels().length === 3, null, {timeout: 20000}).catch(() => assert.fail('the turbines never stood'));
+T('nature: a turbine stands still in a calm and in a storm and turns in a wind, facing the wind of the nearest weather place', {files: TURBINES}, async page => {
+  await jump(page, {center: [33.005, 34.9], zoom: 14, pitch: 0, bearing: 0}); await blow(page, 3, 90); await turbinesStand(page);
+  let l = await turbines(page); assert.deepEqual(l.map(t => [t.turns, t.facing]), [[0, 90], [0, 90], [0, 90]], 'a calm'); assert.equal(await page.evaluate(() => LAYERS.turbines.turning()), false); await rests(page);
+  await blow(page, 20, 300); await page.waitForFunction(() => LAYERS.turbines.turning(), null, {timeout: 8000}); l = await turbines(page);
+  assert(l.every(t => Math.abs(t.turns - (6 + 9 * 14 / 17)) < .01 && t.facing === 300), 'a wind of 20 knots from 300: ' + JSON.stringify(l));
+  await page.waitForFunction(a => LAYERS.turbines.list()[0].angle !== a, l[0].angle, {timeout: 20000}).catch(() => assert.fail('the rotor does not turn'));
+  const model = await page.evaluate(() => { const t = LAYERS.turbines.list()[0], m = map.getSource('turbines-3d').getModels().find(m => m.id === 't' + t.n); return [m.uri.split('/').pop(), [...m.orientation], [...m.nodeOverrides.get('rotor').orientation], t.angle, m.featureProperties.scale, m.nodes.length > 0]; });
+  assert.equal(model[0], 'turbine.glb'); assert.deepEqual(model[1], [0, 0, 300], 'it faces the wind'); assert.deepEqual(model[2], [0, 0, model[3]], 'only the rotor turns, round its own axis'); assert.deepEqual(model[4], [1, 1, 1]);
+  assert.equal(await page.evaluate(() => LAYERS.turbines.turns(5.9)), 0); assert.equal(await page.evaluate(() => LAYERS.turbines.turns(6)), 6); assert.equal(await page.evaluate(() => LAYERS.turbines.turns(40)), 15);
+  // the nearest place with a wind decides: not a calm far away, and not a point at sea that has waves only
+  await blow(page, 20, 300, [{name: 'Far', lon: 33.5, lat: 34.9, own: false, now: {wind: 2, dir: 10, at: Date.now()}}, {name: 'Sea', sea: true, lon: 33.001, lat: 34.9, now: {high: 1}}]); assert((await turbines(page)).every(t => t.turns > 13 && t.facing === 300));
+  await page.mouse.click(...await at(page, 33, 34.9)); let t = await cardText(page);
+  for (const want of [/^\W*ONE/, /Wind turbine of Made-up wind farm/, /2 MW/, /Maker M1/, /85 m above the ground/, /82\.3 m across/, /20 knots from north-west at Near, 1\.8 km away, measured now \(Department of Meteorology\)/, /turning about 13 times a minute: our estimate/,
+    /© OpenStreetMap contributors, ODbL \(node\/1\)/, /at the size that OpenStreetMap gives/, /Nobody measures this turbine/]) assert.match(t || '', want);
+  await page.click('#card .close'); await page.mouse.click(...await at(page, 33.01, 34.9)); t = await cardText(page); assert.match(t || '', /800 kW/); assert.match(t, /OpenStreetMap has no size for this one: it is drawn 85 m to the hub and 82 m across[\s\S]*That is a guess/);
+  // on ground about which the page says nothing: the turbine stands, and has no dot and no card
+  await page.click('#card .close'); await page.mouse.click(...await at(page, 33.005, 34.905)); assert.equal(await cardText(page), null, 'a card on bare ground');
+  assert.equal(await page.evaluate(() => new Set(map.querySourceFeatures('turbines').map(f => f.properties.i)).size), 2); assert.match(await page.locator(TURBINES_ROW).innerText(), /they turn with the wind at the nearest weather place\s+2$/);
+  await blow(page, 60, 300); await page.waitForFunction(() => !LAYERS.turbines.turning(), null, {timeout: 8000}); assert((await turbines(page)).every(t => t.turns === 0), 'a storm');
+  await page.mouse.click(...await at(page, 33, 34.9)); assert.match(await cardText(page) || '', /standing still: above 49 knots such a turbine is stopped/); await page.click('#card .close');
+  await blow(page, 20, 300); await page.waitForFunction(() => LAYERS.turbines.turning(), null, {timeout: 8000});
+  await page.click(TURBINES_ROW); await page.waitForFunction(() => !LAYERS.turbines.turning() && map.getSource('turbines-3d').getModels().length === 0, null, {timeout: 8000}).catch(() => assert.fail('switched off, and they stand and turn'));
+  assert.deepEqual(await page.evaluate(() => ['turbines', 'turbines-3d'].map(id => map.getLayoutProperty(id, 'visibility'))), ['none', 'none']); await rests(page);
+  await page.click(TURBINES_ROW); await turbinesStand(page); await page.evaluate(() => map.jumpTo({center: [33.3, 34.9]})); await page.waitForFunction(() => !LAYERS.turbines.turning(), null, {timeout: 8000}).catch(() => assert.fail('none in sight, and they turn'));
+});
+T('nature: with reduced motion a turbine faces the wind and stands', {files: TURBINES, calm: true}, async page => {
+  await jump(page, {center: [33.005, 34.9], zoom: 14, pitch: 0, bearing: 0}); await blow(page, 20, 300); await turbinesStand(page);
+  const l = await turbines(page); assert(l.every(t => t.turns > 13 && t.facing === 300)); await page.waitForTimeout(1200);
+  assert.equal(await page.evaluate(() => LAYERS.turbines.turning()), false); assert.deepEqual((await turbines(page)).map(t => t.angle), l.map(t => t.angle)); await rests(page);
+  await page.mouse.click(...await at(page, 33, 34.9)); assert.match(await cardText(page) || '', /standing still: this device asked for less motion/);
+});
+
+// four made-up lights: one that flashes for a second every five, one without a rhythm, one on ground about which the page says nothing, one on a building of the basemap
+const LIGHTS = {'3d/lighthouses.json': [{c: [33, 34.6], n: 'Made-up Point', names: {el: 'Φάρος', tr: 'Fener'}, lh: 30, range: 15, col: 'white', ch: 'Fl 5s', s: [1, 4], osm: 'node/9'}, {c: [33.01, 34.6], n: '', osm: 'node/10'},
+  {c: [33.02, 34.6], n: '', lh: 20, col: 'red', ch: 'Fl(2) 10s', s: [1, 2, 1, 6], sg: 1, bare: 1}, {c: [33.03, 34.6], n: 'Harbour', h: 10, col: 'green', ch: 'Fl(2) 10s', s: [1, 2, 1, 6], sg: 1, b: 1, osm: 'way/3'}]};
+// the lamps that the layer drew in a picture at that time of the lights' clock, and which lights it says are lit
+const lamps = (page, time) => page.evaluate(time => new Promise(r => { if (time != null) LAYERS.lighthouses.clock = () => time; map.once('render', () => r([LAYERS.woods.last.lamps, LAYERS.lighthouses.list().map(x => x.lit)])); map.triggerRepaint(); }), time);
+const lightsThere = page => page.waitForFunction(() => LAYERS.lighthouses.all.length === 4 && LAYERS.woods.last?.lamps === 0, null, {timeout: 20000}).catch(() => assert.fail('the lighthouses never came'));
+T('nature: a lighthouse is dark by day and at dawn and lit at dusk and at night, in its own rhythm, steady where it has none', {files: LIGHTS}, async page => {
+  await jump(page, {center: [33.015, 34.6], zoom: 13, pitch: 0, bearing: 0}); await lightsThere(page);
+  assert.deepEqual(await lamps(page, 500), [0, [false, false, false, false]], 'by day');
+  await page.evaluate(() => light('night'));
+  assert.deepEqual(await lamps(page, 500), [2, [true, true, false, false]], 'night, half a second into the first one\'s flash');       // the lights do not start together: the third is 7.4 and the fourth 11.1 seconds ahead
+  assert.deepEqual(await lamps(page, 1500), [1, [false, true, false, false]], 'the first is dark between its flashes, the one without a rhythm is steady');
+  assert.deepEqual(await lamps(page, 3000), [2, [false, true, true, false]], 'the third flashes'); assert.deepEqual(await lamps(page, 9200), [2, [false, true, false, true]], 'the fourth flashes');
+  assert.deepEqual(await lamps(page, 5500), [2, [true, true, false, false]], 'five seconds later the first flashes again');
+  await page.evaluate(() => light('dusk')); assert.equal((await lamps(page, 500))[0], 2, 'dusk'); await page.evaluate(() => light('dawn')); assert.equal((await lamps(page, 500))[0], 0, 'dawn');
+  // with the real clock a light that changes asks for a picture by itself
+  await page.evaluate(() => { light('night'); LAYERS.lighthouses.clock = () => Date.now(); window.lampsSeen = new Set(); map.on('render', () => window.lampsSeen.add(LAYERS.woods.last.lamps)); map.triggerRepaint(); });
+  await page.waitForFunction(() => window.lampsSeen.size > 1, null, {timeout: 20000}).catch(() => assert.fail('no light ever changed'));
+  assert.deepEqual(await page.evaluate(() => LAYERS.lighthouses.list().map(x => x.tower)), [true, true, false, false], 'a tower where OpenStreetMap has a point; none on a building of the basemap, none on bare ground');
+  assert.match(await page.locator(LIGHTS_ROW).innerText(), /lit when the map shows dusk or night\s+4$/);
+  await page.mouse.click(...await at(page, 33, 34.6)); const t = await cardText(page);
+  for (const want of [/^\W*Made-up Point\s+Lighthouse/, /Greek\s+Φάρος/, /Turkish\s+Fener/, /one flash every 5 seconds \(Fl 5s\)/, /white/, /30 m/, /15 sea miles/, /lit: the map shows night/, /© OpenStreetMap contributors, ODbL \(node\/9\)/, /the tower is drawn for the eye/]) assert.match(t || '', want);
+  await page.click('#card .close'); await page.mouse.click(...await at(page, 33.03, 34.6)); assert.match(await cardText(page) || '', /2 flashes every 10 seconds \(Fl\(2\) 10s\)[\s\S]*How long one flash lasts is our guess/);
+  await page.click('#card .close'); await page.mouse.click(...await at(page, 33.01, 34.6)); assert.match(await cardText(page) || '', /no rhythm in OpenStreetMap: shown steady[\s\S]*12 m high: a guess/);
+  // on ground about which the page says nothing: the light, and no dot, no card, no name
+  await page.click('#card .close'); await page.mouse.click(...await at(page, 33.02, 34.6)); assert.equal(await cardText(page), null, 'a card on bare ground');
+  assert.equal(await page.evaluate(() => new Set(map.querySourceFeatures('lighthouses').map(f => f.properties.i)).size), 3); assert.equal(await page.evaluate(() => LAYERS.lighthouses.items.some(x => x.bare)), false);
+  await loaded(page); assert.deepEqual(await ask(page, 'made-up point'), ['Made-up Point | Lighthouse']); assert((await ask(page, 'Φάρος')).includes('Made-up Point | Lighthouse'), 'not found by its Greek name');
+  await page.fill('#q', ''); await page.click(LIGHTS_ROW); await page.waitForTimeout(300); assert.deepEqual(await page.evaluate(() => [map.getLayoutProperty('lighthouses', 'visibility'), LAYERS.lighthouses.list().some(x => x.lit)]), ['none', false], 'switched off');
+});
+T('nature: with reduced motion every light is steady', {files: LIGHTS, calm: true}, async page => {
+  await jump(page, {center: [33.015, 34.6], zoom: 13, pitch: 0, bearing: 0}); await lightsThere(page); await page.evaluate(() => light('night'));
+  for (const time of [500, 1500, 3000]) assert.deepEqual(await lamps(page, time), [4, [true, true, true, true]]);
+  await page.evaluate(() => { LAYERS.lighthouses.clock = () => Date.now(); }); await rests(page);
+  await page.mouse.click(...await at(page, 33, 34.6)); assert.match(await cardText(page) || '', /Shown steady, because this device asked for less motion/);
+});
+T('nature: the real files: turbines and lighthouses on the island, nothing said about bare ground; the search finds a lighthouse and a wind farm; both looks; the credit', {}, async page => {
+  await page.waitForFunction(() => LAYERS.turbines.items.length && LAYERS.lighthouses.all.length, null, {timeout: 20000});
+  const [t, l, rows] = await page.evaluate(() => [LAYERS.turbines.all, LAYERS.lighthouses.all, document.querySelector('.layers').innerText]); assert(t.length >= 50 && l.length >= 4, `${t.length} turbines, ${l.length} lighthouses`);
+  for (const x of [...t, ...l]) { assert(x.lon > 32.2 && x.lon < 34.7 && x.lat > 34.5 && x.lat < 35.75); if (x.bare) assert(!x.n && !x.osm && !x.wikidata && !x.names && !x.farm, 'something is said about bare ground'); }
+  assert(!/militar|army|base|camp|barracks|guard/i.test(JSON.stringify([t, l])), 'a word about a military place');
+  assert.match(rows, new RegExp('Wind turbines\\s+they turn with the wind at the nearest weather place\\s+' + t.filter(x => !x.bare).length)); assert.match(rows, new RegExp('Lighthouses\\s+lit when the map shows dusk or night\\s+' + l.length));
+  assert.match(rows, /Woods and orchards\s+trees drawn where the map shows woods and fields/);
+  await loaded(page); const named = l.find(x => x.n && !x.bare), farm = t.find(x => x.farm);
+  assert((await ask(page, named.n)).includes(named.n + ' | Lighthouse'), 'the search does not find ' + named.n); assert((await ask(page, farm.farm)).some(x => x.startsWith(farm.farm + ' | Wind farm, ')), 'the search does not find ' + farm.farm);
+  await page.fill('#q', ''); await page.evaluate(() => FINDS.windfarms.open(FINDS.windfarms.items()[0])); assert.match(await cardText(page) || '', /Wind farm[\s\S]*Turbines\s+\d+ in OpenStreetMap[\s\S]*© OpenStreetMap contributors, ODbL/);
+  assert.match(await page.innerText('.mapboxgl-ctrl-attrib'), /Wind turbines, lighthouses: © OpenStreetMap contributors, ODbL/);
+  await page.locator('#look button', {hasText: 'Satellite'}).click();
+  await page.waitForFunction(() => ready && ['nature', 'turbines', 'lighthouses', 'turbines-3d'].every(id => map.getLayer(id)) && map.querySourceFeatures('turbines').length > 0 && map.querySourceFeatures('lighthouses').length > 0, null, {timeout: 20000}).catch(() => assert.fail('the layers did not come back'));
+});
+T('nature: when its files do not come the rows say so, and nothing is drawn', {files: {'3d/turbines.json': '{"no": "list"}', '3d/lighthouses.json': [{c: [0, 0], n: 'Nowhere'}]}}, async page => {
+  await page.waitForFunction(() => LAYERS.turbines.lost && LAYERS.lighthouses.lost, null, {timeout: 20000}); const rows = await page.innerText('.layers');
+  assert.match(rows, /Wind turbines\s+not available/); assert.match(rows, /Lighthouses\s+not available/);
+  await jump(page, {center: [33.005, 34.9], zoom: 14, pitch: 0, bearing: 0}); await page.evaluate(() => light('night')); await page.waitForTimeout(600);
+  assert.deepEqual(await page.evaluate(() => [LAYERS.turbines.list().length, LAYERS.lighthouses.list().length, map.querySourceFeatures('turbines').length, map.querySourceFeatures('lighthouses').length]), [0, 0, 0, 0]);
+});
+
 (async () => {
   let bad = 0; const list = results.filter(r => !only || r[0].includes(only));
   // A second software renderer can starve the accelerated forecast's frame sampler.

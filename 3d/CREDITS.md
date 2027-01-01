@@ -21,5 +21,10 @@ windows, domes and arches; none of them, and no part of one, is in these files.
 as above. Each lake names its object in `osm`. Made by `tools/dams.py` on 31 December 2026 with one request to the Overpass API. The names of the dams are those of the Water
 Development Department's list; the Greek and Turkish names are OpenStreetMap's where it has them.
 
+`turbines.json` and `lighthouses.json` hold the places of 92 wind turbines and 13 lighthouses from OpenStreetMap, with the sizes, the makers and the rhythm of the lights
+where it has them: © OpenStreetMap contributors, Open Database License 1.0, as above. Made by `tools/nature.py` on 1 January 2027 with one request to the Overpass API. Each names
+its object in `osm`, except two lighthouses that stand on ground about which the page says nothing. `s` is a light's rhythm in seconds; where `sg` is 1 the length of a flash is
+our guess. `models/turbine.glb` is our own, made in Blender by `tools/turbine.py`.
+
 The live positions of the buses come from https://cyprusbus.info by Roman Iakimenok, who passes on the operators' GPS feed (National Access Point of Cyprus). The page asks for them while
 its bus layer is on. Nothing of them is stored in this folder. Please keep his name and the link in the map's credits and on the card of a bus.

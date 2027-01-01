@@ -14,6 +14,11 @@ sources:
       The water heaters of 3d/life.js (task M14) stand on the page's own houses, which it builds from Mapbox's outlines in the visitor's browser, in memory only. The kind of a
       building (`type`: church, mosque, shed and so on; seen 2027-01-01) decides whether a roof may have one. No outline, kind or height is in a file of ours, and the pictures
       in docs/cyprus-3d/pictures show no map of Mapbox's.
+    woods: >-
+      The trees of 3d/nature.js (task M9) stand where Mapbox Streets v8 has a wood, an orchard or a vineyard (layer `landuse`: `class` wood, `type` orchard or vineyard; seen
+      2027-01-01 near Platres, Morphou and Omodos), and not where it has a road or a building (layers `road`, `building`). The page reads what is in sight in the visitor's
+      browser, in memory only, as it does for the houses. No outline, place or height is in a file of ours; the trees are our own drawing on a net of our own.
+      The basemap's own trees (`show3dTrees`) were seen along a street in Limassol on 2027-01-01 and not in a wood: ours keep out of built-up blocks.
     read: 2026-12-26
     seen: 2026-12-26
 
@@ -233,6 +238,12 @@ sources:
       orchards. Nothing of it lies on military land. The page credits it in the map's own credits at the bottom while the layer "Life on the island" is on ("Pools, trees,
       beaches, piers, salt lake: © OpenStreetMap contributors, ODbL"), and on every card. What is OpenStreetMap's and what is our drawing: docs/cyprus-3d/life-report.md.
       Six requests to Overpass during implementation, then one check and three requests to regenerate the file at review.
+      Task M9 (1 January 2027): 3d/turbines.json and 3d/lighthouses.json, made by tools/nature.py with one request to Overpass (OpenStreetMap as of 1 January 2027, 11:20 UTC):
+      92 wind turbines (`power=generator`, `generator:source=wind`; 21 with `height:hub` and `rotor:diameter`, 87 in a named wind farm) and 13 lighthouses (`man_made=lighthouse`,
+      with `seamark:light:*` for the rhythm of nine of them). Read for it and not kept: military land and military points. Two lighthouses stand on such land: they are in the
+      file with their place and their light and without name, number or link. The page credits both in the map's own credits at the bottom ("Wind turbines, lighthouses:
+      © OpenStreetMap contributors, ODbL") and on every card. Three requests during implementation: one to look at the tags, one by the tool, one for the number of orchards and vineyards
+      (docs/cyprus-3d/nature-report.md).
     note: the address forwards to europe/cyprus/cyprus-latest.osm.pbf. The extract covers the whole island. No key, 38 MB
     read: 2026-12-26
     seen: 2026-12-26  # extract of 25 December 2026: 1,920 places, 560 of them north of 35.23 N
