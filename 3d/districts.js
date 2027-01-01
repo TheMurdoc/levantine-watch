@@ -78,11 +78,15 @@
   /* tools/districts.py: areas of rings of whole numbers. They are found by squares of a hundredth of a degree */
   const read = d => {
     const [lon0, lat0] = d.origin, u = d.unit, cells = new Map();
-    if (!(u > 0) || !Array.isArray(d.plain) || !d.plain.length) throw Error('not the file of tools/districts.py');
+    if (![lon0, lat0, u].every(Number.isFinite) || !(u > 0) || !Array.isArray(d.plain) || !d.plain.length) throw Error('not the file of tools/districts.py');
+    let entries = 0;
     for (const area of d.plain) {
       const rings = area.map(r => { if (!Array.isArray(r) || r.length < 6 || r.length % 2 || !r.every(Number.isSafeInteger)) throw Error('a broken outline in 3d/districts.json');
         let x = r[0], y = r[1]; const pts = [[lon0 + x * u, lat0 + y * u]]; for (let i = 2; i < r.length; i += 2) pts.push([lon0 + (x += r[i]) * u, lat0 + (y += r[i + 1]) * u]); return pts; });
       let w = 180, s = 90, e = -180, n = -90; for (const r of rings) for (const [x, y] of r) { if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; }
+      // A damaged delta must not turn a small local index into billions of cells.
+      entries += (Math.floor(e*100)-Math.floor(w*100)+1) * (Math.floor(n*100)-Math.floor(s*100)+1);
+      if (!rings.length || !(w < e && s < n) || w < 31 || e > 36 || s < 33 || n > 37 || entries > 250000) throw Error('invalid district extent');
       const a = {rings, w, s, e, n};
       for (let i = Math.floor(w * 100); i <= Math.floor(e * 100); i++) for (let j = Math.floor(s * 100); j <= Math.floor(n * 100); j++) { const k = i * 100000 + j; cells.get(k)?.push(a) || cells.set(k, [a]); }
     }
@@ -100,7 +104,7 @@
   const load = () => { if (!on || asked || !ready || map.getZoom() < LOAD) return;
     asked = Promise.all([get('3d/districts.json'), get('3d/models.json')]).then(([d, m]) => {
       const rings = (m.walls || []).map(ringOf).filter(Boolean); if (!rings.length) throw Error('no walls in 3d/models.json');
-      ground = read(d); squares.clear(); kept.clear(); walls = rings; L.lost = false; stale = true; HOUSES.made = ''; housesSoon(); rows();
+      ground = read(d); squares.clear(); kept.clear(); walls = rings; L.lost = false; L.note = NOTE; stale = true; HOUSES.made = ''; housesSoon(); rows();
     }).catch(() => { ground = walls = null; L.lost = true; L.note = 'not available: the houses look as before'; rows(); setTimeout(() => { asked = null; }, 60000); });
   };
   L.start = load;
@@ -162,12 +166,13 @@
       const D = 3.6 + r(1) * 1.6, far = Math.min(12, long), t = .3, flip = r(2) < .5, s0 = flip ? long : 0, dir = flip ? -1 : 1, P = (s, d) => [a[0] + ux * (s0 + dir * s) + nx * d, a[1] + uy * (s0 + dir * s) + ny * d];
       if (![P(0, D), P(far / 2, D), P(far, D), P(far / 2, D / 2)].some(p => taken(lonlat(p), id)))
         add([P(0, 0), P(0, D), P(far, D), P(far, D - t), P(t, D - t), P(t, 0)], low, middle + 1.5, shade(l.props.wall, 0));
-    } else if (l.style === 'flats' && l.open) {
-      const floors = Math.max(1, Math.round(high / K.floor)), fh = high / floors, wide = long * .72, s = (long - wide) / 2, awning = pick(K.awning, id, 5), rail = shade(l.props.wall, 0), step = Math.ceil((floors - 1) / 7), under = Math.min(3.2, fh);
-      for (let f = 1; f < floors; f += step) {              // a balcony on every floor above the ground (on every second one of a block of more than eight), and an awning over it
+    } else if (l.style === 'flats' && !l.part) {
+      const floors = Math.max(1, Math.round(high / K.floor)), fh = high / floors, wide = long * .72, s = (long - wide) / 2, awning = pick(K.awning, id, 5), rail = shade(l.props.wall, 0), under = Math.min(3.2, fh);
+      for (let f = 1; f < floors; f++) {
         const z = middle + f * fh;
         onWall(s, s + wide, 1.3, z, z + 1, rail); onWall(s, s + wide, 1.5, z + fh - .75, z + fh - .5, awning);
       }
+      if (!l.open) return;
       /* The open ground floor. The block itself stays whole, because the plain layer `blocks` stands inside every house and would fill the gap. So the ground floor is
          wrapped in a dark band, a hand's width outside the walls, with four columns in front of it at the corners that lie farthest out, and one or two cars that stand half under the block */
       add(pts.map(([x, y]) => [cx + (x - cx) * 1.012 + Math.sign(x - cx) * .04, cy + (y - cy) * 1.012 + Math.sign(y - cy) * .04]), low, middle + under, '#4f5357');
@@ -196,8 +201,14 @@
       due: stale || moved,                                 // the houses are the same, but the middle of the map has moved: the small things are found again, Mapbox is not handed the houses again
       look(id, p, x, y, height, box) {
         // The page looks at the same houses again and again while the map moves: what a house looks like is worked out once and kept, as long as nothing about it has changed
-        let l = kept.get(id); if (l && l.at[0] === x && l.at[1] === y && l.at[2] === p.height && Math.abs(l.at[3] - height) < 3 && (l.at[3] >= HIGH) === (height >= HIGH)) { n[l.style || 'none'] = (n[l.style || 'none'] || 0) + 1; return l; }
-        l = look(id, p, x, y, height, box, (p.type ?? 'building') === 'building' && industry(x, y)); l.at = [x, y, p.height, height]; if (kept.size > 40000) kept.clear(); kept.set(id, l); n[l.style || 'none'] = (n[l.style || 'none'] || 0) + 1; return l; },
+        const industrial = (p.type ?? 'building') === 'building' && industry(x, y), part = p.min_height > 0;
+        let l = kept.get(id);
+        if (!l || l.at[0] !== x || l.at[1] !== y || l.at[2] !== p.height || l.at[3] !== (height >= HIGH) ||
+            l.at[4] !== p.type || l.at[5] !== industrial || l.at[6] !== box || l.part !== part) {
+          l = look(id, p, x, y, height, box, industrial); l.part = part; l.at = [x, y, p.height, height >= HIGH, p.type, industrial, box];
+          if (kept.size > 40000) kept.clear(); kept.set(id, l);
+        }
+        n[l.style || 'none'] = (n[l.style || 'none'] || 0) + 1; return l; },
       add(id, l, ring, away, low, middle, high, box, w, s, e, nn) { seen++; if (away / METRE <= NEAR + 40) all.push({id, look: l, ring, away: away / METRE, low, middle, high, box, w, s, e, n: nn}); },      // only what is near can have something round it, or be the neighbour of such a house
       *done() {
         const share = SPEED?.share ?? 1, most = Math.round(MOST * share), cells = new Map(), out = [];
@@ -221,6 +232,10 @@
   L.counts = () => counts;                                  // how many houses of each look the last time, for tests/cyprus-3d/districts-measure.js
 
   /* ---------- the layer, the row, the card ---------- */
+  let districtClose;
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && districtClose?.isConnected && !$('#card').hidden) districtClose.click();
+  });
   EXTRAS.push(add => {
     map.getSource('districts') || map.addSource('districts', {type: 'geojson', data: collection([]), maxzoom: 14, buffer: 64, tolerance: .05, attribution: CREDIT});      // as the source `houses`
     add({id: 'districts', slot: 'middle', type: 'building', source: 'districts', minzoom: 14, layout: {'building-base': ['get', 'from'], 'building-height': ['get', 'to'], 'building-roof-shape': 'flat', 'building-facade': false},
@@ -233,14 +248,17 @@
       if (!on || !ground || !$('#card').hidden || !map.getLayer('blocks') || map.getZoom() < HOUSES.from) return;
       const f = map.queryRenderedFeatures(e.point, {layers: ['blocks']})[0]; if (!f) return;
       let w = 180, s = 90, ee = -180, n = -90; for (const [ring] of f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates) for (const [x, y] of ring) { if (x < w) w = x; if (x > ee) ee = x; if (y < s) s = y; if (y > n) n = y; }
-      const x = (w + ee) / 2, y = (s + n) / 2, height = map.queryTerrainElevation([x, y]) ?? 0, land = HOUSES.district(map.getCenter());
-      const l = land?.look(f.id ?? 0, f.properties, x, y, height, (ee - w) * Math.cos(y * Math.PI / 180) * (n - s) / METRE ** 2);
-      CARDS.districts({p: f.properties, style: l?.style ?? '', height, rise: l?.rise});
+      const x = (w + ee) / 2, y = (s + n) / 2, mid = map.getCenter(), land = HOUSES.district(mid);
+      const ring = f.geometry.type === 'Polygon' ? f.geometry.coordinates[0] : f.geometry.coordinates[0][0];
+      const samples = ring.map(c => map.queryTerrainElevation(c)), height = samples.reduce((a,b) => a + (b ?? 0), 0) / samples.length;
+      const l = land?.look(f.id ?? 0, f.properties, x, y, height, (ee - w) * Math.cos(mid.lat * Math.PI / 180) * (n - s) / METRE ** 2);
+      CARDS.districts({p: f.properties, style: l?.style ?? '', height: samples.every(Number.isFinite) ? height : null, rise: l?.rise});
     });
   });
   CARDS.districts = h => { const K = KINDS[h.style]; if (!K) return;       // on the ground of rule 0 nothing opens
     card(K.name, 'The look is a guess from the place, not a picture of this house', [['Why this look', K.rule], ['Drawn by that rule', K.drawn], ['Height', h.p.height != null ? `${h.p.height} m, as the map has it` + (h.rise ? `. The tiled roof is drawn on top of these low walls, ${h.rise.toFixed(1)} m more` : '') : null],
-      ['Ground', `${Math.round(h.height)} m above the sea`], ['Outline and height', '© Mapbox © OpenStreetMap']],
-    'Real: where the house stands, its outline and its height. Guessed: its colours, roof, windows and everything on its walls. They follow from a few rules about the place, the same on both sides of the UN buffer zone, and nobody looked at this house. The colour comes from the building\'s number, so it is the same every time.'); };
+      ['Ground', h.height == null ? 'not available' : `${Math.round(h.height)} m above the sea`], ['Outline and height', '© Mapbox © OpenStreetMap']],
+    'Real: where the house stands, its outline and its height. Guessed: its colours, roof, windows and everything on its walls. They follow from a few rules about the place, the same on both sides of the UN buffer zone, and nobody looked at this house. The colour comes from the building\'s number, so it is the same every time.');
+    districtClose = $('#card .close'); };
   rows();
 }

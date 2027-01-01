@@ -482,7 +482,15 @@ function addLayers() {
   EXTRAS.forEach(f => f(add, css));
   show();
 }
-const show = () => { for (const l of Object.values(LAYERS)) l.ids.forEach(id => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', l.on ? 'visible' : 'none')); };
+// The source stops at 14, so a layer minzoom of 15 would also hide it close up.
+const houseVisibility = () => {
+  const near = map.getZoom() >= HOUSES.from;
+  for (const id of ['houses', 'districts']) {
+    const visible = near && (id === 'houses' || LAYERS.districts?.on);
+    if (map.getLayer(id) && (map.getLayoutProperty(id, 'visibility') !== 'none') !== visible) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
+  }
+};
+const show = () => { for (const l of Object.values(LAYERS)) l.ids.forEach(id => id !== 'districts' && map.getLayer(id) && map.setLayoutProperty(id, 'visibility', l.on ? 'visible' : 'none')); houseVisibility(); };
 
 /* ---------- data ---------- */
 async function get(url, as = 'json') {
@@ -685,7 +693,7 @@ const shipType = t => SHIP[t] || SHIPS_BY_TENS[Math.floor(t / 10)] || 'Ship';
 
 function clicks() {
   const areas = ['sea', 'airspace', 'gnss'], hit = p => {
-    const order = [...Object.keys(CARDS).filter(k => !areas.includes(k)), ...areas];         // small things first, areas last
+    const order = [...Object.keys(CARDS).filter(k => k !== 'districts' && !areas.includes(k)), ...areas]; // district boxes have no item index: their handler checks blocks last
     const box = [[p.x - 6, p.y - 6], [p.x + 6, p.y + 6]], ids = order.flatMap(k => LAYERS[k].on ? LAYERS[k].ids : []).filter(id => map.getLayer(id));
     const found = ids.length ? map.queryRenderedFeatures(box, {layers: ids}) : [];
     for (const k of order) { const f = found.find(f => LAYERS[k].ids.includes(f.layer.id)); if (f) {
@@ -745,6 +753,7 @@ function wire() {
   // on a slow connection Mapbox's style can be there before the last script of 3d/: the layers wait for them, or a feature would be missing until the look changes
   map.on('style.load', () => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', dress, {once: true}) : dress());
   let drawn = map.getZoom();
+  map.on('zoom', () => { if (ready) houseVisibility(); });
   map.on('zoom', () => { if (Math.abs(map.getZoom() - drawn) > .25 && LAYERS.aircraft.on) { drawn = map.getZoom(); map.getSource('aircraft-stem')?.setData(aircraftData()[1]); } });
   for (const type of ['mousedown', 'touchstart', 'wheel']) map.on(type, () => { if ($('#places').lastChild.textContent === 'Stop') stopTour(); go(-1); });
   for (const type of ['idle', 'moveend']) map.on(type, housesSoon);

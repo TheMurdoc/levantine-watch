@@ -2592,6 +2592,72 @@ const built = (page, blocks, o = {}) => page.evaluate(([blocks, o]) => {
   for (const f of window.BOXES?.features || []) (out[f.id] ||= {lines: 0, boxes: []}).boxes.push({...f.properties, corners: f.geometry.coordinates[0].length - 1, ring: f.geometry.coordinates[0]});
   return out;
 }, [blocks, o]);
+T('districts: review zooming out removes detail even after changing rows', {}, async page => {
+  await districtsAt(page, AT_LIMASSOL);
+  const visibility = () => page.evaluate(() => { show(); return ['houses', 'districts'].map(k => map.getLayoutProperty(k, 'visibility') !== 'none'); });
+  await jump(page, {zoom: 14.8}); assert.deepEqual(await visibility(), [false, false]);
+  await jump(page, {zoom: 15.1}); assert.deepEqual(await visibility(), [true, true]);
+});
+T('districts: review late industrial land, changed type and empty streets', {}, async page => {
+  await districtsAt(page, AT_LIMASSOL);
+  const block = [971, ...AT_LIMASSOL, 18, 12, 6], industry = [[...AT_LIMASSOL, 60]];
+  const a = await built(page, [block]), b = await built(page, [block], {industry}), c = await built(page, [[...block, 'apartments']]);
+  assert.deepEqual([a[971].p.look, b[971].p.look, c[971].p.look], ['plain', 'shed', 'flats']);
+  assert.deepEqual(await built(page, []), {});
+});
+T('districts: review upper floors on low and tall flats', {}, async page => {
+  await districtsAt(page, AT_LIMASSOL);
+  const town = await built(page, [6.2, 31].map((h,i) => [980+i, AT_LIMASSOL[0]+i*.0005, AT_LIMASSOL[1], 20, 12, h, 'apartments']));
+  assert.deepEqual(Object.values(town).map(h => h.boxes.filter(b => Math.abs(b.to-b.from-.25)<.01).length), [1,9]);
+});
+T('districts: review a decoration click at midnight on a narrow phone', {size:{width:320,height:568}, touch:true, calm:true}, async page => {
+  await districtsAt(page, AT_KYRENIA);
+  await page.focus('#fold'); await page.keyboard.press('Enter');
+  const row = page.locator('.layer:has-text("Houses by district")');
+  for (let i=0; i<60 && !await row.evaluate(b => b === document.activeElement); i++) await page.keyboard.press('Tab');
+  assert(await row.evaluate(b => b === document.activeElement && b.scrollWidth <= b.clientWidth));
+  await page.keyboard.press('Enter'); assert.equal(await row.getAttribute('aria-pressed'), 'false');
+  await page.keyboard.press('Enter'); await page.keyboard.press('Escape');
+  const r = await page.evaluate(([x,y]) => {
+    shown = Date.parse('2027-01-01T00:00:00+02:00'); glow();
+    const point = map.project([x,y]), f = {id: 123, properties:{height:12, name:'Λευκωσία <b>Girne</b> Şehir'.repeat(5000)},geometry:{type:'Polygon',coordinates:[[[x,y],[x+.0002,y],[x+.0002,y+.0001],[x,y]]]}};
+    map.queryRenderedFeatures = (_,q) => q.layers.includes('blocks') ? [f] : q.layers.includes('districts') ? [{layer:{id:'districts'},properties:{}}] : [];
+    map.fire('click', {point, lngLat:map.unproject(point)});
+    return [preset(), $('#card').scrollWidth <= $('#card').clientWidth, !!$('#card b')];
+  }, AT_KYRENIA);
+  assert.deepEqual(r, ['night',true,false]); assert.match(await cardText(page), /guess from the place/);
+  await page.keyboard.press('Escape'); assert.equal(await cardText(page), null);
+});
+T('districts: review card follows the ground used for the roof and never invents zero', {}, async page => {
+  await districtsAt(page, AT_KAKOPETRIA);
+  const cards = await page.evaluate(([x,y]) => {
+    const point = map.project([x,y]), f = {id:111, properties:{height:6}, geometry:{type:'Polygon',coordinates:[[[x,y],[x+.0002,y],[x+.0002,y+.0002],[x,y+.0002],[x,y]]]}};
+    map.queryRenderedFeatures = (_,q) => q.layers.includes('blocks') ? [f] : [];
+    return [true,false].map(available => {
+      map.queryTerrainElevation = ([u,v]) => !available ? null : u === x || v === y ? 510 : 490;
+      map.fire('click',{point,lngLat:map.unproject(point)}); return $('#card').innerText;
+    });
+  }, AT_KAKOPETRIA);
+  assert.deepEqual(cards.map(s => [s.includes('Mountain village house'), /\b0 m above the sea/.test(s)]), [[true,false],[false,false]]);
+});
+T('districts: review broken exclusion data must not enable styles', {files:{'3d/districts.json':{origin:[32,34.4],unit:1e-5,plain:[[]]}}}, async page => {
+  await jump(page,{center: AT_ZONE,zoom:16});
+  await page.waitForFunction(() => LAYERS.districts.lost || HOUSES.district(map.getCenter()));
+  assert(await page.evaluate(() => LAYERS.districts.lost && !HOUSES.district(map.getCenter())));
+});
+T('districts: review retry restores the disclaimer after a timeout', {before:`
+  const fetch0 = window.fetch, timeout0 = window.setTimeout; let fail = true;
+  window.fetch = (url, opts) => {
+    if (fail && String(url).endsWith('3d/districts.json')) { fail = false; return new Promise((_, reject) => opts.signal.addEventListener('abort', () => reject(Error('timeout')))); }
+    return fetch0(url,opts);
+  };
+  const signal = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = ms => signal(ms === 20000 && fail ? 150 : ms);
+  window.setTimeout = (fn,ms,...args) => timeout0(fn,ms === 60000 ? 100 : ms,...args);
+`}, async page => {
+  await jump(page,{center: AT_ZONE,zoom:16});
+  await page.waitForFunction(() => { LAYERS.districts.start(); return !!HOUSES.district(map.getCenter()); },null,{timeout:10000});
+  assert.match(await page.innerText('.layer:has-text("Houses by district")'), /guess from the place/);
+});
 T('districts: each rule with one made-up block, the order of the rules, and the edge between two looks', {}, async page => {
   await districtsAt(page, AT_INSIDE_SOUTH);
   const r = await page.evaluate(([S, N, F, Z, L, K, M]) => {
