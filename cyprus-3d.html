@@ -339,18 +339,25 @@ function glow() {
 function* housesWork(send) {
   if (!ready || map.getZoom() < HOUSES.from || map.isZooming() || !map.getSource('houses') || !map.isSourceLoaded('streets') || !map.isSourceLoaded('ground')) return false;
   const began = performance.now(), mid = map.getCenter(), metre = Math.cos(mid.lat * Math.PI / 180), best = new Map(), found = map.querySourceFeatures('streets', {sourceLayer: 'building', filter: HOUSES.filter || BUILT});
+  const roofs = HOUSES.roofs?.(), parts = new Map(), holes = new Map();           // 3d/life.js: all roof pieces, minus courtyards
   HOUSES.asked = performance.now() - began;                                      // the one part that cannot be cut: Mapbox hands over all outlines in one go
   let sum = 0, k = 0;
   for (const f of found) { sum += f.id || 0; if (!(++k & 2047)) yield; }
   const made = [found.length, sum, Math.round(map.queryTerrainElevation(mid) ?? 0), ...(found.length > HOUSES.most ? [mid.lng.toFixed(3), mid.lat.toFixed(3)] : [])].join();
-  if (made === HOUSES.made) return false;                                        // nothing new in sight
+  const same = made === HOUSES.made;
+  if (same && !(roofs && HOUSES.roofless)) return false;                         // nothing new in sight
   HOUSES.made = made;
+  if (same) send = () => {};                                                     // only the roofs are asked for (3d/life.js has just got its file, or was switched on): the houses stay as they are, Mapbox is not handed them again
   for (const f of found) {                                                       // a building on the edge of a tile comes in pieces: the largest is kept
     const outlines = (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates);
     let w = 180, s = 90, e = -180, n = -90, corners = 0;
     for (const [ring] of outlines) for (const [x, y] of ring) { corners++; if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; }
     const box = (e - w) * metre * (n - s) / METRE ** 2, size = box * (1 + corners / 1000);
     if (!(best.get(f.id)?.size >= size)) best.set(f.id, {f, outlines, box, size, away: Math.hypot(((w + e) / 2 - mid.lng) * metre, (s + n) / 2 - mid.lat)});
+    if (roofs) for (const polygon of outlines) {
+      parts.get(f.id)?.push(polygon[0]) || parts.set(f.id, [polygon[0]]);
+      if (polygon.length > 1) holes.get(f.id)?.push(...polygon.slice(1)) || holes.set(f.id, polygon.slice(1));
+    }
     if (!(++k & 63)) yield;
   }
   let list = [...best];
@@ -363,11 +370,14 @@ function* housesWork(send) {
   }
   for (const [id, {f, outlines, box}] of list) {
     const ground = outlines[0][0].map(c => map.queryTerrainElevation(c) ?? 0), middle = ground.reduce((a, b) => a + b) / ground.length, {height: high, min_height: above = 0} = f.properties;
-    send({type: 'Feature', id, geometry: f.geometry, properties: {source_id: id, high, tiles: high < 9 && box < 700 && id % 7 > 0, from: Math.max(0, above ? middle + above : Math.min(...ground) - 1), to: Math.max(1, middle + high)}});
+    const tiles = high < 9 && box < 700 && id % 7 > 0, to = Math.max(1, middle + high);
+    send({type: 'Feature', id, geometry: f.geometry, properties: {source_id: id, high, tiles, from: Math.max(0, above ? middle + above : Math.min(...ground) - 1), to}});
+    roofs?.add(id, f.properties, parts.get(id), to, tiles, holes.get(id));
     for (const [ring] of outlines) send({type: 'Feature', id, geometry: {type: 'LineString', coordinates: ring}, properties: {source_id: id, cross_perc: .5, distance_to_road: 5}});
     if (!(++k & 15)) yield;
   }
-  return true;
+  if (roofs) { roofs.done(); HOUSES.roofless = false; }
+  return !same;
 }
 /* All at once. The page itself never does this any more: it is what the houses are, and what the tests ask. */
 function houses() {
@@ -764,5 +774,6 @@ else ask();
 <script src="3d/bikes.js"></script>
 <script src="3d/radar.js"></script>
 <script src="3d/snow.js"></script>
+<script src="3d/life.js"></script>
 </body>
 </html>

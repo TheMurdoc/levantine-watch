@@ -5,6 +5,7 @@
 //   node tests/cyprus-3d/measure.js memory [phone] [before] [real]   memory after each of twenty places of the tours, one after the other. `before`: the map made as it was before M10
 //   node tests/cyprus-3d/measure.js frames [low|high] [real]  pictures while turning over Nicosia
 //   node tests/cyprus-3d/measure.js cars [phone|small] [real]  what the cars of 3d/cars.js cost in a picture, beside the same number of cars in a `model` layer of Mapbox's
+//   node tests/cyprus-3d/measure.js life [phone|small] [real]  what the layer "Life on the island" of 3d/life.js costs in a picture over Larnaca, in winter and in summer
 //   node tests/cyprus-3d/measure.js models [phone] [before] [real]  60 landmarks in old Nicosia: how they come, how long the page is held up, pictures, bytes, memory. `before`: 3d/models.js as it was before task L0
 // The test browser draws without a graphics chip. So the time of a picture here says nothing about a laptop or a phone: for that, open the page there, move the map and
 // read the line under "Quality".
@@ -216,6 +217,42 @@ const RUN = {
     if (log.errors.length) console.log('browser errors: ' + log.errors.length);
     await browser.close();
   },
+  /* Life on the island (3d/life.js, task M14) over Larnaca at zoom 16, the view of the place button: the same view drawn again and again (`map.repaint`), as it is while
+     something moves. First with the layer off, then with it on, in winter (flamingos, no umbrellas) and in summer (umbrellas, no flamingos): the time from one picture to
+     the next, and a clock round our own code in each picture. Without `real` there are no houses, so no heaters: 1,800 made-up ones stand in for them. */
+  async life() {
+    const {browser, page, log} = await open({size, ratio, quality, touch: phone, view: '#16.1/34.9125/33.6365/-35/66'}), secs = real ? 30 : 12, two = x => Math.round(x * 100) / 100;
+    await settled(page); await page.waitForTimeout(real ? 8000 : 1500);
+    const sample = ms => page.evaluate(ms => new Promise(done => { const frames = []; let last = 0, on = true; window.timed = [];
+      const tick = t => { if (last) frames.push(t - last); last = t; if (on) requestAnimationFrame(tick); }; requestAnimationFrame(tick); setTimeout(() => { on = false; done({frames, js: timed}); }, ms); }), ms);
+    const say = (name, f, more = '') => console.log(`  ${name.padEnd(58)} ${String(f.frames.length).padStart(4)} pictures in ${secs} s, typical ${round(median(f.frames))} ms${more}`);
+    console.log(`life over Larnaca at zoom 16.1, window ${size.width} x ${size.height}, pixel ratio ${ratio}, ${real ? 'the real map' : 'the stand-in map'}, drawn by ${await page.evaluate(() => { const g = map.painter.context.gl, e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'an unnamed chip'; })}`);
+    await page.evaluate(() => { SPEED.hold(0); if (LAYERS.cars) { LAYERS.cars.on = false; } LAYERS.life.on = false; show(); rows(); window.timed = []; const layer = map.getLayer('life'), render = layer.render;
+      // `finished`: the drawing itself is held against the clock too. The browser is made to finish everything before our layer and again after it, so the time between is
+      // our code and the drawing of our triangles. Without a graphics chip that drawing is done by the processor, which is slower than any chip
+      const one = new Uint8Array(4), wait = g => g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, one);      // reading one dot back makes the browser wait until all is drawn; `finish()` does not in Chrome
+      layer.render = function (g, m) { if (window.finished) wait(g); const t = performance.now(); render.call(this, g, m); if (window.finished) wait(g); timed.push(performance.now() - t); }; map.repaint = true; });
+    await page.waitForTimeout(3000);
+    const off = await sample(secs * 1000); say('the layer off (and the cars, which would move)', off);
+    for (const [name, day] of [['winter', '2027-01-15T10:00:00Z'], ['summer', '2027-07-15T10:00:00Z']]) {
+      await page.evaluate(([day, real]) => { LAYERS.life.now = () => Date.parse(day); LAYERS.life.on = true; show(); rows(); LAYERS.life.start();
+        if (!real) { const c = map.getCenter(), roofs = HOUSES.roofs; let n = 0;       // made-up roofs: the heaters of a town, without its houses
+          HOUSES.roofs = () => { const r = roofs(); if (!r) return r; const add = r.add; for (let i = 0; i < 1800; i++) { const x = c.lng + (Math.sin(i * 12.9898) * 43758.5453 % 1) * .006, y = c.lat + (Math.sin(i * 78.233) * 12543.21 % 1) * .005, d = 6e-5;
+            add(7 * (i + 1), {height: 6, extrude: 'true'}, [[[x - d, y - d], [x + d, y - d], [x + d, y + d], [x - d, y + d], [x - d, y - d]]], 6, false); } r.done(); return null; }; HOUSES.roofs(); } }, [day, real]);
+      await page.waitForFunction(() => LAYERS.life.file() && LAYERS.life.look() && (LAYERS.life.last?.heater > 0 || performance.now() > 60000), null, {timeout: 90000}).catch(() => console.log('  (the layer did not draw)'));
+      await page.waitForTimeout(real ? 12000 : 3000); await page.evaluate(() => LAYERS.life.look()); await page.waitForTimeout(2000);
+      const on = await sample(secs * 1000), l = await page.evaluate(() => { const b = map.getBounds(), seen = kind => LAYERS.life.items.filter(x => x.kind === kind && b.contains([x.lon, x.lat])).length;
+        return {last: LAYERS.life.last, triangles: LAYERS.life.triangles(), boats: seen('boat'), pools: seen('pool')}; });
+      await page.evaluate(() => { window.finished = true; }); const done = await sample(secs * 500); await page.evaluate(() => { window.finished = false; });
+      say(`the layer on, ${name}`, on, `; our own code in those pictures ${two(median(on.js))} ms (longest ${two(Math.max(0, ...on.js))}); ${two(median(on.frames) - median(off.frames))} ms more than with the layer off`);
+      console.log(`    drawn: ${l.last.heater} heaters, ${l.last.umbrella} umbrellas, ${l.last.palm} palms, ${l.last.tree + l.last.conifer} other trees, ${l.last.flamingo} flamingos (${l.last.flier} of them fly), ${l.boats} boats and ${l.pools} pools in the picture; ` +
+        `${Math.round(l.triangles)} triangles of our own in 7 orders at most, about ${l.boats * 91} of the boats in 2; putting the list together took ${two(l.last.built)} ms, once for this view`);
+      console.log(`    our code and the drawing of our own triangles, finished before the clock stops: ${two(median(done.js))} ms, typically, of ${done.js.length} pictures (longest ${two(Math.max(0, ...done.js))})`);
+    }
+    const again = await page.evaluate(() => { LAYERS.life.on = false; show(); rows(); return 1; }) && await sample(secs * 1000); say('the layer off again', again);
+    if (log.errors.length) console.log('browser errors: ' + [...new Set(log.errors)].slice(0, 4).join(' | ').slice(0, 600));
+    await browser.close();
+  },
 };
-if (!RUN[what]) { console.error('usage: measure.js first | houses | memory [phone] | frames [low|high] | cars [phone] | models [phone] [before], each with `real` for the real map'); process.exit(2); }
+if (!RUN[what]) { console.error('usage: measure.js first | houses | memory [phone] | frames [low|high] | cars [phone] | models [phone] [before] | life [phone|small], each with `real` for the real map'); process.exit(2); }
 RUN[what]().catch(e => { console.error(e.message.split('\n')[0]); process.exit(1); });
