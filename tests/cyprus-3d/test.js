@@ -2574,6 +2574,226 @@ T('nature: when its files do not come the rows say so, and nothing is drawn', {f
   assert.deepEqual(await page.evaluate(() => [LAYERS.turbines.list().length, LAYERS.lighthouses.list().length, map.querySourceFeatures('turbines').length, map.querySourceFeatures('lighthouses').length]), [0, 0, 0, 0]);
 });
 
+/* ---------- task M17: every district with its own look (3d/districts.js) ---------- */
+const AT_INSIDE_SOUTH = [33.3630, 35.1722], AT_INSIDE_NORTH = [33.3640, 35.1790], AT_FAMAGUSTA = [33.9415, 35.1250], AT_ZONE = [33.3640, 35.1748], AT_LIMASSOL = [33.0452, 34.6838], AT_KYRENIA = [33.3185, 35.3395], AT_KAKOPETRIA = [32.9040, 34.9872];
+const districtsAt = async (page, centre) => { await jump(page, {center: centre, zoom: 16, pitch: 0, bearing: 0});
+  await page.waitForFunction(() => !!HOUSES.district(map.getCenter()), null, {timeout: 20000}).catch(() => assert.fail('the files of the districts never came')); };
+// Builds the houses from made-up blocks, [number, lon, lat, metres wide, metres deep, height, kind]: what the map is handed for each, whether it has lines for windows, and the boxes round it
+const built = (page, blocks, o = {}) => page.evaluate(([blocks, o]) => {
+  const LN = 1 / 111320, square = (lon, lat, wide, deep) => { const LE = LN / Math.cos(lat * Math.PI / 180); return [[[lon, lat], [lon + wide * LE, lat], [lon + wide * LE, lat + deep * LN], [lon, lat + deep * LN], [lon, lat]]]; };
+  const found = blocks.map(([id, lon, lat, wide, deep, height, type]) => ({id, properties: {height, extrude: 'true', ...(type ? {type} : {})}, geometry: {type: 'Polygon', coordinates: square(lon, lat, wide, deep)}}));
+  const land = (o.industry || []).map(([lon, lat, m]) => ({properties: {class: 'industrial'}, geometry: {type: 'Polygon', coordinates: square(lon - m * LN / Math.cos(lat * Math.PI / 180), lat - m * LN, 2 * m, 2 * m)}}));
+  Object.assign(map, {querySourceFeatures: (id, q) => id !== 'streets' ? [] : q?.sourceLayer === 'landuse' ? land : found, isSourceLoaded: () => true, queryTerrainElevation: () => o.ground ?? 120, getZoom: () => 16, isZooming: () => false});
+  let sent = {features: []}; HOUSES.plain = true; map.getSource('houses').setData = d => { sent = d; }; map.getSource('districts').setData = d => { window.BOXES = d; };
+  if (o.share) SPEED.share = o.share;
+  HOUSES.made = ''; houses();
+  const out = {};
+  for (const f of sent.features) { const h = out[f.id] ||= {lines: 0, boxes: []}; if (f.geometry.type === 'LineString') h.lines++; else h.p = f.properties; }
+  for (const f of window.BOXES?.features || []) (out[f.id] ||= {lines: 0, boxes: []}).boxes.push({...f.properties, corners: f.geometry.coordinates[0].length - 1, ring: f.geometry.coordinates[0]});
+  return out;
+}, [blocks, o]);
+T('districts: review zooming out removes detail even after changing rows', {}, async page => {
+  await districtsAt(page, AT_LIMASSOL);
+  const visibility = () => page.evaluate(() => { show(); return ['houses', 'districts'].map(k => map.getLayoutProperty(k, 'visibility') !== 'none'); });
+  await jump(page, {zoom: 14.8}); assert.deepEqual(await visibility(), [false, false]);
+  await jump(page, {zoom: 15.1}); assert.deepEqual(await visibility(), [true, true]);
+});
+T('districts: review late industrial land, changed type and empty streets', {}, async page => {
+  await districtsAt(page, AT_LIMASSOL);
+  const block = [971, ...AT_LIMASSOL, 18, 12, 6], industry = [[...AT_LIMASSOL, 60]];
+  const a = await built(page, [block]), b = await built(page, [block], {industry}), c = await built(page, [[...block, 'apartments']]);
+  assert.deepEqual([a[971].p.look, b[971].p.look, c[971].p.look], ['plain', 'shed', 'flats']);
+  assert.deepEqual(await built(page, []), {});
+});
+T('districts: review upper floors on low and tall flats', {}, async page => {
+  await districtsAt(page, AT_LIMASSOL);
+  const town = await built(page, [6.2, 31].map((h,i) => [980+i, AT_LIMASSOL[0]+i*.0005, AT_LIMASSOL[1], 20, 12, h, 'apartments']));
+  assert.deepEqual(Object.values(town).map(h => h.boxes.filter(b => Math.abs(b.to-b.from-.25)<.01).length), [1,9]);
+});
+T('districts: review a decoration click at midnight on a narrow phone', {size:{width:320,height:568}, touch:true, calm:true}, async page => {
+  await districtsAt(page, AT_KYRENIA);
+  await page.focus('#fold'); await page.keyboard.press('Enter');
+  const row = page.locator('.layer:has-text("Houses by district")');
+  for (let i=0; i<60 && !await row.evaluate(b => b === document.activeElement); i++) await page.keyboard.press('Tab');
+  assert(await row.evaluate(b => b === document.activeElement && b.scrollWidth <= b.clientWidth));
+  await page.keyboard.press('Enter'); assert.equal(await row.getAttribute('aria-pressed'), 'false');
+  await page.keyboard.press('Enter'); await page.keyboard.press('Escape');
+  const r = await page.evaluate(([x,y]) => {
+    shown = Date.parse('2027-01-01T00:00:00+02:00'); glow();
+    const point = map.project([x,y]), f = {id: 123, properties:{height:12, name:'Λευκωσία <b>Girne</b> Şehir'.repeat(5000)},geometry:{type:'Polygon',coordinates:[[[x,y],[x+.0002,y],[x+.0002,y+.0001],[x,y]]]}};
+    map.queryRenderedFeatures = (_,q) => q.layers.includes('blocks') ? [f] : q.layers.includes('districts') ? [{layer:{id:'districts'},properties:{}}] : [];
+    map.fire('click', {point, lngLat:map.unproject(point)});
+    return [preset(), $('#card').scrollWidth <= $('#card').clientWidth, !!$('#card b')];
+  }, AT_KYRENIA);
+  assert.deepEqual(r, ['night',true,false]); assert.match(await cardText(page), /guess from the place/);
+  await page.keyboard.press('Escape'); assert.equal(await cardText(page), null);
+});
+T('districts: review visible houses open even when blocks have no hits', {}, async page => {
+  await districtsAt(page, AT_LIMASSOL);
+  const cards = await page.evaluate(([x,y]) => {
+    const point = map.project([x,y]);
+    return ['plain','bare'].map(look => {
+      const f = {id: 99, layer:{id:'houses'}, properties:{source_id:99, high:3, tiles:look==='plain', to:25.2, look},geometry:{type:'Polygon',coordinates:[[[x,y],[x+.0002,y],[x+.0002,y+.0002],[x,y]]]}};
+      map.queryRenderedFeatures = (_,q) => q.layers.includes('houses') ? [f] : [];
+      map.fire('click',{point,lngLat:map.unproject(point)});
+      return $('#card').hidden ? null : $('#card').innerText;
+    });
+  }, AT_LIMASSOL);
+  assert.match(cards[0], /House of the plain[\s\S]*2\.2 m more/); assert.equal(cards[1], null);
+});
+T('districts: review card follows the ground used for the roof and never invents zero', {}, async page => {
+  await districtsAt(page, AT_KAKOPETRIA);
+  const cards = await page.evaluate(([x,y]) => {
+    const point = map.project([x,y]), f = {id:111, properties:{height:6}, geometry:{type:'Polygon',coordinates:[[[x,y],[x+.0002,y],[x+.0002,y+.0002],[x,y+.0002],[x,y]]]}};
+    map.queryRenderedFeatures = (_,q) => q.layers.includes('blocks') ? [f] : [];
+    return [true,false].map(available => {
+      map.queryTerrainElevation = ([u,v]) => !available ? null : u === x || v === y ? 510 : 490;
+      map.fire('click',{point,lngLat:map.unproject(point)}); return $('#card').innerText;
+    });
+  }, AT_KAKOPETRIA);
+  assert.deepEqual(cards.map(s => [s.includes('Mountain village house'), /\b0 m above the sea/.test(s)]), [[true,false],[false,false]]);
+});
+T('districts: review broken exclusion data must not enable styles', {files:{'3d/districts.json':{origin:[32,34.4],unit:1e-5,plain:[[]]}}}, async page => {
+  await jump(page,{center: AT_ZONE,zoom:16});
+  await page.waitForFunction(() => LAYERS.districts.lost || HOUSES.district(map.getCenter()));
+  assert(await page.evaluate(() => LAYERS.districts.lost && !HOUSES.district(map.getCenter())));
+});
+T('districts: review retry restores the disclaimer after a timeout', {before:`
+  const fetch0 = window.fetch, timeout0 = window.setTimeout; let fail = true;
+  window.fetch = (url, opts) => {
+    if (fail && String(url).endsWith('3d/districts.json')) { fail = false; return new Promise((_, reject) => opts.signal.addEventListener('abort', () => reject(Error('timeout')))); }
+    return fetch0(url,opts);
+  };
+  const signal = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = ms => signal(ms === 20000 && fail ? 150 : ms);
+  window.setTimeout = (fn,ms,...args) => timeout0(fn,ms === 60000 ? 100 : ms,...args);
+`}, async page => {
+  await jump(page,{center: AT_ZONE,zoom:16});
+  await page.waitForFunction(() => { LAYERS.districts.start(); return !!HOUSES.district(map.getCenter()); },null,{timeout:10000});
+  assert.match(await page.innerText('.layer:has-text("Houses by district")'), /guess from the place/);
+});
+T('districts: each rule with one made-up block, the order of the rules, and the edge between two looks', {}, async page => {
+  await districtsAt(page, AT_INSIDE_SOUTH);
+  const r = await page.evaluate(([S, N, F, Z, L, K, M]) => {
+    const D = LAYERS.districts, rule = (p, [x, y], ground = 120, industry = false) => D.rule(p, x, y, ground, industry), out = {};
+    out.rules = [rule({height: 41}, L), rule({height: 8, type: 'warehouse'}, L), rule({height: 6}, L, 120, true), rule({height: 6}, S), rule({height: 6}, N), rule({height: 6}, F), rule({height: 6}, M, 700),
+      rule({height: 13}, L), rule({height: 6, type: 'apartments'}, L), rule({height: 6}, L), rule({height: 6}, K, 20), rule({height: 6}, Z)];
+    // which rule comes first
+    out.order = [rule({height: 60}, S), rule({height: 60}, Z), rule({height: 60, type: 'warehouse'}, L), rule({height: 6, type: 'warehouse'}, M, 700), rule({height: 6, type: 'warehouse'}, S), rule({height: 13, type: 'apartments'}, M, 700), rule({height: 13, type: 'apartments'}, S),
+      rule({height: 6, type: 'house'}, L, 120, true), rule({height: 12, type: 'church'}, L, 120, true), rule({height: 12, type: 'church'}, L), rule({height: 12, type: 'mosque'}, M, 700), rule({height: 12, type: 'school'}, S)];
+    // the edge between two looks
+    out.edges = [rule({height: 6}, L, 499.9), rule({height: 6}, L, 500), rule({height: 40}, L), rule({height: 40.01}, L), rule({height: 9.49}, L), rule({height: 9.5}, L)];
+    // from the middle of old Nicosia to the south in steps of five metres: inside the walls, and then outside for good
+    const walk = []; for (let m = 300; m <= 1100; m += 5) walk.push(rule({height: 6}, [33.3630, 35.1754 - m / 111320]));
+    out.last = walk.lastIndexOf('walled') * 5 + 300; out.once = walk.indexOf('plain') === walk.lastIndexOf('walled') + 1 && walk.every(x => x === 'walled' || x === 'plain');
+    out.walls = LAYERS.models.items.filter(m => m.parts).length;
+    return out;
+  }, [AT_INSIDE_SOUTH, AT_INSIDE_NORTH, AT_FAMAGUSTA, AT_ZONE, AT_LIMASSOL, AT_KYRENIA, AT_KAKOPETRIA]);
+  assert.deepEqual(r.rules, ['tower', 'shed', 'shed', 'walled', 'walled', 'walled', 'mountain', 'flats', 'flats', 'plain', 'plain', ''], 'one block for each rule');
+  assert.deepEqual(r.order, ['tower', '', 'tower', 'shed', 'shed', 'mountain', 'walled', 'plain', 'plain', 'plain', 'mountain', 'walled'], 'the first rule that fits');
+  assert.deepEqual(r.edges, ['plain', 'mountain', 'flats', 'tower', 'plain', 'flats'], '500 m above the sea, 40 m and 9.5 m high');
+  assert(r.once, 'the line of the walls is crossed more than once on the way south'); assert(r.last > 600 && r.last < 900, `the walls of Nicosia end ${r.last} m south of the middle`);
+  assert.equal(r.walls, 2, 'the two rings of walls of 3d/models.json');
+});
+T('districts: the same house twice, a little difference from house to house, and the same on both sides of the buffer zone', {}, async page => {
+  await districtsAt(page, AT_INSIDE_SOUTH);
+  const r = await page.evaluate(([S, N, L, K, M]) => {
+    const D = LAYERS.districts, look = (id, p, [x, y], ground = 120) => JSON.stringify(D.look(id, p, x, y, ground, 120, false)), p = {height: 6.5}, flats = {height: 13, type: 'apartments'}, out = {};
+    out.twice = look(77, p, S) === look(77, p, S) && look(12345678901, flats, L) === look(12345678901, flats, L);
+    out.sides = [look(77, p, S) === look(77, p, N), look(78, flats, K, 20) === look(78, flats, L, 20), look(79, p, K, 20) === look(79, p, L, 20), look(80, {height: 60}, K, 20) === look(80, {height: 60}, L, 20), look(81, {height: 5, type: 'warehouse'}, K, 20) === look(81, {height: 5, type: 'warehouse'}, L, 20)];
+    const many = Array.from({length: 60}, (_, i) => D.look(1000 + i, p, S[0], S[1], 120, 120, false).props);
+    out.walls = new Set(many.map(x => x.wall)).size; out.shutters = new Set(many.map(x => x.pane)).size; out.colours = many.every(x => [x.wall, x.top, x.pane].every(c => /^#[0-9a-f]{6}$/.test(c)));
+    // a little: no wall is far from the seven sandstones of the look
+    const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), near = c => HOUSES.kinds.walled.wall.some(w => rgb(w).every((v, i) => Math.abs(v - rgb(c)[i]) <= 12));
+    out.little = many.every(x => near(x.wall));
+    out.moved = look(77, p, S).includes('"look":"walled"') && look(77, p, M, 700).includes('"look":"mountain"');
+    return out;
+  }, [AT_INSIDE_SOUTH, AT_INSIDE_NORTH, AT_LIMASSOL, AT_KYRENIA, AT_KAKOPETRIA]);
+  assert.equal(r.twice, true, 'the same house came out differently the second time'); assert.deepEqual(r.sides, [true, true, true, true, true], 'north and south of the buffer zone differ');
+  assert(r.walls >= 8 && r.shutters >= 4 && r.colours, `${r.walls} walls and ${r.shutters} shutters among 60 houses`); assert(r.little, 'a wall is far from the colours of its look'); assert(r.moved);
+  // through the page itself: the map is moved and the houses are built again, and a house keeps what it had
+  const blocks = [[801, AT_INSIDE_SOUTH[0], AT_INSIDE_SOUTH[1], 9, 8, 6.5], [802, AT_INSIDE_SOUTH[0] + 3e-4, AT_INSIDE_SOUTH[1], 9, 8, 6.5], [803, AT_INSIDE_SOUTH[0], AT_INSIDE_SOUTH[1] + 3e-4, 9, 8, 6.5]];
+  const first = await built(page, blocks); await jump(page, {center: [AT_INSIDE_SOUTH[0] + 4e-4, AT_INSIDE_SOUTH[1] + 2e-4], zoom: 16, pitch: 0, bearing: 0}); const second = await built(page, blocks);
+  assert.deepEqual(second, first); assert.equal(first[801].p.look, 'walled'); assert.equal(first[801].boxes.length, 1);
+});
+T('districts: what each look is handed to the map as, and the small things round the houses near the middle', {}, async page => {
+  await districtsAt(page, AT_LIMASSOL);
+  const [x, y] = AT_LIMASSOL, E = 1 / 111320 / Math.cos(y * Math.PI / 180), N = 1 / 111320, at = (east, north) => [x + east * E, y + north * N];
+  const town = await built(page, [[901, ...at(0, 0), 10, 8, 6], [903, ...at(40, 0), 10, 8, 6], [910, ...at(0, 40), 20, 12, 13, 'apartments'], [911, ...at(40, 40), 20, 20, 60], [912, ...at(-60, 0), 30, 20, 8, 'warehouse'], [913, ...at(-60, 60), 30, 20, 8],
+    [914, ...at(-85, 40), 10, 8, 6, 'house'], [915, ...at(80, 0), 14, 24, 12, 'church'], [916, ...at(0, 420), 20, 12, 13, 'apartments'], [917, ...at(80, 60), 10, 8, 6], [918, ...at(80, 52), 10, 6, 6]], {ground: 30, industry: [[...at(-45, 30), 45]]});
+  const looks = Object.fromEntries(Object.entries(town).map(([id, h]) => [id, h.p.look])), kinds = await page.evaluate(() => HOUSES.kinds);
+  assert.deepEqual(looks, {901: 'plain', 903: 'plain', 910: 'flats', 911: 'tower', 912: 'shed', 913: 'shed', 914: 'plain', 915: 'plain', 916: 'flats', 917: 'plain', 918: 'plain'});
+  // the plain: a tiled roof on six in seven as before (901 = 7 x 128 + 5, 903 = 7 x 129), white or ochre, and a yard wall of six corners no higher than a man
+  assert.deepEqual([town[901].p.tiles, town[901].p.roof !== 'flat', town[903].p.tiles, town[903].p.roof, town[901].lines], [true, true, false, 'flat', 1]);
+  assert.equal(town[901].boxes.length, 1); assert.equal(town[901].boxes[0].corners, 6); assert(town[901].boxes[0].to - 30 <= 1.6 && town[901].boxes[0].from < 30);
+  assert.equal(town[917].boxes.length, 0, 'a yard wall on the neighbour\u2019s house'); assert.equal(town[915].boxes.length, 0, 'a church got something on its walls'); assert.equal(town[915].p.tiles, false);
+  // flats: a flat roof, four floors; a balcony and an awning on each floor above the ground, a dark band round the ground floor, four columns, two cars
+  const flats = town[910], deep = b => b.to - b.from;
+  assert.deepEqual([flats.p.roof, flats.p.tiles, flats.lines, flats.boxes.length, Math.round(13 / kinds.flats.floor)], ['flat', false, 1, 13, 4]);
+  assert.equal(flats.boxes.filter(b => Math.abs(deep(b) - 1) < .01 && b.from > 32).length, 3, 'balconies'); assert.equal(flats.boxes.filter(b => Math.abs(deep(b) - .25) < .01).length, 3, 'awnings');
+  assert.equal(new Set(flats.boxes.filter(b => Math.abs(deep(b) - .25) < .01).map(b => b.c)).size, 1, 'the awnings of one block have one colour'); assert(flats.boxes.every(b => b.from >= 28.9 && b.to <= 43.01));
+  assert.equal(flats.boxes.filter(b => b.c === '#4f5357').length, 1, 'the dark ground floor'); assert.equal(flats.boxes.filter(b => Math.abs(deep(b) - 1.6) < .01).length, 2, 'cars');
+  assert.equal(town[916].boxes.length, 0, 'a block 420 m from the middle of the map has balconies'); assert.equal(town[916].p.look, 'flats');
+  // a tower: glass from side to side between slabs, nothing hung on it. A shed: a gable, no windows, one wide door
+  assert.deepEqual([town[911].p.roof, town[911].boxes.length, town[911].lines, kinds.tower.window[0]], ['flat', 0, 1, 1]); assert.match(town[911].p.pane, /^#/);
+  for (const id of [912, 913]) { assert.deepEqual([town[id].p.roof, town[id].lines, town[id].boxes.length, town[id].p.tiles], ['gabled', 0, 1, false], 'shed ' + id); assert.equal(town[id].boxes[0].c, kinds.shed.door); }
+  assert.equal(town[914].p.look, 'plain', 'a house on industrial land is a house');
+  // with half of everything (3d/speed.js), half as many houses have something round them: here all eight fit either way, so the boxes are the same
+  // inside the walls: sandstone, a low tiled roof, shutters, a bay window on a house of two floors and none on one of one floor
+  await districtsAt(page, AT_INSIDE_SOUTH); const [a, b] = AT_INSIDE_SOUTH;
+  const old = await built(page, [[921, a, b, 9, 8, 6.5], [922, a + 3e-4, b, 9, 8, 4], [923, a, b + 3e-4, 30, 30, 12]]);
+  assert.deepEqual([old[921].p.look, old[921].p.roof, old[921].p.tiles, old[921].boxes.length, old[922].boxes.length, old[923].p.roof], ['walled', 'hipped', true, 1, 0, 'flat']);
+  assert(old[921].boxes[0].from >= 120 + 3 && old[921].boxes[0].to <= 120 + 6.5, 'the bay window is not on the upper floor'); assert(kinds.walled.window[1] > kinds.walled.window[0] * 2, 'the shutters are not tall');
+  // in the mountains: stone, a steep roof on every house, a balcony of wood
+  await districtsAt(page, AT_KAKOPETRIA); const [c, d] = AT_KAKOPETRIA;
+  const high = await built(page, [[931, c, d, 9, 8, 6.5], [938, c + 3e-4, d, 9, 8, 6.5], [933, c, d + 3e-4, 40, 40, 6]], {ground: 700});
+  assert.deepEqual([high[931].p.look, high[931].p.roof, high[931].p.tiles, high[938].p.tiles, high[931].boxes.length, high[933].p.roof], ['mountain', 'gabled', true, true, 1, 'flat']);
+  assert(Math.abs(high[931].boxes[0].to - high[931].boxes[0].from - 1) < .01);
+  // The map has most village houses 3 m high: the tiled roof of such a house is drawn on top of its walls, up to a ridge at 5.2 m. Nothing is added to a house of two floors or to a flat roof
+  const low = await built(page, [[951, c, d, 9, 8, 3], [952, c + 3e-4, d, 9, 8, 4.5], [953, c, d + 3e-4, 9, 8, 6], [954, c + 3e-4, d + 3e-4, 40, 40, 3]], {ground: 700});
+  assert.deepEqual([951, 952, 953, 954].map(id => +(low[id].p.to - 700).toFixed(2)), [5.2, 5.2, 6, 3]); assert.deepEqual([951, 952, 953, 954].map(id => low[id].p.high), [3, 4.5, 6, 3], 'the height that the map has is kept');
+  assert.equal(low[951].boxes.length, 1, 'a porch on a house of one floor'); assert(low[951].boxes[0].to <= 703);
+  await page.evaluate(() => CARDS.districts({p: {height: 3}, style: 'mountain', height: 700, rise: 2.2})); assert.match(await cardText(page), /Height\s+3 m, as the map has it\. The tiled roof is drawn on top of these low walls, 2\.2 m more/);
+});
+T('districts: the buffer zone stays plain and empty, and the file names nothing', {}, async page => {
+  await districtsAt(page, AT_ZONE);
+  const [x, y] = AT_ZONE, zone = await built(page, [[941, x, y, 10, 8, 6.5], [942, x + 1e-4, y + 1e-4, 20, 12, 13, 'apartments'], [943, x - 5e-5, y - 4e-5, 10, 9, 60]]);
+  for (const id of [941, 942, 943]) { assert.deepEqual([zone[id].p.look, zone[id].p.roof, zone[id].p.tiles, zone[id].lines, zone[id].boxes.length], ['bare', 'flat', false, 0, 0], 'block ' + id); assert.equal(zone[id].p.pane, undefined); }
+  assert.equal(new Set([941, 942, 943].map(id => zone[id].p.wall)).size, 1, 'one colour for all of them');
+  await page.evaluate(() => { document.querySelector('#card').hidden = true; CARDS.districts({p: {height: 6}, style: '', height: 150}); }); assert.equal(await cardText(page), null, 'a card opened on that ground');
+  // the file: outlines and nothing else. No name, no kind, no number of anything
+  const file = JSON.parse(fs.readFileSync(require('path').join(__dirname, '../../3d/districts.json'), 'utf8'));
+  assert.deepEqual(Object.keys(file), ['credit', 'made', 'osm', 'origin', 'unit', 'plain']); assert(file.plain.length > 100 && file.plain.every(a => a.every(r => r.length >= 6 && r.every(Number.isSafeInteger))));
+  assert.doesNotMatch(fs.readFileSync(require('path').join(__dirname, '../../3d/districts.js'), 'utf8').replace(/military land/g, ''), /military|barracks|camp\b|army|guard/i, 'the script names more than "military land"');
+});
+T('districts: the row and the card say that the look is a guess; switched off, the houses are as before; both looks; lit windows at night as before', {}, async page => {
+  await districtsAt(page, AT_INSIDE_SOUTH); const [a, b] = AT_INSIDE_SOUTH, blocks = [[951, a, b, 9, 8, 6.5], [952, a + 3e-4, b, 20, 12, 13]];
+  assert.match(await page.innerText('.layer:has-text("Houses by district")'), /Houses by district\s+the look is a guess from the place, not a picture of the house/);
+  await page.evaluate(() => CARDS.districts({p: {height: 6.5}, style: 'walled', height: 152.4}));
+  const text = await cardText(page); assert.match(text, /House inside the old walls\s+The look is a guess from the place, not a picture of this house/); assert.match(text, /Why this look\s+it stands inside a ring of old city walls/);
+  assert.match(text, /Real: where the house stands, its outline and its height\. Guessed: its colours, roof, windows and everything on its walls\./); assert.match(text, /the same on both sides of the UN buffer zone/);
+  for (const style of ['walled', 'mountain', 'plain', 'flats', 'tower', 'shed']) { await page.evaluate(s => CARDS.districts({p: {height: 6.5}, style: s, height: 10}), style); assert.match(await cardText(page), /not a picture of this house[\s\S]*Guessed:/, style); }
+  const on = await built(page, blocks); assert.equal(on[951].p.look, 'walled'); assert(on[951].boxes.length + on[952].boxes.length > 0);
+  assert.match(await page.innerText('.mapboxgl-ctrl-attrib'), /Ground where houses stay plain: © OpenStreetMap contributors, ODbL/);
+  // by day the shutters have their colour, at night every window is lit or dark as before this task
+  const windows = () => page.evaluate(() => { const c = map.getPaintProperty('houses', 'building-color'); return c[c.indexOf('window') + 1]; });
+  assert.equal(JSON.stringify(await windows()).includes('pane'), true); await page.evaluate(() => light('night')); assert.equal(await windows(), '#ffd38a');
+  assert.deepEqual(await page.evaluate(() => [map.getPaintProperty('houses', 'building-facade-emissive-chance'), map.getPaintProperty('houses', 'building-emissive-strength')[3]]), [.4, 1]); await page.evaluate(() => light('day'));
+  // off: what the map is handed is what it was handed before this task, and the boxes are gone
+  await page.locator('.layer:has-text("Houses by district")').click(); const off = await built(page, blocks);
+  assert.deepEqual(off[951].p, {source_id: 951, high: 6.5, tiles: true, from: 119, to: 126.5}); assert.deepEqual(off[952].p, {source_id: 952, high: 13, tiles: false, from: 119, to: 133}); assert.deepEqual([off[951].lines, off[952].lines], [1, 1]);
+  assert.deepEqual(await page.evaluate(() => window.BOXES.features.length), 0); assert.equal(await page.evaluate(() => map.getLayoutProperty('districts', 'visibility')), 'none');
+  await page.locator('.layer:has-text("Houses by district")').click(); assert.deepEqual(await built(page, blocks), on);
+  // the other look of the map: the layer is there again, and the boxes come again
+  await page.evaluate(() => { for (const k of ['querySourceFeatures', 'isSourceLoaded', 'queryTerrainElevation', 'getZoom', 'isZooming']) delete map[k]; });
+  await page.locator('#look button', {hasText: 'Satellite'}).click(); await page.waitForFunction(() => ready && map.getLayer('districts') && map.getLayer('houses'), null, {timeout: 20000}).catch(() => assert.fail('the layer did not come back'));
+  assert.deepEqual(await built(page, blocks), on);
+});
+T('districts: when its file does not come the row says so, and the houses look as before', {files: {'3d/districts.json': '{"plain": "none"}'}}, async page => {
+  await jump(page, {center: AT_INSIDE_SOUTH, zoom: 16, pitch: 0, bearing: 0}); await page.waitForFunction(() => LAYERS.districts.lost, null, {timeout: 20000});
+  assert.match(await page.innerText('.layer:has-text("Houses by district")'), /Houses by district\s+not available: the houses look as before/);
+  const [a, b] = AT_INSIDE_SOUTH, h = await built(page, [[961, a, b, 9, 8, 6.5]]); assert.deepEqual(h[961].p, {source_id: 961, high: 6.5, tiles: true, from: 119, to: 126.5}); assert.equal(h[961].boxes.length, 0);
+});
+
 (async () => {
   let bad = 0; const list = results.filter(r => !only || r[0].includes(only));
   // A second software renderer can starve the accelerated forecast's frame sampler.

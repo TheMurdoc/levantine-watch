@@ -20,6 +20,7 @@ the streets. Everything on top is ours.
 | An audio tour with 15 stops | 91 landmarks with a pin and a short text, three tours of the island with 11 stops each and a walk through old Nicosia with 12, read aloud on request | works |
 | – | The countryside, three rows: small trees where the map shows woods, orchards and vineyards (drawn, and the row says so), 92 wind turbines that face the wind of the nearest weather place and turn as fast as it says, 13 lighthouses that are lit at dusk and at night in their own rhythm | works (M9) |
 | – | Life on the island, one layer that says "drawn, not observed": a solar water heater on most flat roofs, pools that glow at night, rows of umbrellas on the sandy beaches near hotels from May to October, palms by the sea, boats at the piers of the marinas, the salt lake of Larnaca as water or as salt by the month, flamingos on it in winter | works (M14) |
+| – | Every district with its own look, by six plain rules about the place: inside the old walls, mountain villages, the plain and the coast, blocks of flats, towers, sheds. One row, "Houses by district", says that the look is a guess from the place and not a picture of the house | works (M17) |
 | – | 137 landmarks and two rings of city walls as models of our own, built in Blender: ten from the first round, twelve in Nicosia and along the south coast from M6 (`models-report.md`), four from L0 with the kinds of building in `tools/landmarks/kinds.py` (`landmarks-L0-report.md`), sixteen in the south of old Nicosia from L1 (`landmarks-L1-report.md`), fourteen in its north from L2 (`landmarks-L2-report.md`), sixteen more there from L3: inns, houses, offices and the market (`landmarks-L3-report.md`), twenty in Limassol from L4: the library of the university and nineteen towers of 54 to 170 m, built floor by floor with `stack()` (`landmarks-L4-report.md`), nine in the north from L5: the castles of Saint Hilarion, Buffavento and Kantara, each in four or five pieces that stand on the rock where they are, Bellapais Abbey and five churches and monasteries (`landmarks-L5-report.md`), fourteen in the districts of Larnaca and Famagusta from L6: two watchtowers, two churches of Agios Sozomenos, and in old Famagusta the Venetian palace and nine churches, most of them ruins (`landmarks-L6-report.md`), sixteen in the ancient cities from L7: the gymnasium, theatre, stadium, agora and two basilicas of Salamis, five buildings of Kourion, the theatre and the basilica of Soloi, and in Paphos Tomb 3 of the Tombs of the Kings, Saranta Kolones and the odeon; each city has one stone of its own (`landmarks-L7-report.md`), six from L9, what else the Franks left: the Royal Chapel of Pyrga, the manors of Kouklia and Potamia, Panagia Stazousa, the ruin of Agia Aikaterini at Potamia and the medieval baths of Paphos (`landmarks-L9-report.md`). The page is ready for about 150 | works |
 | – | A ride along with a bus or a ship, in three views | works |
 | – | Buses, ships and aircraft as 3D models close up | works |
@@ -32,7 +33,7 @@ the streets. Everything on top is ours.
 - A source that must always be in sight names itself with `thanks` in its layer: it stands at the bottom of the map while the layer is on.
 - Library: Mapbox GL JS 3.37.1, from Mapbox's own address. Two looks: `miniature` (Mapbox `standard`) and `satellite` (`standard-satellite`).
 - Houses: `houses()` takes the outlines in sight from Mapbox Streets v8, in memory only, and gives them to Mapbox's `building` layer as the source `houses`: roof,
-  windows, and the height of the ground under each. From zoom 15, the 6,000 nearest (2,500 on a phone). The layer `blocks` shows what that layer cannot
+  windows, and the height of the ground under each. What a house looks like follows from its place (M17, below). From zoom 15, the 6,000 nearest (2,500 on a phone). The layer `blocks` shows what that layer cannot
   draw (courtyards, outlines that cross the edge of a tile). A `building` layer needs a line along each wall to put windows in; it ignores the ground; and the source's
   tiles stop at zoom 14, so a layer that starts above 14 would never show anything. `glow()` lights the windows.
   The work is one function with pauses in it, `housesWork()`. `houses()` runs it in one go: that is what the houses are, and what the tests ask. The page itself only ever
@@ -142,6 +143,27 @@ the streets. Everything on top is ours.
     OpenStreetMap) and what is drawn. `LAYERS.life.list()` says what is drawn now, `LAYERS.life.last` what the last look cost, `LAYERS.life.still = true` stops the flamingos for a picture.
   - With `SPEED.share` at a half or a quarter, every second or fourth heater, umbrella, tree, flamingo and boat is drawn, always the same ones. `docs/cyprus-3d/life-report.md` has the numbers and
     what is guessed. The tests are named "life:", and `tests/cyprus-3d/life-test.py` runs `tools/life.py` on a made-up island.
+- Every district with its own look (M17): `3d/districts.js`, one row, "Houses by district: the look is a guess from the place, not a picture of the house", on from the start. `housesWork()` in the
+  page asks `HOUSES.district()` for the look of every house and hands Mapbox what it says: the shape of the roof, the colours of wall, roof and shutters, and whether the house has windows at all.
+  `docs/cyprus-3d/districts-report.md` has the rules, the numbers and where the rules get it wrong. The tests are named "districts:".
+  - The rules, the first that fits, the same on both sides of the buffer zone, and never a list of single buildings: (0) on the ground of `3d/districts.json`: no look, a plain block without
+    windows, nothing of ours on it, no card; (1) higher than 40 m: tower; (2) an industrial kind, or a plain building on Mapbox's industrial land: shed; (3) inside the walls of Nicosia or Famagusta
+    (the line round the pieces of wall in `3d/models.json`): walled; (4) ground at 500 m or more: mountain; (5) flats, a hotel, or 9.5 m and more: flats; (6) the rest: plain. A church, a mosque or a
+    school wears the colours of its district and nothing more. `LAYERS.districts.rule()` and `.look()` are the rules as plain functions, for the tests.
+  - `3d/districts.json` (OpenStreetMap, made by `tools/districts.py`, 94 kB) is the UN buffer zone and military land on both sides of it, as outlines that do not say which is which. It and
+    `3d/models.json` are asked for when the map first comes nearer than zoom 14 with the row on. Until both are there, when one fails, and while the row is off, the houses are exactly what they
+    were before this task.
+  - A colour is one of seven or so of its look, a little lighter or darker (at most 4 in 100), both by the building's number: the same house has the same colours every time.
+    Windows are lit at night as before; only by day do shutters and glass have a colour of their own.
+  - What it costs: Mapbox's engine paints the windows on the walls and builds the roofs. A flat roof is about 17 triangles for a house, every other roof about 50. Every roof that had a rim
+    (`parapet`) is flat now. That pays for the small things: a bay window, a balcony, a yard wall, a wide door, and for a block of flats a balcony and an awning on each floor, a dark band round
+    the ground floor, four columns and one or two cars. Each is a box of about 12 triangles in the source `districts`, drawn by a second `building` layer in one go. They stand round the houses
+    within 400 m of the middle of the map, at most 1,500 of them (500 on a phone, times `SPEED.share`), and are found again when the middle has moved 70 m; Mapbox is not handed the houses again
+    for that. Below zoom 15 there are no houses of ours, and the plain layer `blocks` differs by colour alone: glass for what is higher than 40 m, sheet metal for an industrial kind.
+  - The block of flats stays whole behind its dark ground floor, because the layer `blocks` stands inside every house and would fill a gap.
+  - The map has most village houses 3 m high, and a tiled roof that must fit into 3 m leaves no wall to see. So the tiled roof of a house under 5.2 m is drawn on top of its walls, at most 2.2 m
+    above what the map says (`rise`). The card of such a house says so. Flat roofs and houses of two floors are as high as the map says.
+  - A click that finds nothing else checks the rendered house first, then `blocks` if it finds no house. The card names the rule and separates the map's outline and height from the guessed appearance.
 - The countryside (M9): `3d/nature.js`, three rows, all on from the start. `docs/cyprus-3d/nature-report.md` has the numbers and what is guessed. The tests are named "nature:", and
   `tests/cyprus-3d/nature-test.py` runs `tools/nature.py` on a made-up island.
   - "Woods and orchards", from zoom 14.5: the page reads `landuse` of Mapbox Streets v8 in sight (`class` wood, `type` orchard or vineyard), in memory only, and draws up to 4,000 trees
