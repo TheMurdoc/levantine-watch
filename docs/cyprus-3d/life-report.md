@@ -143,8 +143,9 @@ The run does not pass, and part of the reason was this layer. Three whole runs (
 
 A third change, asking for the file only when the map has come to rest, made "houses in pieces" fail in the run of 07:52: the file then came in the middle of another test's work instead
 of before it. I took it out; after that the five tests with "houses" in their name passed. **No whole run was made on the final code**: there was no time for a fourth.
-Run on the final code instead: the ten "life:" tests, the five with "houses" in their name and the two of the shared bikes passed; of the 18 forecast tests 17 passed, and
-"play runs through…" failed ("the hours it went through: 3,11,12,22,24"), see below.
+Run on the final code instead, by part of the name, about 80 of the 192 tests (a few names fall under two parts): "life:" 10 of 10, "houses" 5 of 5, "shared bikes" 2 of 2, "speed" 11 of 11, "cars" 14 of 14,
+"many landmarks" 9 of 9, "tour" 11 of 11, "the daily layers" 4 of 4, and "forecast" 17 of 18: "play runs through…" failed ("the hours it went through: 3,11,12,22,24"), see below.
+The parts of `run.sh` that need no browser passed too (`life-test.py`, `test_cyprus3d: ok`).
 
 **What is wrong in the checks themselves.** I changed none of them.
 
