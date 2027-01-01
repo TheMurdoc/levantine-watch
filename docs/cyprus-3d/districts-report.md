@@ -39,7 +39,7 @@ Now such a roof is flat, and that pays for everything new: balconies, awnings, b
 (`districts`), drawn by a second `building` layer in one go. They stand only within 400 m of the middle of the map, round at most 1,500 houses (500 on a phone),
 times the share of M10's speed steps.
 
-## The numbers
+## The original measurements, before review
 
 The real map at the page's own address, test browser without a graphics chip, 1280 × 800. In one and the same view with the same tiles, the row off ("before") and on ("after").
 `node tests/cyprus-3d/districts-measure.js` counts the triangles that Mapbox has built for our layers (its buffers, in memory only).
@@ -72,17 +72,16 @@ eight times each way in turns in the same view, the middle one.
 
 So **the triangles are fewer everywhere, but the building of the houses is not faster, and in Limassol it is slower**: about 50 ms more in half a second, most of it for 1,786 boxes
 and for 8 % more text (each house now carries its colours). The task asked for "no slower"; for this one number I did not reach it in Limassol and Kyrenia. The work is done in
-pieces between pictures as M10 made it, and the longest piece did not grow (before 18, 15, 7, 11 ms; after 20, 22, 8, 10 ms, which is within what this computer varies), so no
-single picture waits longer. Earlier versions of this task were 13 to 20 % slower here; keeping each house's look from one time to the next brought it to the numbers above.
+pieces between pictures as M10 made it. The longest pieces were 18, 15, 7, 11 ms before and 20, 22, 8, 10 ms after. These figures do not establish that no frame waits longer.
 
 What I could not measure is the time of a picture on a real graphics chip. The test browser draws in software and gave 1.2 to 2.4 seconds a picture with nothing else changed,
-which says nothing. Fewer triangles and the same two layers should not be slower there, but that is a reason, not a measurement.
+which is not a hardware measurement. The new decorations add a separate building layer.
 
 ## The four places, before and after
 
 **None of these is a picture of Mapbox's map**: no picture of it may be in a file of ours (AGENTS.md). They are made by `tests/cyprus-3d/districts-pictures.js` on the stand-in map
 of the tests, with building outlines from OpenStreetMap (© OpenStreetMap contributors, ODbL) round the same four points, and the height of the ground set by hand
-(150, 20, 700 and 15 m). What is drawn is the page's own code: the row off, then on. Heights that OpenStreetMap does not have are 3 m a floor or 6 m.
+(150, 20, 700 and 15 m). What is drawn is the page's own code before review: the row off, then on. The picture script uses 3 m per floor or 3 m if neither height nor floors are known.
 The real map I looked at with `look.js` at the same places, by day and at night; those pictures are outside the repository.
 
 | | Before | After |
@@ -128,7 +127,7 @@ and [a small street in the Arab quarter](https://commons.wikimedia.org/wiki/File
 1. **Inside the walls everything is an old house.** A concrete office block inside the walls of Nicosia gets sandstone and shutters (unless it is higher than 40 m). The old quarters
    outside walls, such as those of Limassol, Larnaca, Paphos and round Kyrenia's harbour, get the look of the plain.
 2. **500 m is one number.** A modern villa or a hotel in the mountains gets stone and a steep roof. A stone village below 500 m gets white and ochre, and a white village above it
-   gets grey stone. A village on a slope across the line has both looks. The ground is Mapbox's terrain, asked at the house's middle.
+   gets grey stone. A village on a slope across the line has both looks. Ground is the mean of the terrain samples along the first outer ring, including its closing point.
 3. **Three floors make a block of flats.** Mapbox has most buildings as plain `building`, so an office, a clinic or a tall house of 9.5 m gets balconies, awnings and cars.
 4. **40 m make a tower of glass**, whatever it is: a silo or a chimney with a building's outline too. Landmarks with a model of our own are left out before, by `3d/models.js`.
 5. **A shed needs the right kind or the right land.** A supermarket or a farm hall outside Mapbox's industrial land looks like a big white house with a flat roof; a house
@@ -145,18 +144,36 @@ and [a small street in the Arab quarter](https://commons.wikimedia.org/wiki/File
 
 ## Tests
 
-Six in `tests/cyprus-3d/test.js`, named "districts:": each rule with one made-up block, the order of the rules and the edge between two looks (499.9 and 500 m, 40 and 40.01 m,
+Six original tests in `tests/cyprus-3d/test.js`, named "districts:": each rule with one made-up block, the order of the rules and the edge between two looks (499.9 and 500 m, 40 and 40.01 m,
 9.49 and 9.5 m, and a walk south out of old Nicosia in steps of five metres that crosses the line of the walls once); the same house twice, a little difference from house to house, and the same on both sides of the buffer zone; the buffer zone
 stays plain and empty and the file names nothing; what each look is handed to the map as, and the boxes near the middle; the row says so when its file does not come; the row and the
 card say that the look is a guess, off is as before, and lit windows at night are as before. No existing test was changed.
 
+## Review on 1 January
+
+Eight regression tests cover zooming back out, reuse of a cached style after a change of land or building type, balconies on low and tall flats, a decoration hit on a 320 px phone at midnight, a visible house with no block hit, terrain readings, an empty exclusion area and a timeout followed by recovery.
+The original card tests called the card directly. On the real map in Limassol, 75 sample points hit houses and none hit the underlying blocks. The click handler now uses the rendered style first. It opened district cards at all four places; other layers still take precedence. Escape closes a district card.
+Zooming back to 14.8 now hides both detailed layers, including after switching another row. The real-map check returned zero hits on both layers. No real-map image was saved in the checkout.
+
+The style remains an approximation: the engine gets roof shapes, not a specified pitch. The ground floor is a dark band, not a void. Columns and cars require at least 9.5 m height and 80 m² of bounding box. Upper-floor balconies no longer skip alternate floors on tall blocks. The exclusion test uses the centre of the bounding box, not the entire footprint. A building straddling a boundary or a projecting detail can cross it.
+
+The review reran `districts-measure.js` after the floor fix. The click-only change followed. Counts include blocks, houses, heaters and details. Times are the two builds printed by that script, not the eight-run medians above.
+
+| Place | Triangles off → on | Build ms off → on |
+|---|---:|---:|
+| Old Nicosia | 474,486 → 436,864 | 895 / 715 → 1,129 / 916 |
+| Limassol | 465,365 → 416,138 | 892 / 640 → 937 / 967 |
+| Kakopetria | 72,744 → 71,641 | 73 / 70 → 109 / 74 |
+| Kyrenia | 339,408 → 301,612 | 308 / 277 → 381 / 315 |
+| Mean triangles | 338,001 → 306,564 | |
+
+Treat these as indicative only. The script reported errors; their details were filtered out. Background tests shared the processor during part of the run, and Nicosia's underlying blocks differed (111,213 off versus 142,767 on). The other three pairs had equal block counts. The target of no slowdown remains unmet. Switching the row off is a comparison within the new page, not a separate run of main.
+
 ## Not checked
 
 - A picture's time on a real graphics chip, a laptop or a phone.
-- The card by a click on the real map. The test opens it through `CARDS.districts` and the same code path on the stand-in map.
 - Sheds on Mapbox's industrial land beyond their count in the four views (5, 6, 2 and 10).
 - Famagusta's walls on the real map. The rule is the same as for Nicosia and a made-up house inside them is tested.
-- The triangle counts after the last change for speed (see "The numbers").
 
 ## Decisions for the owner
 

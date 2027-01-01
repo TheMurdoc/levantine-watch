@@ -121,6 +121,7 @@
     if (home && (FLATS.has(type) || p.height >= FLOORS3)) return 'flats';
     return 'plain';
   };
+  const roofRise = (tiles, high) => tiles ? Math.max(0, Math.min(RISE, RIDGE - high)) : 0;
   const look = (id, p, x, y, height, box, industry) => {
     const style = rule(p, x, y, height, industry), high = p.height, part = p.min_height > 0, home = HOMES.has(p.type ?? 'building'), K = KINDS[style];
     if (!style) return {style, tiles: false, windows: false, open: false, home: false, rise: 0, props: {look: 'bare', roof: 'flat', wall: BARE.wall, top: BARE.top}};
@@ -132,7 +133,7 @@
     const wall = pick(K.wall, id, 1), top = style === 'shed' ? shade(wall, .1) : pick(tiles ? K.tile : K.flat, id, 2);
     /* The map has most village houses 3 m high, and a tiled roof that must fit into 3 m leaves no wall to see. So the roof of a low house is drawn on top of its walls:
        its ridge comes to RIDGE metres, at most RISE metres above what the map says. The card says so. Nothing is added to a flat roof or to a house of two floors. */
-    const rise = tiles ? Math.max(0, Math.min(RISE, RIDGE - high)) : 0;
+    const rise = roofRise(tiles, high);
     const props = {look: style, roof, wall, top};
     if (K.pane) props.pane = pick(K.pane, id, 3);
     return {style, tiles, windows: style !== 'shed', open, home: home || style === 'shed', rise, props};      // `home`: something may stand on its walls. Not on a church or a school
@@ -246,6 +247,15 @@
     document.addEventListener('speed-changed', () => { stale = true; housesSoon(); });
     map.on('click', e => {                                  // after the page's own and everybody else's: a click that found nothing else finds the house
       if (!on || !ground || !$('#card').hidden || !map.getLayer('blocks') || map.getZoom() < HOUSES.from) return;
+      // The rendered house can completely cover its block. Use the style actually drawn,
+      // not a second classification of a possibly clipped outline on the tile edge.
+      const house = map.queryRenderedFeatures(e.point, {layers: ['houses']}).find(f => f.properties.look);
+      if (house) {
+        const {look, high, tiles, to} = house.properties;
+        if (look === 'bare') return;
+        const rise = roofRise(tiles, high), height = to > 1 && map.queryTerrainElevation(e.lngLat) != null ? to - high - rise : null;
+        return CARDS.districts({p: {height: high}, style: look, height, rise});
+      }
       const f = map.queryRenderedFeatures(e.point, {layers: ['blocks']})[0]; if (!f) return;
       let w = 180, s = 90, ee = -180, n = -90; for (const [ring] of f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates) for (const [x, y] of ring) { if (x < w) w = x; if (x > ee) ee = x; if (y < s) s = y; if (y > n) n = y; }
       const x = (w + ee) / 2, y = (s + n) / 2, mid = map.getCenter(), land = HOUSES.district(mid);

@@ -163,7 +163,7 @@ the streets. Everything on top is ours.
   - The block of flats stays whole behind its dark ground floor, because the layer `blocks` stands inside every house and would fill a gap.
   - The map has most village houses 3 m high, and a tiled roof that must fit into 3 m leaves no wall to see. So the tiled roof of a house under 5.2 m is drawn on top of its walls, at most 2.2 m
     above what the map says (`rise`). The card of such a house says so. Flat roofs and houses of two floors are as high as the map says.
-  - A click that finds nothing else finds the house (through the layer `blocks`): the card names the rule, says what is real (place, outline, height) and what is guessed (everything else).
+  - A click that finds nothing else checks the rendered house first, then `blocks` if it finds no house. The card names the rule and separates the map's outline and height from the guessed appearance.
 - The countryside (M9): `3d/nature.js`, three rows, all on from the start. `docs/cyprus-3d/nature-report.md` has the numbers and what is guessed. The tests are named "nature:", and
   `tests/cyprus-3d/nature-test.py` runs `tools/nature.py` on a made-up island.
   - "Woods and orchards", from zoom 14.5: the page reads `landuse` of Mapbox Streets v8 in sight (`class` wood, `type` orchard or vineyard), in memory only, and draws up to 4,000 trees

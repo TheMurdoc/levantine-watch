@@ -2628,6 +2628,19 @@ T('districts: review a decoration click at midnight on a narrow phone', {size:{w
   assert.deepEqual(r, ['night',true,false]); assert.match(await cardText(page), /guess from the place/);
   await page.keyboard.press('Escape'); assert.equal(await cardText(page), null);
 });
+T('districts: review visible houses open even when blocks have no hits', {}, async page => {
+  await districtsAt(page, AT_LIMASSOL);
+  const cards = await page.evaluate(([x,y]) => {
+    const point = map.project([x,y]);
+    return ['plain','bare'].map(look => {
+      const f = {id: 99, layer:{id:'houses'}, properties:{source_id:99, high:3, tiles:look==='plain', to:25.2, look},geometry:{type:'Polygon',coordinates:[[[x,y],[x+.0002,y],[x+.0002,y+.0002],[x,y]]]}};
+      map.queryRenderedFeatures = (_,q) => q.layers.includes('houses') ? [f] : [];
+      map.fire('click',{point,lngLat:map.unproject(point)});
+      return $('#card').hidden ? null : $('#card').innerText;
+    });
+  }, AT_LIMASSOL);
+  assert.match(cards[0], /House of the plain[\s\S]*2\.2 m more/); assert.equal(cards[1], null);
+});
 T('districts: review card follows the ground used for the roof and never invents zero', {}, async page => {
   await districtsAt(page, AT_KAKOPETRIA);
   const cards = await page.evaluate(([x,y]) => {
