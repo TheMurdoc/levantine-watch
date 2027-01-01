@@ -18,7 +18,7 @@ the streets. Everything on top is ours.
 | – | Five layers that change every day: the rain radar of the last two hours, snow on Troodos on the last clear day, each dam's lake at the level of its last reading, the earthquakes of 30 days, the bikes at each nextbike station | works (M13) |
 | Bus arrival times | Buses of all seven operators by GPS, by timetable where no bus explains a trip. How late a bus is, and when it should be at a stop, where the page can tell which trip it drives; else the departures by timetable | works |
 | An audio tour with 15 stops | 91 landmarks with a pin and a short text, three tours of the island with 11 stops each and a walk through old Nicosia with 12, read aloud on request | works |
-| – | Woods and orchards, wind turbines, lighthouses | M9 |
+| – | The countryside, three rows: small trees where the map shows woods, orchards and vineyards (drawn, and the row says so), 92 wind turbines that face the wind of the nearest weather place and turn as fast as it says, 13 lighthouses that are lit at dusk and at night in their own rhythm | works (M9) |
 | – | Life on the island, one layer that says "drawn, not observed": a solar water heater on most flat roofs, pools that glow at night, rows of umbrellas on the sandy beaches near hotels from May to October, palms by the sea, boats at the piers of the marinas, the salt lake of Larnaca as water or as salt by the month, flamingos on it in winter | works (M14) |
 | – | 137 landmarks and two rings of city walls as models of our own, built in Blender: ten from the first round, twelve in Nicosia and along the south coast from M6 (`models-report.md`), four from L0 with the kinds of building in `tools/landmarks/kinds.py` (`landmarks-L0-report.md`), sixteen in the south of old Nicosia from L1 (`landmarks-L1-report.md`), fourteen in its north from L2 (`landmarks-L2-report.md`), sixteen more there from L3: inns, houses, offices and the market (`landmarks-L3-report.md`), twenty in Limassol from L4: the library of the university and nineteen towers of 54 to 170 m, built floor by floor with `stack()` (`landmarks-L4-report.md`), nine in the north from L5: the castles of Saint Hilarion, Buffavento and Kantara, each in four or five pieces that stand on the rock where they are, Bellapais Abbey and five churches and monasteries (`landmarks-L5-report.md`), fourteen in the districts of Larnaca and Famagusta from L6: two watchtowers, two churches of Agios Sozomenos, and in old Famagusta the Venetian palace and nine churches, most of them ruins (`landmarks-L6-report.md`), sixteen in the ancient cities from L7: the gymnasium, theatre, stadium, agora and two basilicas of Salamis, five buildings of Kourion, the theatre and the basilica of Soloi, and in Paphos Tomb 3 of the Tombs of the Kings, Saranta Kolones and the odeon; each city has one stone of its own (`landmarks-L7-report.md`), six from L9, what else the Franks left: the Royal Chapel of Pyrga, the manors of Kouklia and Potamia, Panagia Stazousa, the ruin of Agia Aikaterini at Potamia and the medieval baths of Paphos (`landmarks-L9-report.md`). The page is ready for about 150 | works |
 | – | A ride along with a bus or a ship, in three views | works |
@@ -142,6 +142,30 @@ the streets. Everything on top is ours.
     OpenStreetMap) and what is drawn. `LAYERS.life.list()` says what is drawn now, `LAYERS.life.last` what the last look cost, `LAYERS.life.still = true` stops the flamingos for a picture.
   - With `SPEED.share` at a half or a quarter, every second or fourth heater, umbrella, tree, flamingo and boat is drawn, always the same ones. `docs/cyprus-3d/life-report.md` has the numbers and
     what is guessed. The tests are named "life:", and `tests/cyprus-3d/life-test.py` runs `tools/life.py` on a made-up island.
+- The countryside (M9): `3d/nature.js`, three rows, all on from the start. `docs/cyprus-3d/nature-report.md` has the numbers and what is guessed. The tests are named "nature:", and
+  `tests/cyprus-3d/nature-test.py` runs `tools/nature.py` on a made-up island.
+  - "Woods and orchards", from zoom 14.5: the page reads `landuse` of Mapbox Streets v8 in sight (`class` wood, `type` orchard or vineyard), in memory only, and draws up to 4,000 trees
+    (1,000 on a phone, times `SPEED.share`), the nearest to the middle of the map. A tree stands on a crossing of a net that lies over the whole island: 11 m for woods, 8 m for orchards,
+    rows 5 m apart with a vine every 2.5 m for vineyards; the rows of a field run one of eight ways, by the field's number. From afar every second, fourth or eighth crossing of the same
+    net has its tree, so a tree never moves and a tree that stands from afar stands from near. Pines above 450 m, pines and round trees below, round trees in orchards, short green rows
+    in vineyards. None on a road or a railway, within 5 m of a building, or in a block of 100 m with eight buildings or more (there the basemap has a few trees of its own). They are
+    drawn larger than life, 2.3 times at zoom 14.5 and 1.1 times from 17.5. Trees have no card; the row says "trees drawn where the map shows woods and fields".
+    The work is one function with pauses, done in pieces of 4 ms like the houses. `LAYERS.woods.list()` says what is drawn, `.last` what the last look and the last picture cost,
+    `.look()` looks at once (for the tests).
+  - "Wind turbines": `3d/turbines.json` (OpenStreetMap, `tools/nature.py`). A dot at every zoom, and from zoom 11.5 the model `3d/models/turbine.glb` (Blender, `tools/turbine.py`: mast,
+    head and rotor are nodes of their own) for the nearest 48 (16 on a phone), in a source of the type `model`. `orientation` turns the whole turbine to where the wind comes from,
+    `nodeOverrides: {rotor: {orientation: [0, 0, degrees]}}` turns the rotor. The wind is that of the nearest place of the layer "Weather" that has one: a station's reading, a model's
+    value, or the forecast of the hour on the slider. Under 6 knots and above 49 a rotor stands; between, it turns 6 to 15 times a minute (15 from 23 knots): our estimate, and the
+    card says so. While a rotor that turns is in sight the map draws again and again, at most half of the time; with reduced motion nothing turns.
+    `LAYERS.turbines.still = true` stops them for a picture, `.list()` says which stand and how fast they turn.
+  - "Lighthouses": `3d/lighthouses.json`. When the light of the map is dusk or night each is lit: a small glow that always faces the eye, in the colour and the rhythm that
+    OpenStreetMap gives (`s`: seconds lit, dark, lit, dark ...), steady without one and with reduced motion. A light that changes asks for one picture at that moment, and only if it is
+    in sight. Where OpenStreetMap has a point, a white tower is drawn (and the card says that it is drawn); where it has an outline, the basemap's building stands; at Paphos the
+    light sits on our own model. `LAYERS.lighthouses.clock` is the clock of the rhythms (a test sets another), `.list(time)` says which are lit.
+  - Nothing military: a lighthouse or a turbine on military land has `bare` in its file and no name, number or link. The page shows the light or the turbine, and no dot, no card and
+    no line in the search.
+  - Trees, towers and lights are one mesh of four small shapes and a square in a layer of our own (`type: 'custom'`, `nature`): five orders to the graphics chip at most. While
+    "Woods and orchards" and "Lighthouses" are both off the layer is hidden.
 - Smooth: `3d/speed.js`, see "Smooth" below. What is decided when the map is made is in `SPARE` in the page: no smoothing of edges where pixels are small or the quality is low,
   and on a phone 8 unseen tiles of each kind instead of about 30.
 - The address keeps the view: `#zoom/latitude/longitude/bearing/pitch`.
