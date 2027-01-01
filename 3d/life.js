@@ -58,20 +58,46 @@
 
   /* ---------- the roofs ---------- */
   /* Bare ground: military land, industry, quarries, airfields, cemeteries, and the file does not say which. No heater there, or within EDGE metres of it. */
+  /* For a square of a hundredth of a degree: its bare ground, and of each outline only the edges that matter there. One outline of the file has 1,409 corners and lies round
+     all of old Nicosia; to go along all of it for every house took fifty times as long as building the houses. `ray`: the edges that a line from a point in the square
+     eastwards can cross; `close`: the edges that can be within EDGE of such a point. Made when a house in that square is first looked at. */
+  const squares = new Map(), MARGIN = .0004;             // 0.0004 degrees are 36 m from west to east and 44 m from south to north, more than EDGE
+  const square = key => {
+    let list = squares.get(key); if (list) return list;
+    const i = Math.floor(key / 100000), w = i / 100, s = (key - i * 100000) / 100, e = w + .01, n = s + .01;
+    list = (data.cells.get(key) || []).map(b => {
+      const ray = [], close = [], r = b.r;
+      for (let q = 0, p = r.length - 1; q < r.length; p = q++) {
+        if (Math.max(r[p][1], r[q][1]) < s - MARGIN || Math.min(r[p][1], r[q][1]) > n + MARGIN || Math.max(r[p][0], r[q][0]) < w - MARGIN) continue;       // north or south of the square, or west of it
+        ray.push(p, q); if (Math.min(r[p][0], r[q][0]) <= e + MARGIN) close.push(p, q);
+      }
+      return {b, ray, close};
+    });
+    squares.set(key, list); return list;
+  };
   const bareAt = (lon, lat) => {
     const kx = Math.cos(lat * Math.PI / 180) / METRE, ky = 1 / METRE, ex = EDGE / kx, ey = EDGE / ky;
-    for (const b of data.cells.get(Math.floor(lon * 100) * 100000 + Math.floor(lat * 100)) || []) {
+    for (const {b, ray, close} of square(Math.floor(lon * 100) * 100000 + Math.floor(lat * 100))) {
       if (lon < b.box[0] - ex || lon > b.box[2] + ex || lat < b.box[1] - ey || lat > b.box[3] + ey) continue;
-      if (inside(lon, lat, b.r)) return true;
-      for (let i = 0, j = b.r.length - 1; i < b.r.length; j = i++) { const ax = (b.r[j][0] - lon) * kx, ay = (b.r[j][1] - lat) * ky, dx = (b.r[i][0] - b.r[j][0]) * kx, dy = (b.r[i][1] - b.r[j][1]) * ky, l2 = dx * dx + dy * dy,
-        t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0; if (Math.hypot(ax + dx * t, ay + dy * t) < EDGE) return true; }
+      const r = b.r; let is = false;
+      for (let k = 0; k < ray.length; k += 2) { const [c, d] = r[ray[k]], [x, y] = r[ray[k + 1]]; if (y > lat !== d > lat && lon < (c - x) * (lat - y) / (d - y) + x) is = !is; }
+      if (is) return true;                               // on it
+      for (let k = 0; k < close.length; k += 2) { const from = r[close[k]], to = r[close[k + 1]], ax = (from[0] - lon) * kx, ay = (from[1] - lat) * ky, dx = (to[0] - from[0]) * kx, dy = (to[1] - from[1]) * ky, l2 = dx * dx + dy * dy,
+        t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0; if (Math.hypot(ax + dx * t, ay + dy * t) < EDGE) return true; }      // or within EDGE of its edge
     }
     return false;
   };
   /* Does a landmark of ours stand here? One with a model: its outline. One with a pin only: the pin. */
+  const boxes = new WeakMap();                          // the box round a model's outline, found once: in old Nicosia forty landmarks stand within 400 m of every house
+  const boxed = m => { let b = boxes.get(m); if (!b) { b = [180, 90, -180, -90]; for (const r of m.hide) for (const [x, y] of r) { if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y; } boxes.set(m, b); } return b; };
   const landmark = (w, s, e, n, parts) => {
-    for (const m of LAYERS.models?.items || []) if (m.hide && Math.abs(m.lon - (w + e) / 2) < .004 && Math.abs(m.lat - (s + n) / 2) < .004 &&
-      (m.hide.some(r => inside((w + e) / 2, (s + n) / 2, r)) || parts.some(r => inside(m.lon, m.lat, r)) || m.hide.some(r => r.some(([x, y]) => parts.some(p => inside(x, y, p)))))) return true;
+    const cx = (w + e) / 2, cy = (s + n) / 2;
+    for (const m of LAYERS.models?.items || []) {
+      if (!m.hide || Math.abs(m.lon - cx) >= .004 || Math.abs(m.lat - cy) >= .004) continue;
+      if (m.lon > w && m.lon < e && m.lat > s && m.lat < n && parts.some(r => inside(m.lon, m.lat, r))) return true;      // its pin is on this house
+      const b = boxed(m); if (b[0] > e || b[2] < w || b[1] > n || b[3] < s) continue;       // the two do not even come near each other: the rule for nearly every pair
+      if (m.hide.some(r => inside(cx, cy, r)) || m.hide.some(r => r.some(([x, y]) => x >= w && x <= e && y >= s && y <= n && parts.some(p => inside(x, y, p))))) return true;
+    }
     for (const p of LAYERS.landmarks?.items || []) if (p.lon > w && p.lon < e && p.lat > s && p.lat < n && parts.some(r => inside(p.lon, p.lat, r))) return true;
     return false;
   };
@@ -99,7 +125,9 @@
   HOUSES.roofs = () => {
     if (!L.on || !data) return null;
     const list = [];
-    return {add(id, p, parts, top, tiles) { for (const h of roof(id, p, parts, top, tiles)) list.push(h); }, done() { heaters = list; version++; soon(0); }};
+    // The same houses again give the same heaters: then nothing is built anew and no picture is asked for
+    const sum = l => l.length + ' ' + l.reduce((a, h) => a + h.lon + h.lat + h.z / 1e4, 0).toFixed(7);
+    return {add(id, p, parts, top, tiles) { for (const h of roof(id, p, parts, top, tiles)) list.push(h); }, done() { if (sum(list) === sum(heaters)) return; heaters = list; version++; soon(0); }};
   };
 
   /* ---------- the flamingos: a few hundred in groups on the large lake, always the same ---------- */
