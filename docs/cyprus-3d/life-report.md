@@ -121,6 +121,17 @@ See "Decisions".
 - `tests/cyprus-3d/test.js`, eight tests named "life:": the same roof twice (also in another order, from another place and in two pieces); summer and winter; off, far away or hidden means that
   nothing runs and the file is not asked for; reduced motion; rest in summer; the cards; both looks, the credit, fewer when slow, the glow; a broken file.
 
+### The whole run did not pass
+
+`bash tests/cyprus-3d/run.sh`, once, alone on the machine, 48 minutes: **188 of 190 passed**, all eight "life:" tests among them. Two failed, and `run.sh` stopped there:
+- "forecast: "Now", the left end, a time of day and closing all bring the measured values, the chosen light and the rain of now back": `page.waitForFunction: Timeout 6000ms exceeded`.
+  Alone, twice: `1 of 1 passed`. It had failed in the same way in a run before my last changes.
+- "shared bikes: off until switched on; a station shows as many small bikes as stand there, up to eight; the card has the number": the click on the station opened no card (`'' == '× | Old Port | …'`).
+  Alone, twice: `1 of 1 passed`. Three at once: one of three failed with this layer on, and two of three with this layer switched off in the code. So it fails when the machine
+  is busy, with or without this layer; the suite runs two tests at a time.
+
+I changed neither test. There was no time for a second whole run. `collector/tests/test_cyprus3d.py`, which `run.sh` did not reach: `test_cyprus3d: ok`.
+
 ## Decisions for the owner
 
 1. **Pictures.** The report's pictures show the stand-in map, because a screenshot of Mapbox's map in the repository is against AGENTS.md. If you read the rule differently, `look.js` makes the real ones.
