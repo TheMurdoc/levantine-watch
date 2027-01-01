@@ -42,6 +42,18 @@
   const NIGHT = {day: [0, 0], dawn: [.45, .05], dusk: [.9, .14], night: [1, .3]};
   const lightOf = flood => ['match', ['get', 'what'], ['curtain', 'ruin', 'tower'], flood, 0];       // the town walls stay as they were
   const later = () => { clearTimeout(timer); timer = setTimeout(() => place(false), PAUSE); };
+  /* Hands a list of models to the map, in the light of this hour. `placed` and `lit` remember what was handed over, and in which light */
+  let lit = '';
+  const hand = (source, list) => {
+    const [glow, flood] = NIGHT[preset()];
+    placed = list.map(m => m.id).sort() + preset(); lit = preset();
+    if (map.getLayer('models-wall')) map.setPaintProperty('models-wall', 'fill-extrusion-emissive-strength', lightOf(flood));       // the walls of a castle stand in the same light as its rooms
+    // A castle on a rock is several files, because one stiff model cannot follow the ground: its own file stands at `stand` (or at `at`, where its pin is), and each of
+    // its `pieces` at a place of its own, on the ground that the map has there. A piece comes and goes with its landmark; its key has a + in it, which no id has
+    const file = (id, at) => ({uri: here(`models/${id}.glb`), position: at, orientation: [0, 0, 0],
+      materialOverrides: {window: {'model-color': '#ffcf87', 'model-color-mix-intensity': glow ? 1 : 0, 'model-emissive-strength': glow}, body: {'model-emissive-strength': flood}}});
+    source.setModels(Object.fromEntries(list.flatMap(m => [[m.id, file(m.id, m.stand || m.at)], ...(m.pieces || []).map(p => [m.id + '+' + p.id, file(p.id, p.at)])])));
+  };
   const place = (look = true) => {                   // one step: what is far away goes, and the next handful is asked for. `look`: also look for Mapbox's buildings under the models
     const source = ready && map.getSource('models'); if (!source || !L.items) return;
     const want = wanted(), there = standing(), now = performance.now(), coming = sent.filter(m => !there.has(m.id) && !m.failed);
@@ -53,18 +65,12 @@
     // The handful stands, but the map has not drawn it yet, and the first picture of a model is the expensive one: it goes to the graphics chip then. Without this wait
     // several handfuls pile up between two pictures on a slow computer, and the picture after them takes as long as all of them together
     if (fresh) { fresh = false; drawing = true; map.once('render', () => { drawing = false; later(); }); map.triggerRepaint(); }
-    if (drawing && want.length) return settle(want, there, look);
-    const list = [...want.filter(m => there.has(m.id)), ...want.filter(m => !there.has(m.id)).slice(0, FEW)], key = list.map(m => m.id).sort() + preset();
-    if (key !== placed) {
-      const [lit, flood] = NIGHT[preset()];
-      placed = key; sent = list; sentAt = now; fresh = list.some(m => !there.has(m.id));
-      if (map.getLayer('models-wall')) map.setPaintProperty('models-wall', 'fill-extrusion-emissive-strength', lightOf(flood));       // the walls of a castle stand in the same light as its rooms
-      // A castle on a rock is several files, because one stiff model cannot follow the ground: its own file stands at `stand` (or at `at`, where its pin is), and each of
-      // its `pieces` at a place of its own, on the ground that the map has there. A piece comes and goes with its landmark; its key has a + in it, which no id has
-      const file = (id, at) => ({uri: here(`models/${id}.glb`), position: at, orientation: [0, 0, 0],
-        materialOverrides: {window: {'model-color': '#ffcf87', 'model-color-mix-intensity': lit ? 1 : 0, 'model-emissive-strength': lit}, body: {'model-emissive-strength': flood}}});
-      source.setModels(Object.fromEntries(list.flatMap(m => [[m.id, file(m.id, m.stand || m.at)], ...(m.pieces || []).map(p => [m.id + '+' + p.id, file(p.id, p.at)])])));
+    if (drawing && want.length) {
+      if (sent.length && lit !== preset()) hand(source, sent);       // the light has changed meanwhile: the same models in the new light, at once. Nothing new goes to the graphics chip for that
+      return settle(want, there, look);
     }
+    const list = [...want.filter(m => there.has(m.id)), ...want.filter(m => !there.has(m.id)).slice(0, FEW)], key = list.map(m => m.id).sort() + preset();
+    if (key !== placed) { sent = list; sentAt = now; fresh = list.some(m => !there.has(m.id)); hand(source, list); }
     if (list.some(m => !there.has(m.id))) later();
     settle(want, standing(), look);
   };

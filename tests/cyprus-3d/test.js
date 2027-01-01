@@ -728,6 +728,19 @@ T('landmarks: a model is loaded only when the map comes near, stands in its plac
   await page.click(MODELS); await there(wide); assert.deepEqual(await standing(page), wide);
   await jump(page, {center: [33.36, 35.1], zoom: 9}); await until(page, () => !Object.keys(window.sent.models).length); assert.equal(await page.evaluate(() => Object.keys(sent.models).length), 0, 'from afar there is none');
 });
+// Found by task M14: the test above asks for the lit windows at once. When the models had only just come, the page was waiting for the map's next picture before handing over
+// anything, the new light too, and in a busy test browser that picture takes seconds. The page now hands the same models over in the new light at once
+T('landmarks: a change of light reaches the models at once, also while the map has not yet drawn the ones that have just come', {}, async page => {
+  await spy(page); const near = around(PLACE.kolossi, 16.5), there = ids => page.waitForFunction(ids => JSON.stringify(LAYERS.models.standing().sort()) === ids, JSON.stringify(ids), {timeout: 30000}).catch(() => {});
+  await jump(page, {center: PLACE.kolossi, zoom: 16.5}); await there(near);
+  for (let i = 0; i < 3; i++) {      // off and on again: the models come once more. The page itself watches for the moment when they stand, and changes the light in that moment
+    await page.click(MODELS); await until(page, () => !Object.keys(window.sent.models).length && !LAYERS.models.standing().length); await page.evaluate(() => light('day'));
+    const watching = page.evaluate(ids => new Promise(done => { const end = setTimeout(() => { clearInterval(watch); done('the models never stood'); }, 30000);
+      const watch = setInterval(() => { if (JSON.stringify(LAYERS.models.standing().sort()) !== ids) return; clearInterval(watch); clearTimeout(end);
+        document.dispatchEvent(new Event('speed-changed')); light('night'); done(sent.models.kolossi.materialOverrides.window['model-emissive-strength']); }, 1); }), JSON.stringify(near));
+    await page.click(MODELS); assert.equal(await watching, 1, 'the windows stayed dark until the map\'s next picture');
+  }
+});
 T('landmarks: a castle on a rock stands in pieces, each at its own place, and its walls lie on the ground', {}, async page => {
   // rules for any landmark in pieces: its own file at `stand`, each piece at its own place and loaded with it, and no piece counted as a landmark
   const many = REAL.filter(m => m.pieces); assert(many.length >= 3, 'landmarks in pieces: ' + many.length);
