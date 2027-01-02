@@ -405,10 +405,10 @@
     const open = focus => {
       box.hidden = false; document.body.classList.add('journeying'); pull(false); for (const b of [opener, second]) b.ariaExpanded = 'true';
       if (phone()) { $('#card').hidden = true; if (!$('#side').classList.contains('closed')) $('#fold').click(); }
-      times(); showLayers(); draw(); if (focus) (state.from ? state.to ? shut : ends.to.input : ends.from.input).focus({preventScroll: true});
+      times(); put(); draw(); if (focus) (state.from ? state.to ? shut : ends.to.input : ends.from.input).focus({preventScroll: true});
       if (state.from && state.to) find(); else { say('Choose where the journey starts and where it ends: by name, with a click on the map, or where you are.'); address(); }
     };
-    const close = () => { const held = box.contains(document.activeElement); pick(null); box.hidden = true; document.body.classList.remove('journeying'); for (const b of [opener, second]) b.ariaExpanded = 'false'; showLayers(); draw(); address(); if (held) (phone() ? opener : second).focus(); };
+    const close = () => { const held = box.contains(document.activeElement); pick(null); box.hidden = true; document.body.classList.remove('journeying'); for (const b of [opener, second]) b.ariaExpanded = 'false'; take(); address(); if (held) (phone() ? opener : second).focus(); };
     const times = () => { const ms = state.when ?? J.now(), [d, t] = stamp(ms).split('T'); now.ariaPressed = String(state.when == null); if (document.activeElement !== dayIn) dayIn.value = d; if (document.activeElement !== timeIn) timeIn.value = t; };
     for (const input of [dayIn, timeIn]) input.onchange = () => { const ms = unstamp(`${dayIn.value}T${timeIn.value}`); if (ms == null) return; state.when = ms; now.ariaPressed = 'false'; find(); };
 
@@ -531,7 +531,23 @@
     };
 
     /* ---------- the journey on the map: each line in its colour, walks dotted ---------- */
-    const showLayers = () => { if (map && ready) for (const id of ['journey-case', 'journey-bus', 'journey-walk', 'journey-stops', 'journey-names']) map.getLayer(id) && map.setLayoutProperty(id, 'visibility', box.hidden ? 'none' : 'visible'); };
+    /* The map gets the journey's layers and sources when the panel opens and loses them when it closes: a closed panel costs the map nothing, not even an empty layer
+       in each picture. `kit` is what the page hands to every feature at each new style (see EXTRAS). */
+    let kit = null;
+    const LINES = ['journey-case', 'journey-bus', 'journey-walk', 'journey-stops', 'journey-names'], SOURCES = ['journey', 'journey-ends'];
+    const put = () => {
+      if (!kit || !map || !ready || box.hidden) return; const [add, css] = kit;
+      for (const id of SOURCES) map.getSource(id) || map.addSource(id, {type: 'geojson', data: collection([]), ...(id === 'journey' ? {attribution: CREDIT} : {})});      // the credit shows while the panel is open
+      const ride = ['==', ['get', 'kind'], 'bus'], wide = n => ['interpolate', ['linear'], ['zoom'], 8, n * .6, 15, n];
+      add({id: 'journey-case', type: 'line', source: 'journey', filter: ride, layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': css('--ink'), 'line-width': wide(9), 'line-emissive-strength': 1}});
+      add({id: 'journey-bus', type: 'line', source: 'journey', filter: ride, layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': ['get', 'c'], 'line-width': wide(5.5), 'line-emissive-strength': 1}});
+      add({id: 'journey-walk', type: 'line', source: 'journey', filter: ['==', ['get', 'kind'], 'walk'], layout: {'line-cap': 'round'}, paint: {'line-color': css('--ink'), 'line-width': wide(5), 'line-dasharray': [0, 1.8], 'line-emissive-strength': 1}});
+      add({id: 'journey-stops', type: 'circle', source: 'journey-ends', paint: {'circle-radius': ['case', ['has', 'end'], 8, 5.5], 'circle-color': ['case', ['has', 'end'], css('--accent'), css('--ink')], 'circle-stroke-color': css('--bg'), 'circle-stroke-width': 2, 'circle-emissive-strength': 1}});
+      add({id: 'journey-names', slot: null, type: 'symbol', source: 'journey-ends', layout: {'text-field': ['get', 'name'], 'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'], 'text-size': 12.5, 'text-offset': [0, 1], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 10},
+        paint: {'text-color': css('--ink'), 'text-halo-color': css('--bg'), 'text-halo-width': 1.4, 'text-emissive-strength': 1}});
+      for (const id of LINES) map.setLayoutProperty(id, 'visibility', 'visible');      // said, not only meant: a test and the console can ask
+    };
+    const take = () => { if (!map || !ready) return; try { for (const id of LINES) map.getLayer(id) && map.removeLayer(id); for (const id of SOURCES) map.getSource(id) && map.removeSource(id); } catch { /* a style on its way out has them no more */ } };
     const draw = fit => {
       if (!map || !ready || !map.getSource('journey')) return;
       const w = !box.hidden && state.answer?.ways[state.open], lines = [], spots = [];
@@ -549,17 +565,7 @@
       stopTour(); go(-1); map.setPadding({left: 0, right: 0, top: 0, bottom: 0});
       map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], {padding: {left, right, top, bottom}, maxZoom: 16, pitch: 0, bearing: 0, duration: calm ? 0 : 2500, essential: true});
     };
-    EXTRAS.push((add, css) => {
-      for (const id of ['journey', 'journey-ends']) map.getSource(id) || map.addSource(id, {type: 'geojson', data: collection([]), ...(id === 'journey' ? {attribution: CREDIT} : {})});      // the credit shows while a journey is drawn
-      const ride = ['==', ['get', 'kind'], 'bus'], wide = n => ['interpolate', ['linear'], ['zoom'], 8, n * .6, 15, n];
-      add({id: 'journey-case', type: 'line', source: 'journey', filter: ride, layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': css('--ink'), 'line-width': wide(9), 'line-emissive-strength': 1}});
-      add({id: 'journey-bus', type: 'line', source: 'journey', filter: ride, layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': ['get', 'c'], 'line-width': wide(5.5), 'line-emissive-strength': 1}});
-      add({id: 'journey-walk', type: 'line', source: 'journey', filter: ['==', ['get', 'kind'], 'walk'], layout: {'line-cap': 'round'}, paint: {'line-color': css('--ink'), 'line-width': wide(5), 'line-dasharray': [0, 1.8], 'line-emissive-strength': 1}});
-      add({id: 'journey-stops', type: 'circle', source: 'journey-ends', paint: {'circle-radius': ['case', ['has', 'end'], 8, 5.5], 'circle-color': ['case', ['has', 'end'], css('--accent'), css('--ink')], 'circle-stroke-color': css('--bg'), 'circle-stroke-width': 2, 'circle-emissive-strength': 1}});
-      add({id: 'journey-names', slot: null, type: 'symbol', source: 'journey-ends', layout: {'text-field': ['get', 'name'], 'text-font': ['DIN Pro Medium', 'Arial Unicode MS Regular'], 'text-size': 12.5, 'text-offset': [0, 1], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 10},
-        paint: {'text-color': css('--ink'), 'text-halo-color': css('--bg'), 'text-halo-width': 1.4, 'text-emissive-strength': 1}});
-      showLayers(); draw();
-    });
+    EXTRAS.push((add, css) => { kit = [add, css]; put(); draw(); });
 
     /* ---------- "Ride along" with the first bus, while it is on the road: the bus that reports by GPS if the page knows which trip it drives, else the one of the timetable ---------- */
     const rideWith = async leg => {

@@ -35,6 +35,15 @@ files must come over the network (2.5 to 7 seconds in three runs of the test bro
 Only if that finds no way at all, the operators that can link the two through up to four lines. So a faster way through a third operator's
 area can be missed when the first step already finds a way. I found no such case in the 15 pairs.
 
+## What a closed panel costs the map
+Nothing, since 2 January 2027. The first version kept its five layers and two sources on the map all the time, empty and hidden. In the test
+browser, which draws in software, that was measurable: at street level in Nicosia it drew 16.8 pictures in 8 seconds on average (11 runs),
+against 19.2 without the journey script (11 runs). Now the layers and sources are added when the panel opens and removed when it closes:
+18.8 on average, 20.5 in the middle of 6 runs, against 20 for the page without the script in the same rounds. The numbers are noisy; one run
+of the six was much slower than the rest. It mattered because two older tests measure the clock (the forecast that plays, and the cars that
+must have moved after 2.5 seconds) and fail when a picture takes too long. They still fail now and then on this machine without the journey
+script at all: the forecast test failed 1 time in 8 with the script and 1 time in 8 without it.
+
 ## Ten real journeys, each checked against the operator's own timetable
 What the page finds first for each pair, after 08:00 on Monday 11 January 2027. "Checked" means I read the departure on the operator's own
 page or in the operator's own timetable service on 1 January 2027 and compared it by hand.

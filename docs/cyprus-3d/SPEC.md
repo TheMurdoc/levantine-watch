@@ -117,6 +117,7 @@ the streets. Everything on top is ours.
   of lines can reach), and answers with up to three ways. The rules are in `RULES` at the top of the file and the panel prints them from there: up to three changes, 1 km on foot at the ends,
   400 m between two stops, a walk is the straight line times 1.3 at 4.5 km/h, two minutes for a change. Delays come from `LAYERS.buses.delay`, only while the Buses layer is on; "Leave now"
   switches it on. "Where I am" asks the browser when it is pressed and is kept nowhere: the address says `me`, never the place. The address keeps the rest (`?from=lat,lon,name&to=…&at=…&way=1`).
+  Its five layers and two sources are on the map only while the panel is open: an empty layer is not free in a browser that draws in software, and the timed tests felt it.
   `LAYERS.buses.journey` has `now` (its clock), `ways()` (the last answer) and `rules`. `SEARCH.find(text)` of `3d/search.js` finds the places, `LAYERS.buses.ride(bus)` of `3d/ride.js` starts
   "Ride along". Tests: `tests/cyprus-3d/journey-test.js` (the search alone, with the made-up net of `journey-net.js`) and the tests named "journey" in `test.js`.
   `tests/cyprus-3d/journey-measure.js` runs real pairs on the real timetables. `docs/cyprus-3d/journeys-report.md` has the numbers, ten checked journeys and what is simplified.

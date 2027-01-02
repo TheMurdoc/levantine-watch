@@ -2804,6 +2804,7 @@ const AT_A = '35.10000%2C33.30000%2CAlpha', AT_E = '35.05000%2C33.50000%2CEpsilo
 T('journey: nothing is asked before it is opened; From by name, To by a click on the map; the best three say when they leave and arrive, the changes and the minutes on foot', {calm: true, files: JOURNEY}, async (page, log) => {
   assert.deepEqual(log.asked.filter(u => u.includes('/buses/')), []); assert.equal(log.asked.filter(u => u.endsWith('3d/journey.js')).length, 1, 'the worker is not started with the page');
   await journeyClock(page, '2027-03-01T07:40:00+02:00'); assert.equal(await page.isVisible('#journey'), false);
+  assert.deepEqual(await page.evaluate(() => [map.getStyle().layers.filter(l => l.id.startsWith('journey')).length, Object.keys(map.getStyle().sources).filter(k => k.startsWith('journey')).length]), [0, 0], 'before it is opened the map has no layer and no source of the journey: a closed panel costs no picture anything');
   await page.click('#journey-open'); assert.equal(await page.isVisible('#journey'), true); assert.equal(await page.evaluate(() => document.activeElement.id), 'journey-from');
   assert.match(await page.innerText('#journey .said'), /Choose where the journey starts and where it ends/);
   await page.keyboard.type('alphav'); await page.waitForSelector('#journey-from-found li'); assert.match(await page.innerText('#journey-from-found'), /Alphaville\s+Village · Αλφαβίλ/);
@@ -2859,7 +2860,7 @@ T('journey: a click draws it, each line in its colour and the walk dotted; "Ride
   await page.click('#journey .way >> nth=0'); await page.click('#journey .go'); await page.waitForFunction(() => document.body.classList.contains('riding'), null, {timeout: 15000}).catch(() => {});
   assert.equal(await page.evaluate(() => LAYERS.buses.on), true); assert.match(await page.innerText('#ride'), /Line 1 to Gamma Avenue[\s\S]*next stop Beta Street at 08:05\. By timetable, not GPS/);
   await page.keyboard.press('Escape'); assert.equal(await page.evaluate(() => document.body.classList.contains('riding')), false);
-  await page.click('#journey .shut'); assert.deepEqual(await journeyDrawn(page), []); assert.equal(await page.evaluate(() => map.getLayoutProperty('journey-bus', 'visibility')), 'none');
+  await page.click('#journey .shut'); assert.deepEqual(await page.evaluate(() => [map.getStyle().layers.filter(l => l.id.startsWith('journey')).length, Object.keys(map.getStyle().sources).filter(k => k.startsWith('journey')).length]), [0, 0], 'closed, the journey leaves the map: no layer and no source of it is left');
 });
 T('journey: at a day and time, after midnight, on a Sunday, on a holiday and when the clocks change; when nothing runs any more it says when the first one goes; a timetable that has run out is named', {calm: true, files: JOURNEY, url: `http://page.test/cyprus-3d.html?from=${AT_A}&to=35.10000%2C33.34000%2CGamma`}, async page => {
   const told = async (day, time, wait) => { await page.fill('#journey input[type=date]', day); await page.fill('#journey input[type=time]', time); await page.waitForFunction(w => !LAYERS.buses.journey.ways()?.busy && new RegExp(w).test(document.querySelector('#journey .said').textContent), wait, {timeout: 15000}).catch(() => {});
