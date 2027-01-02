@@ -28,3 +28,10 @@ our guess. `models/turbine.glb` is our own, made in Blender by `tools/turbine.py
 
 The live positions of the buses come from https://cyprusbus.info by Roman Iakimenok, who passes on the operators' GPS feed (National Access Point of Cyprus). The page asks for them while
 its bus layer is on. Nothing of them is stored in this folder. Please keep his name and the link in the map's credits and on the card of a bus.
+
+`tv.json` holds what the TV view (`3d/tv.js`, task M15) shows besides the landmarks, made by `tools/tv.py` on 2 January 2027: the middle line of the UN buffer zone
+(OpenStreetMap, relation 3263909, one request to the Overpass API), and from `places.json` the harbours, the towns, villages and hamlets whose ground lies at 300 m or more, and
+the beaches, capes and harbours from which the sea is open towards the setting sun: © OpenStreetMap contributors, Open Database License 1.0, as above. The heights in `high`
+are from the Copernicus DEM (GLO-90, 2021 release, https://doi.org/10.5270/ESA-c5d3d65), read through Open-Meteo's elevation service (https://open-meteo.com/en/docs/elevation-api):
+Copernicus and Open-Meteo must both be named wherever these heights are used. The page names them under the line of the TV view while it shows a village in the hills.
+Places on or within 400 m of the ground of `districts.json` are not in the file.

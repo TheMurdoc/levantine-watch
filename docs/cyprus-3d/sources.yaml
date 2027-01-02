@@ -24,7 +24,16 @@ sources:
       (apartments, hotel, warehouse, church and so on) and whether its middle lies in `landuse` of the `class` industrial (seen 2027-01-01 in Nicosia and Limassol; the
       layer has no military land), and from the height of the ground (`queryTerrainElevation`). No outline, kind or height is in a file of ours. Mapbox's engine builds
       the houses and the small boxes round them (`building` layers); the measurements of docs/cyprus-3d/districts-report.md count its triangles and keep none of them.
-    read: 2026-12-26
+    films: >-
+      Task M15 (2 January 2027) read the Product Terms again, in the version "Last Updated: December 31, 2026" (the page above links the PDF). Section 1.7, "Print or Video
+      Use": no Licensed Map Content "in any printed or video media except as expressly set forth in this Section"; video media is "video distributed by internet, cable or
+      satellite". Free of charge is only 1.7.1: printed and video media "to promote Customer's Licensed Applications if the Licensed Map Content appears only incidentally
+      in the context of the Licensed Application". More is for sale (1.7.4, "under an active Order"; https://www.mapbox.com/pricing, "Commercial Print or Video Rights":
+      "by contacting Mapbox Sales"). 1.9 (v): not "export, download, cache or store Licensed Map Content". So the TV view of 3d/tv.js has no button that records the map:
+      a film of that view is the map and nothing else. 1.9 (i) asks that the services are queried "only in response to human user queries and human application
+      interactions": the TV view starts with a key or an address that a person chose and then loads tiles by itself for as long as it runs; whether a screen on a wall that
+      nobody watches is still that, is the owner's to decide or to ask (docs/cyprus-3d/tv-report.md).
+    read: 2027-01-02
     seen: 2026-12-26
 
   - name: Open Waters AIS (ships)
@@ -256,6 +265,12 @@ sources:
       land on both sides of it. The file does not say which is which and holds no name, kind or number. One more request during implementation, to find how OpenStreetMap
       draws the buffer zone. The page credits it in the map's own credits at the bottom while the row "Houses by district" is on ("Ground where houses stay plain:
       © OpenStreetMap contributors, ODbL"). The two rings of old walls are those of 3d/models.json (task M6, above). docs/cyprus-3d/districts-report.md.
+      Task M15 (2 January 2027): 3d/tv.json, made by tools/tv.py with one request to Overpass (OpenStreetMap as of 2 January 2027, 03:38 UTC) for relation 3263909,
+      "United Nations Buffer Zone": the middle line of the zone from west to east, 394 points. The TV view (3d/tv.js) uses it for one thing: to show as many places north of
+      it as south of it. The rest of the file comes from 3d/places.json: 27 harbours, 262 towns, villages and hamlets at 300 m or more (heights: Open-Meteo, below), and 97
+      beaches, capes and harbours from which the sea is open towards the sunset. 28 harbours, beaches and capes and 4 hill villages are left out because they lie on or within
+      400 m of the ground of 3d/districts.json, or have no name. One more request during implementation, to find the relation. The names stand in the line of the TV view;
+      the map's own credits name OpenStreetMap.
     note: the address forwards to europe/cyprus/cyprus-latest.osm.pbf. The extract covers the whole island. No key, 38 MB
     read: 2026-12-26
     seen: 2026-12-26  # extract of 25 December 2026: 1,920 places, 560 of them north of 35.23 N
@@ -274,6 +289,11 @@ sources:
       tab is hidden. One round is three requests: `forecast` for the weather places of the page (63 on 31 December 2026: temperature, humidity, precipitation, cloud cover, wind),
       `marine` for 30 points of our own choosing off the coast (wave height, direction and period, water temperature) and `air-quality` for 16 towns (PM10, dust): about 110 calls,
       so a visitor who keeps the slider open all day stays near 5,200. The page credits it in the map's credits, in the slider's line, in the row of the layer and on every card. Nothing is stored.
+      Task M15 (2 January 2027): tools/tv.py asked https://api.open-meteo.com/v1/elevation for the height of the 672 towns, villages and hamlets of 3d/places.json, 100 to a
+      request, and keeps in 3d/tv.json those at 300 m or more. The heights are the Copernicus DEM, GLO-90, 2021 release (https://open-meteo.com/en/docs/elevation-api, read
+      2027-01-02: "All users of Open-Meteo data must provide a clear attribution to the Copernicus program as well as a reference to Open-Meteo"). The page names both under
+      the line of the TV view while it shows a village in the hills, and 3d/CREDITS.md names them. The first try asked all 672 within a minute and was refused (limit: 600
+      calls a minute, a place is a call); the tool now waits 20 seconds between two requests. The page itself never asks this address.
     note: >-
       The hours are full hours in UTC, which are full hours in Cyprus. `precipitation` is the sum of the hour before. The wave model's grid is 1/12 of a degree, and a point on land
       answers with nothing: all 30 points had waves on 30 December 2026, the farthest cell 12 km from its point. PM10 and dust come from the CAMS models, on a grid of 0.1 degrees here.
