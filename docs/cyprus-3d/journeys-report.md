@@ -25,8 +25,8 @@ All times are for leaving after 08:00 on Monday 11 January 2027, on an AMD Ryzen
 | Operators loaded for Nicosia to Paphos | 5 of 7: NPT, EMEL, OSYPA, Intercity, Pame Express. Not LPT, not OSEA |
 | Operators loaded for Larnaca to Agia Napa | 3 of 7: LPT, OSEA, Intercity |
 | Operators loaded for a journey inside Paphos | 2 of 7: OSYPA, Intercity |
-| `3d/journey.js` | 63.6 kB, loaded with the page; the worker starts at the first search |
-| Tests | 13 of the search alone (`journey-test.js`), 12 in a browser (`test.js`, names begin with "journey") |
+| `3d/journey.js` | 64.5 kB, loaded with the page; the worker starts at the first search |
+| Tests | 13 of the search alone (`journey-test.js`), 13 in a browser (`test.js`, names begin with "journey") |
 
 The goal was 300 ms with a warm timetable. It is met with room to spare on this machine. The first search of a visit is slower, because the
 files must come over the network (2.5 to 7 seconds in three runs of the test browser) and be put in order once.
@@ -94,6 +94,9 @@ Nicosia to the Makario Stadium, Nicosia to Troodos Square (first way at 10:39, t
   outside the published timetables. The review also ran the real files on 6 January at 00:01 Cyprus time; this tests the files, not actual operations.
 
 ## What is simplified
+- "Where I am" is cleared when the panel closes. The shared address uses `me`. Because the address also records the centre of the map,
+  automatic framing uses the full walk allowance around a public stop or the other endpoint rather than the exact private point.
+  The view can still reveal the general area of a trip. Manually moving the map changes the shared view as usual.
 - A walk is a straight line times 1.3 at 4.5 km/h. No streets, no hills, no crossings, no UN buffer zone: two stops on two sides of a
   motorway count as near. The limits (1 km, 400 m) are for the walked length, so the straight line is at most 769 m and 308 m.
 - A change needs the walk or 2 minutes, whichever is longer. Nothing is known about a bus that waits for another.

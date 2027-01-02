@@ -408,7 +408,16 @@
       times(); put(); draw(); if (focus) (state.from ? state.to ? shut : ends.to.input : ends.from.input).focus({preventScroll: true});
       if (state.from && state.to) find(); else { say('Choose where the journey starts and where it ends: by name, with a click on the map, or where you are.'); address(); }
     };
-    const close = () => { const held = box.contains(document.activeElement); pick(null); box.hidden = true; document.body.classList.remove('journeying'); for (const b of [opener, second]) b.ariaExpanded = 'false'; take(); address(); if (held) (phone() ? opener : second).focus(); };
+    const close = () => {
+      for (const k of ['from', 'to']) {
+        ends[k].pending = null;
+        if (!state[k]?.me) continue;
+        state[k] = state.sentFrom = state.sentTo = state.answer = null;
+        ends[k].input.value = ''; state.open = wanted = -1; state.busy = false; state.asked++;
+        render();
+      }
+      const held = box.contains(document.activeElement); pick(null); box.hidden = true; document.body.classList.remove('journeying'); for (const b of [opener, second]) b.ariaExpanded = 'false'; take(); address(); if (held) (phone() ? opener : second).focus();
+    };
     const times = () => { const ms = state.when ?? J.now(), [d, t] = stamp(ms).split('T'); now.ariaPressed = String(state.when == null); if (document.activeElement !== dayIn) dayIn.value = d; if (document.activeElement !== timeIn) timeIn.value = t; };
     for (const input of [dayIn, timeIn]) input.onchange = () => { const ms = unstamp(`${dayIn.value}T${timeIn.value}`); if (ms == null) return; state.when = ms; now.ariaPressed = 'false'; find(); };
 
@@ -566,7 +575,16 @@
       }
       map.getSource('journey').setData(collection(lines)); map.getSource('journey-ends').setData(collection(spots));
       if (!fit || !w) return;
-      const all = w.legs.flatMap(l => l.walk ? [[l.a.lon, l.a.lat], [l.b.lon, l.b.lat]] : l.road), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+      // The map writes its centre into the shared hash. Never centre on the midpoint of a private
+      // walk: fit the full walking allowance around its public stop (or the other endpoint) instead.
+      if (w.alone && state.from.me && state.to.me) return;
+      const all = w.legs.flatMap((l, i) => {
+        if (!l.walk) return l.road;
+        const anchor = !i && state.from.me ? l.b : i === w.legs.length - 1 && state.to.me ? l.a : null;
+        if (!anchor) return [[l.a.lon, l.a.lat], [l.b.lon, l.b.lat]];
+        const d = (w.alone ? RULES.alone : RULES.ends) / RULES.spread;
+        return [[anchor.lon - d / MX, anchor.lat - d / MY], [anchor.lon + d / MX, anchor.lat + d / MY]];
+      }), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
       // room for the journey beside the panel, or above the sheet of a phone; never so little that nothing is left of the map
       const side = phone() ? 0 : box.getBoundingClientRect().right, top = phone() ? 120 : 70, left = Math.min(side + 30, innerWidth - 260), right = phone() ? 30 : 70, bottom = Math.max(40, Math.min(phone() ? box.offsetHeight + 60 : 120, innerHeight - top - 140));
       stopTour(); go(-1); map.setPadding({left: 0, right: 0, top: 0, bottom: 0});

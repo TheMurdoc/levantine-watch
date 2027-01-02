@@ -2801,6 +2801,21 @@ const journeyClock = (page, t, road = t) => page.evaluate(([t, road]) => { LAYER
 const ways = async (page, n = 1) => { await page.waitForFunction(n => !document.querySelector('#journey').hidden && LAYERS.buses.journey.ways()?.ways.length >= n && document.querySelectorAll('#journey .way').length >= n, n, {timeout: 15000}).catch(() => {}); return page.evaluate(() => [...document.querySelectorAll('#journey .way')].map(b => b.innerText.replace(/\s+/g, ' '))); };
 const journeyDrawn = page => page.evaluate(() => map.getSource('journey').serialize().data.features.map(f => [f.properties.kind, f.properties.c || '', f.geometry.coordinates.length]));
 const AT_A = '35.10000%2C33.30000%2CAlpha', AT_E = '35.05000%2C33.50000%2CEpsilon';
+T('journey review: the shared map view must not disclose Where I am through the midpoint', {calm:true, files:JOURNEY,
+  url:'http://page.test/cyprus-3d.html?to=35.10112,33.30434,Place&at=2027-03-01T07:40#11/35.1/33.32'}, async page => {
+  const shared = async lon => {
+    await page.evaluate(longitude => { navigator.geolocation.getCurrentPosition = ok => ok({coords:{latitude:35.10112, longitude}}); }, lon);
+    await page.click('#journey .from .me'); await ways(page, 1);
+    await page.click('#journey .way >> nth=0'); await until(page, () => !map.isMoving() && location.search.includes('way=1'));
+    return page.evaluate(() => location.href);
+  };
+  const first = await shared(33.30134);
+  assert.match(first, /from=me/);
+  assert.equal(await shared(33.30734), first, 'two private starts within walking distance must give the same link');
+  await page.click('#journey .shut'); await page.click('#journey-open');
+  assert.equal(await page.inputValue('#journey-from'), '');
+  assert.equal(await page.evaluate(() => LAYERS.buses.journey.ways()), null);
+});
 T('journey review: the last walk ends at the arrival minute in the summary', {calm:true, files:JOURNEY,
   url:'http://page.test/cyprus-3d.html?from=' + AT_A + '&to=35.1,33.303,Destination&at=2027-03-01T07:40&way=1'}, async page => {
   assert.match((await ways(page, 1))[0], /07:40 → 07:45/);
