@@ -2806,7 +2806,13 @@ T('journey review: the shared map view must not disclose Where I am through the 
   const shared = async lon => {
     await page.evaluate(longitude => { navigator.geolocation.getCurrentPosition = ok => ok({coords:{latitude:35.10112, longitude}}); }, lon);
     await page.click('#journey .from .me'); await ways(page, 1);
-    await page.click('#journey .way >> nth=0'); await until(page, () => !map.isMoving() && location.search.includes('way=1'));
+    await page.click('#journey .way >> nth=0');
+    // Mapbox updates the hash asynchronously, even when reduced motion makes fitBounds instant.
+    await page.waitForFunction(() => {
+      const [, lat, lon] = location.hash.split('/').map(Number), c = map.getCenter();
+      return !map.isMoving() && location.search.includes('way=1') && Math.abs(lat - c.lat) < .00001 && Math.abs(lon - c.lng) < .00001;
+    }, null, {timeout:8000});
+    assert.deepEqual(await page.evaluate(() => location.hash.split('/').slice(1, 3).map(Number)), [35.10112, 33.30434]);
     return page.evaluate(() => location.href);
   };
   const first = await shared(33.30134);
