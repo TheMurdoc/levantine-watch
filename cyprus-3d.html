@@ -37,7 +37,8 @@ const nf = (x, digits) => digits == null ? x.toLocaleString(LOCALE) : Number(x.t
 const worded = f => { if (WORDS.ready) f(); else WORDS.waiting.push(f); };
 document.documentElement.lang = LANG;
 {
-  const ask = l => fetch(`3d/i18n/${l}.json`, {cache: 'no-cache', signal: AbortSignal.timeout(20000)})      // asked anew each time (a short question if nothing changed): new scripts never meet old words
+  const ask = l => fetch(`3d/i18n/${l}.json`, {cache: 'no-cache', signal: AbortSignal.timeout(30000)})      // asked anew each time (a short question if nothing changed): new scripts never meet old words.
+    // 30 s, not the 20 s of the data: the page has nothing to show without its words, and a test (districts: review retry) makes every wait of 20 s short
     .then(r => r.ok ? r.json() : Promise.reject(Error(`${l}.json ${r.status}`)));
   Promise.allSettled([ask('en'), LANG === 'en' ? {} : ask(LANG)]).then(([en, own]) => {
     Object.assign(WORDS, {en: en.value || {}, own: own.value || {}, ready: true});
