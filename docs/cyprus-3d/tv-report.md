@@ -197,6 +197,32 @@ and the map's credits were in the picture. The script printed "Mapbox's mark in 
 a graphics chip I expect the short fade, but I did not see it. No flight happened in this run (no next place was within 12 km); flights are covered by a test
 with the stand-in only. No ship came: the credit line shows no credit for ships, so the list of ships was empty in that browser. I did not find out why.
 
+## Reviewer checks, 2 January 2027
+
+The original measurements above are the author's run, not a guarantee. **The separate eight-hour listener check failed in review.** No threshold or assertion
+was changed. With the same stand-in, the following are the readings at hour 1 and hour 8 from `node tests/cyprus-3d/tv-measure.js 8 SPEED START`:
+
+| Speed and start in Cyprus | Shots | Heap, MB | Nodes | Listeners | North / south | Repeats reported |
+|---|---:|---|---|---|---|---:|
+| 120×, 9 March 23:50, before fixes | 87 | 23.2 to 23.7 | 714 to 726 | 261 to 315 | 30 / 29 | 0 |
+| 30×, 9 March 23:50, after fixes | 227 | 23.3 to 24.0 | 716 to 715 | 200 to 302 | 92 / 92 | 0 |
+| 60×, 10 March 02:00, after fixes | 118 | 21.3 to 24.1 | 724 to 714 | 198 to 229 | 43 / 43 | 0 |
+
+All starts were in 2027 (+02:00). On the last run I took extra samples before closing the browser, after the script's final measurement. Listeners went
+from 446 at hour 6 to 198 at hour 7, then 229 at hour 8 and 198 again on five consecutive samples with TV still running. The map's own listener count
+was 81 in each extra sample. This is evidence of temporary activity, not proof that memory stays flat. The script fails if the final listener count is more
+than 20 over hour 1. Its hourly samples can catch a transition. These accelerated runs also shared the computer with other tests and showed fewer shots
+than a wall screen would. Check a long run with real tiles and graphics hardware before relying on it unattended.
+
+Real map, no screenshots saved: `?tv` on a 320 × 568 touch viewport with reduced motion (miniature), and T at 1024 × 700 (satellite). Both showed
+a harbour, with the line clear of the logo and attribution controls, and ended on tap and T respectively. Both loaded 155 landmarks and 27 aircraft.
+Open Waters returned HTTP 200 with an empty feature list, so ship behaviour was checked with fixtures, not a real ride. The 386 entries in the three
+TV place lists all passed the generator's 400 m exclusion check.
+
+The review tests cover stalled and old feeds, a 5,000-character name with literal markup, the height credit during the opening hint, a held shot going
+offline, repeated keydown and starting TV before forecast playback advances from hour zero. TV now counts the time since a ship feed was received,
+skips aircraft identified as carried over in collector status notes, and rejects rain readings or model values aged 90 minutes or more.
+
 ## Decisions for the owner
 
 1. **The film.** Ask Mapbox in writing whether a 30-second film of this view may go on LinkedIn, or buy video rights (section 1.7.4, through Mapbox Sales). With
