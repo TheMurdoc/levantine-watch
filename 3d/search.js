@@ -111,6 +111,15 @@
     note.textContent = !q ? '' : loading && !found.length ? 'Loading the names of places' : [found.length ? `${found.length} found` : 'Nothing found', lost ? 'The names of places could not be loaded.' : ''].filter(Boolean).join('. ');
     note.classList.toggle('quiet', found.length > 0 && !lost);
   }
+  /* For a feature that needs a place by its name (the journeys of 3d/journey.js): what the box would find, as {name, words, lon, lat}. Nothing is opened, and the map does
+     not move. `without` names layers of FINDS that are left out. */
+  SEARCH.find = async (text, most = 6, without = []) => {
+    if (!asked) await load(); while (loading) await new Promise(r => setTimeout(r, 50));
+    const q = fold(text), parts = q.split(' ');
+    return !q ? [] : combined().filter(x => x.place || !without.includes(x.layer)).map(x => ({...x, fit: Math.min(...x.keys.map(k => fit(k, q, parts)))})).filter(x => x.fit < 9)
+      .sort((a, b) => a.fit - b.fit || a.order - b.order || a.name.length - b.name.length || a.name.localeCompare(b.name)).slice(0, most)
+      .map(x => ({name: x.name, words: words(x), lon: x.place ? x.place.c[0] : x.item.lon, lat: x.place ? x.place.c[1] : x.item.lat}));
+  };
   const words = x => x.place ? [KINDS[x.place.k][0], ...Object.values(x.place.n).filter(n => n !== x.name)].join(' · ') : [FINDS[x.layer].kind].flat().map(k => typeof k === 'function' ? k(x.item) : k).join('');
   function draw(show = open) {
     open = show && found.length > 0;

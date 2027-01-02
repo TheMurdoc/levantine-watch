@@ -114,6 +114,7 @@
     follow({item: b, model: 'bus', colour: b.op.colour, size: 12, eye: 2.7, ease: .55, clock: bus.now, over: b.gps ? 'The bus no longer reports where it is.' : 'The bus has reached its last stop.', at: ms => { const p = bus.where(b, ms); return p && {lon: p[0], lat: p[1], way: p[2]}; },
       words: () => { const ms = bus.now(), n = bus.next(b, ms); return [`Line ${n?.line ?? ''}${n?.to ? ' to ' + n.to : ''}`, `${kmh(pace(ms))}${n?.name ? `, next stop ${n.name}${n.at ? ' at ' + n.at : ''}` : ''}. ${b.gps ? 'By GPS, about a minute behind' : 'By timetable, not GPS'}`]; }});
   };
+  bus.ride = rideBus;                              // for 3d/journey.js: "Ride along" with the first bus of a journey
   const sail = (v, speed, way, high) => { const from = Date.now(); return ms => { const m = speed * KNOT * (ms - from) / 1000, a = way * Math.PI / 180, [lon, lat] = offset(v.lon, v.lat, Math.sin(a) * m, Math.cos(a) * m); return {lon, lat, way, high}; }; };
   const rideShip = v => { const [w, l] = SIZE[shipKind(v)], size = Math.max(14, v.length || l), name = (v.name || 'Unnamed ship').replaceAll('_', ' '), way = v.cog ?? course(v);
     follow({item: v, model: shipKind(v), size, eye: Math.max(4, size * .2), ease: 4, scale: shipScale(v), clock: Date.now, over: '', at: sail(v, v.sog, way),

@@ -36,6 +36,7 @@ description: Add a feature to the 3D map (cyprus-3d.html), such as a layer of po
 9. **Look at it** with `look.js`, then open the picture. The stand-in for Mapbox in the tests has no streets, houses or ground.
 10. **Search.** One line lets the search box find your items by name: `FINDS.stops = {kind: 'Bus stop', zoom: 16.5, names: s => [s.name, s.code]};`
     Each item needs `lon` and `lat`. The comment at `FINDS` in the page says the rest. Add a test that types a name.
+    `SEARCH.find(text, most)` gives the same finds to another feature as `[{name, words, lon, lat}]`; the journeys (`3d/journey.js`) use it for "From" and "To".
 11. **Credits.** Add the source to `docs/cyprus-3d/sources.yaml`, and to the page while its layer is on.
     A source that asks to be in sight: `thanks: a => ['Radar: ', a(address, name)]` on the layer puts it in the line above the places. Any other:
     `CREDITS['its-source'] = '...'` puts it in the map's own credits at the bottom. A line of credits can be several lines high: what ends above it

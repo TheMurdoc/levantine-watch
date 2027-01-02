@@ -2794,6 +2794,179 @@ T('districts: when its file does not come the row says so, and the houses look a
   const [a, b] = AT_INSIDE_SOUTH, h = await built(page, [[961, a, b, 9, 8, 6.5]]); assert.deepEqual(h[961].p, {source_id: 961, high: 6.5, tiles: true, from: 119, to: 126.5}); assert.equal(h[961].boxes.length, 0);
 });
 
+/* ---------- journeys (3d/journey.js, task M12), on the small made-up net of journey-net.js: what runs when is said at its top. The search itself is asked without a
+   browser in journey-test.js; here it is the panel, the map and the address. The clock of "Leave now" is LAYERS.buses.journey.now. ---------- */
+const NET = require('./journey-net.js'), JOURNEY = {...NET.site, '3d/places.json': [{n: {en: 'Alphaville', el: 'Αλφαβίλ'}, k: 'village', c: NET.at('A')}, {n: {en: 'Epsilon Port'}, k: 'harbour', c: NET.at('E')}]};
+const journeyClock = (page, t, road = t) => page.evaluate(([t, road]) => { LAYERS.buses.journey.now = () => Date.parse(t); LAYERS.buses.now = () => Date.parse(road); }, [t, road]);
+const ways = async (page, n = 1) => { await page.waitForFunction(n => !document.querySelector('#journey').hidden && LAYERS.buses.journey.ways()?.ways.length >= n && document.querySelectorAll('#journey .way').length >= n, n, {timeout: 15000}).catch(() => {}); return page.evaluate(() => [...document.querySelectorAll('#journey .way')].map(b => b.innerText.replace(/\s+/g, ' '))); };
+const journeyDrawn = page => page.evaluate(() => map.getSource('journey').serialize().data.features.map(f => [f.properties.kind, f.properties.c || '', f.geometry.coordinates.length]));
+const AT_A = '35.10000%2C33.30000%2CAlpha', AT_E = '35.05000%2C33.50000%2CEpsilon';
+T('journey review: the shared map view must not disclose Where I am through the midpoint', {calm:true, files:JOURNEY,
+  url:'http://page.test/cyprus-3d.html?to=35.10112,33.30434,Place&at=2027-03-01T07:40#11/35.1/33.32'}, async page => {
+  const shared = async lon => {
+    await page.evaluate(longitude => { navigator.geolocation.getCurrentPosition = ok => ok({coords:{latitude:35.10112, longitude}}); }, lon);
+    await page.click('#journey .from .me'); await ways(page, 1);
+    await page.click('#journey .way >> nth=0');
+    // Mapbox updates the hash asynchronously, even when reduced motion makes fitBounds instant.
+    await page.waitForFunction(() => {
+      const [, lat, lon] = location.hash.split('/').map(Number), c = map.getCenter();
+      return !map.isMoving() && location.search.includes('way=1') && Math.abs(lat - c.lat) < .00001 && Math.abs(lon - c.lng) < .00001;
+    }, null, {timeout:8000});
+    assert.deepEqual(await page.evaluate(() => location.hash.split('/').slice(1, 3).map(Number)), [35.10112, 33.30434]);
+    return page.evaluate(() => location.href);
+  };
+  const first = await shared(33.30134);
+  assert.match(first, /from=me/);
+  assert.equal(await shared(33.30734), first, 'two private starts within walking distance must give the same link');
+  await page.click('#journey .shut'); await page.click('#journey-open');
+  assert.equal(await page.inputValue('#journey-from'), '');
+  assert.equal(await page.evaluate(() => LAYERS.buses.journey.ways()), null);
+});
+T('journey review: the last walk ends at the arrival minute in the summary', {calm:true, files:JOURNEY,
+  url:'http://page.test/cyprus-3d.html?from=' + AT_A + '&to=35.1,33.303,Destination&at=2027-03-01T07:40&way=1'}, async page => {
+  assert.match((await ways(page, 1))[0], /07:40 → 07:45/);
+  assert.equal(await page.innerText('#journey .legs li:last-child time'), '07:45');
+});
+T('journey review: a stalled search after swapping must not show the old route', {calm:true, files:JOURNEY,
+  url:'http://page.test/cyprus-3d.html?from=' + AT_A + '&to=' + AT_E + '&at=2027-03-01T07:40&way=1'}, async page => {
+  await ways(page, 3);
+  await page.evaluate(() => { Worker.prototype.postMessage = () => {}; document.querySelector('#journey .swap').click(); });
+  assert.equal(await page.locator('#journey .way').count(), 0);
+  assert.deepEqual(await journeyDrawn(page), []);
+  assert.equal(await page.evaluate(() => new URLSearchParams(location.search).has('way')), false);
+});
+T('journey review: a late location reply must not overwrite a newer keyboard choice', {calm:true, files:JOURNEY}, async page => {
+  await page.evaluate(() => { navigator.geolocation.getCurrentPosition = ok => { window.reply = ok; }; });
+  await page.click('#journey-open'); await page.click('#journey .from .me');
+  await page.fill('#journey-from', '35.1, 33.3'); await page.keyboard.press('Enter');
+  await page.evaluate(() => window.reply({coords:{latitude:35.2, longitude:33.4}}));
+  assert.equal(await page.inputValue('#journey-from'), 'Point 35.1000, 33.3000');
+});
+T('journey review: keyboard search drops outdated suggestions on the next keystroke', {calm:true, files:JOURNEY}, async page => {
+  await page.click('#journey-open'); await page.fill('#journey-from', 'Αλφαβίλ'); await page.waitForSelector('#journey-from-found li');
+  await page.evaluate(() => { SEARCH.find = () => new Promise(() => {}); });
+  await page.fill('#journey-from', 'Lefkoşa'); await page.keyboard.press('Enter');
+  assert.equal(await page.inputValue('#journey-from'), 'Lefkoşa');
+});
+T('journey review: a long name stays text and fits at night on a 320 pixel phone', {calm:true, touch:true, size:{width:320,height:568}, files:JOURNEY,
+  url:'http://page.test/cyprus-3d.html?from=' + AT_A + '&to=35.05,33.5,' + encodeURIComponent('<b>ΛευκωσίαLefkoşa' + 'W'.repeat(5000)) + '&at=2027-03-01T07:40&way=1'}, async page => {
+  await ways(page, 3); await page.evaluate(() => light('night'));
+  assert.match(await page.innerText('#journey .legs'), /At <b>ΛευκωσίαLefkoşa/);
+  assert.equal(await page.locator('#journey .legs b').count(), 0);
+  assert.equal(await page.locator('#journey').evaluate(b => b.scrollWidth <= b.clientWidth), true);
+});
+T('journey: nothing is asked before it is opened; From by name, To by a click on the map; the best three say when they leave and arrive, the changes and the minutes on foot', {calm: true, files: JOURNEY}, async (page, log) => {
+  assert.deepEqual(log.asked.filter(u => u.includes('/buses/')), []); assert.equal(log.asked.filter(u => u.endsWith('3d/journey.js')).length, 1, 'the worker is not started with the page');
+  await journeyClock(page, '2027-03-01T07:40:00+02:00'); assert.equal(await page.isVisible('#journey'), false);
+  assert.deepEqual(await page.evaluate(() => [map.getStyle().layers.filter(l => l.id.startsWith('journey')).length, Object.keys(map.getStyle().sources).filter(k => k.startsWith('journey')).length]), [0, 0], 'before it is opened the map has no layer and no source of the journey: a closed panel costs no picture anything');
+  await page.click('#journey-open'); assert.equal(await page.isVisible('#journey'), true); assert.equal(await page.evaluate(() => document.activeElement.id), 'journey-from');
+  assert.match(await page.innerText('#journey .said'), /Choose where the journey starts and where it ends/);
+  await page.keyboard.type('alphav'); await page.waitForSelector('#journey-from-found li'); assert.match(await page.innerText('#journey-from-found'), /Alphaville\s+Village · Αλφαβίλ/);
+  assert.equal(await page.getAttribute('#journey-from', 'aria-expanded'), 'true'); await page.keyboard.press('Enter'); assert.equal(await page.inputValue('#journey-from'), 'Alphaville'); assert.equal(await cardText(page), null, 'the place is taken, and no card opens');
+  assert.match(await page.innerText('#journey .said'), /Choose where the journey ends/); assert.deepEqual(log.asked.filter(u => u.includes('/buses/')), [], 'one end alone asks for nothing');
+  // the other end with a click on the map: it opens no card, though a ship lies there
+  await jump(page, {center: [33.02, 34.64], zoom: 10, pitch: 0, bearing: 0}); await page.click('#journey .to .pick'); assert.match(await page.innerText('#journey .said'), /Click the map where the journey ends/);
+  assert.equal(await page.evaluate(() => document.querySelector('#map').classList.contains('picking')), true); await page.keyboard.press('Escape'); assert.equal(await page.evaluate(() => document.querySelector('#map').classList.contains('picking')), false, 'Escape lets go');
+  await page.click('#journey .to .pick'); await page.mouse.click(...await at(page, 33.02, 34.64)); assert.equal(await cardText(page), null); assert.match(await page.inputValue('#journey-to'), /^Point 34\.6\d+, 33\.0\d+$/);
+  await until(page, () => /No bus stop/.test(document.querySelector('#journey .said').textContent)); assert.match(await page.innerText('#journey .said'), /No bus stop within 1 km on foot of the end\. The published timetables have no stop north of the UN buffer zone\./);
+  await jump(page, {center: NET.at('E'), zoom: 13, pitch: 0, bearing: 0}); await page.click('#journey .to .pick'); await page.mouse.click(...await at(page, ...NET.at('E')));
+  assert.deepEqual(await ways(page, 3), ['08:00 → 08:50 50 min 1 change · 2 min on foot · Line 1, 20', '08:01 → 09:30 1 h 29 min no change · 0 min on foot · Line 3', '09:00 → 09:50 50 min 1 change · 2 min on foot · Line 1, 20']);
+  assert.match(await page.innerText('#journey .said'), /^Ways after 07:40\. The timetable of Pame Express \(28 Feb 2027\) has ended\.$/);
+  assert.match(await page.innerText('#journey .rules'), /A walk is the straight line times 1\.3 at 4\.5 km\/h: up to 1 km to the first stop and from the last, 400 m between two stops\. Up to 3 changes/);
+  assert.deepEqual([...new Set(log.asked.filter(u => u.includes('/buses/')).map(u => u.split('/buses/')[1]))].sort(), ['index.json', 'intercity.json', 'npt.json', 'osea.json', 'pame.json'], 'leaving now switches the layer Buses on, for the delays');
+  assert.equal(log.asked.filter(u => u.endsWith('3d/journey.js')).length, 2, 'the search runs in a worker of its own');
+  // swap, and the way back; closing takes it off the map and out of the address
+  await page.click('#journey .swap'); assert.equal(await page.inputValue('#journey-to'), 'Alphaville'); await until(page, () => /No way/.test(document.querySelector('#journey .said').textContent));
+  assert.match(await page.innerText('#journey .said'), /No way by bus was found for the next seven days/, 'the made-up lines go one way only');
+  await page.click('#journey .shut'); assert.equal(await page.isVisible('#journey'), false); assert.equal(await page.evaluate(() => location.search), ''); assert.equal(await page.evaluate(() => document.activeElement.id), 'journey-open');
+});
+T('journey: "Where I am" asks the browser only when it is pressed, and the place is kept nowhere', {calm: true, files: JOURNEY, watch: page => page.addInitScript(() => { window.ASKED = 0; navigator.geolocation.getCurrentPosition = ok => { window.ASKED++; ok({coords: {latitude: 35.10112, longitude: 33.30134, accuracy: 20}}); }; })}, async page => {
+  await journeyClock(page, '2027-03-01T07:40:00+02:00'); await page.click('#journey-open'); await page.fill('#journey-to', '35.1, 33.34'); await page.press('#journey-to', 'Enter');
+  assert.equal(await page.evaluate(() => window.ASKED), 0, 'opening the panel and choosing the other end ask nothing');
+  await page.click('#journey .from .me'); assert.equal(await page.evaluate(() => window.ASKED), 1); assert.equal(await page.inputValue('#journey-from'), 'Where I am');
+  assert.equal((await ways(page, 1))[0], '07:56 → 08:10 13 min no change · 3 min on foot · Line 1', '175 m from the stop: three minutes on foot');
+  const kept = await page.evaluate(() => [location.href, JSON.stringify(localStorage), JSON.stringify(sessionStorage), document.cookie].join(' '));
+  assert.match(kept, /[?&]from=me[&#]/); assert(!/35\.101|33\.301/.test(kept), 'the place is in the address or in the browser: ' + kept);
+  // who opens that address is not asked either, and is told what to press
+  const sent = await page.evaluate(() => location.href.replace(/#.*/, '')); await page.goto('about:blank'); await page.goto(sent + '#11/35.1/33.32'); await page.waitForFunction(() => window.map && ready && !document.querySelector('#journey').hidden, null, {timeout: 30000});
+  assert.equal(await page.evaluate(() => window.ASKED), 0); assert.equal(await page.inputValue('#journey-from'), ''); assert.match(await page.innerText('#journey .said'), /Press "Where I am" to use your own place/);
+});
+T('journey: a click draws it, each line in its colour and the walk dotted; "Ride along" goes with its first bus while that is on the road; the address keeps it; both looks', {files: JOURNEY, url: `http://page.test/cyprus-3d.html?from=${AT_A}&to=${AT_E}&at=2027-03-01T07:40`}, async page => {
+  await journeyClock(page, '2027-03-01T07:30:00+02:00', '2027-03-01T08:02:00+02:00');
+  assert.deepEqual(await ways(page, 3), ['08:00 → 08:50 50 min 1 change · 2 min on foot · Line 1, 20', '08:01 → 09:30 1 h 29 min no change · 0 min on foot · Line 3', '09:00 → 09:50 50 min 1 change · 2 min on foot · Line 1, 20'], 'the address brought the journey');
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('#journey-from').value, document.querySelector('#journey input[type=date]').value, document.querySelector('#journey input[type=time]').value, document.querySelector('#journey .time button').ariaPressed]), ['Alpha', '2027-03-01', '07:40', 'false']);
+  assert.match(await page.innerText('#journey .said'), /^Ways after 07:40 on Mon 1 Mar 2027\./); assert.deepEqual(await journeyDrawn(page), [], 'nothing is drawn before a way is chosen'); assert.equal(await page.evaluate(() => LAYERS.buses.on), false, 'a day and a time do not switch the buses on');
+  await page.click('#journey .way >> nth=0'); await until(page, () => map.getSource('journey').serialize().data.features.length === 3);
+  assert.deepEqual(await journeyDrawn(page), [['bus', '#0000FF', 3], ['walk', '', 2], ['bus', '#00AA00', 3]]);
+  assert.deepEqual(await page.evaluate(() => [map.getPaintProperty('journey-walk', 'line-dasharray'), map.getLayoutProperty('journey-walk', 'line-cap'), map.getPaintProperty('journey-bus', 'line-color'), map.getPaintProperty('journey-bus', 'line-emissive-strength')]), [[0, 1.8], 'round', ['get', 'c'], 1]);
+  assert.deepEqual(await page.evaluate(() => map.getSource('journey-ends').serialize().data.features.map(f => f.properties.name)), ['From', 'To', '08:00 Alpha Square', '08:10 Gamma Avenue', '08:12 Gamma Interchange', '08:50 Epsilon Harbour']);
+  const legs = (await page.innerText('#journey .legs')).replace(/\s+/g, ' ');
+  assert.equal(legs, '08:00 Line 1 to Gamma Avenue · NPT from Alpha Square, 2 stops, at Gamma Avenue 08:10 08:10 Walk 2 min, 120 m, to Gamma Interchange 08:12 Line 20 to Epsilon · Intercity Buses from Gamma Interchange, 2 stops, at Epsilon Harbour 08:50 08:50 At Epsilon');
+  await until(page, () => !map.isMoving()); const seen = await page.evaluate(() => { const r = document.querySelector('#journey').getBoundingClientRect(); return [map.project([33.3, 35.1]).x > r.right, map.project([33.5, 35.05]).x < innerWidth - 40, map.getPitch()]; });
+  assert.deepEqual(seen, [true, true, 0], 'the whole journey is in sight beside the panel');
+  assert.match(await page.evaluate(() => location.search), /^\?from=35\.10000%2C33\.30000%2CAlpha&to=35\.05000%2C33\.50000%2CEpsilon&at=2027-03-01T07%3A40&way=1$/); assert.match(await page.evaluate(() => location.hash), /^#\d/, 'the view stays behind the #');
+  assert.match(await page.innerText('.mapboxgl-ctrl-attrib'), /Bus timetables: Ministry of Transport, Communications and Works, through CyNAP, CC BY 4\.0/);
+  // the other look: the journey is still drawn
+  await page.locator('#look button', {hasText: 'Satellite'}).click(); await page.waitForFunction(() => ready && map.getLayer('journey-bus') && map.getSource('journey').serialize().data.features.length === 3, null, {timeout: 20000}).catch(() => {});
+  assert.deepEqual(await journeyDrawn(page), [['bus', '#0000FF', 3], ['walk', '', 2], ['bus', '#00AA00', 3]]); assert.equal(await page.evaluate(() => map.getLayoutProperty('journey-walk', 'visibility')), 'visible');
+  // the 08:00 of line 1 is on the road at 08:02, the 08:01 of line 3 too; the 09:00 is not
+  assert.equal(await page.locator('#journey .go').count(), 1); await page.click('#journey .way >> nth=2'); assert.equal(await page.locator('#journey .go').count(), 0); assert.match(await page.evaluate(() => location.search), /way=3$/);
+  await page.click('#journey .way >> nth=0'); await page.click('#journey .go'); await page.waitForFunction(() => document.body.classList.contains('riding'), null, {timeout: 15000}).catch(() => {});
+  assert.equal(await page.evaluate(() => LAYERS.buses.on), true); assert.match(await page.innerText('#ride'), /Line 1 to Gamma Avenue[\s\S]*next stop Beta Street at 08:05\. By timetable, not GPS/);
+  await page.keyboard.press('Escape'); assert.equal(await page.evaluate(() => document.body.classList.contains('riding')), false);
+  await page.click('#journey .shut'); assert.deepEqual(await page.evaluate(() => [map.getStyle().layers.filter(l => l.id.startsWith('journey')).length, Object.keys(map.getStyle().sources).filter(k => k.startsWith('journey')).length]), [0, 0], 'closed, the journey leaves the map: no layer and no source of it is left');
+});
+T('journey: at a day and time, after midnight, on a Sunday, on a holiday and when the clocks change; when nothing runs any more it says when the first one goes; a timetable that has run out is named', {calm: true, files: JOURNEY, url: `http://page.test/cyprus-3d.html?from=${AT_A}&to=35.10000%2C33.34000%2CGamma`}, async page => {
+  const told = async (day, time, wait) => { await page.fill('#journey input[type=date]', day); await page.fill('#journey input[type=time]', time); await page.waitForFunction(w => !LAYERS.buses.journey.ways()?.busy && new RegExp(w).test(document.querySelector('#journey .said').textContent), wait, {timeout: 15000}).catch(() => {});
+    return [await page.innerText('#journey .said'), ...(await ways(page, 0)).map(w => w.replace(/ · .*/, ''))]; };
+  assert.deepEqual(await told('2027-03-07', '00:05', 'after 00:05'), ['Ways after 00:05 on Sun 7 Mar 2027. The timetable of Pame Express (28 Feb 2027) has ended.', '00:20 → 00:30 10 min no change', '10:00 → 10:12 12 min no change', '16:00 → 16:12 12 min no change'], 'ten past midnight: the 24:20 of Saturday, then the Sunday line');
+  assert.deepEqual(await told('2027-03-07', '17:00', 'Nothing goes'), ['Nothing goes any more on Sun 7 Mar. The first way leaves Mon 8 Mar 06:00. The timetable of Pame Express (28 Feb 2027) has ended.', 'Mon 8 Mar 06:00 → 06:10 10 min no change', 'Mon 8 Mar 06:30 → 06:40 10 min no change', 'Mon 8 Mar 07:00 → 07:10 10 min no change']);
+  assert.deepEqual((await told('2027-03-25', '08:00', 'after 08:00')).slice(0, 2), ['Ways after 08:00 on Thu 25 Mar 2027. The timetable of Pame Express (28 Feb 2027) has ended.', '10:00 → 10:12 12 min no change'], 'a holiday: the Sunday line');
+  assert.deepEqual((await told('2027-03-27', '23:55', 'after 23:55')).slice(1), ['Sun 28 Mar 00:20 → 00:30 10 min no change', 'Sun 28 Mar 10:00 → 10:12 12 min no change', 'Sun 28 Mar 16:00 → 16:12 12 min no change'], 'the night when the clocks go forward');
+  assert.equal(await page.evaluate(() => { const w = LAYERS.buses.journey.ways().ways; return [w[0].dep, w[1].dep].map(s => new Date(s * 1000).toISOString().slice(11, 16)).join(); }), '22:20,07:00', '00:20 winter time and 10:00 summer time');
+  assert.equal((await told('2027-03-31', '23:58', 'No way'))[0], 'No way by bus was found for the next seven days. The timetable of Pame Express (28 Feb 2027) has ended. The timetables of NPT (31 Mar 2027) and Intercity Buses (31 Mar 2027) end within these seven days.', 'after the last bus of the last day');
+  assert.match((await told('2027-04-05', '08:00', 'No way'))[0], /^No way by bus was found for the next seven days\. The timetables of NPT \(31 Mar 2027\), Intercity Buses \(31 Mar 2027\) and Pame Express \(28 Feb 2027\) have ended\.$/);
+  // "Leave now" goes by the clock: a Sunday evening
+  await journeyClock(page, '2027-03-07T17:00:00+02:00'); await page.click('#journey .time button'); await until(page, () => /today/.test(document.querySelector('#journey .said').textContent));
+  assert.match(await page.innerText('#journey .said'), /^Nothing goes any more today\. The first way leaves tomorrow 06:00\./); assert.match((await ways(page, 1))[0], /^tomorrow 06:00 → 06:10 10 min/); assert.equal(await page.evaluate(() => new URLSearchParams(location.search).get('at')), null);
+});
+T('journey: a bus that reports to be late counts, and the way says so with "about"', {calm: true, files: JOURNEY, url: `http://page.test/cyprus-3d.html?from=${AT_A}&to=${AT_E}`}, async page => {
+  await journeyClock(page, '2027-03-01T07:40:00+02:00'); await page.evaluate(() => LAYERS.buses.journey.ways() || new Promise(r => setTimeout(r, 1500)));
+  // what 3d/buses.js would say of a bus of line 1 that drives the 08:00 three minutes late: the tests of "how late a bus is" show that it does
+  await page.evaluate(() => { const start = Date.parse('2027-03-01T08:00:00+02:00') / 1000, late = {gps: true, bus: true, op: {key: 'npt'}, trip: {t: 0, start, s: 0}};
+    Object.defineProperty(LAYERS.buses, 'items', {get: () => [late], set() {}}); LAYERS.buses.delay = b => b === late ? 180 : null; LAYERS.buses.on = true; document.querySelector('#journey .swap').click(); document.querySelector('#journey .swap').click(); });
+  await page.waitForFunction(() => /GPS/.test(document.querySelector('#journey .said').textContent), null, {timeout: 15000}).catch(() => {});
+  assert.match(await page.innerText('#journey .said'), /^Ways after 07:40\. How late the buses are that report by GPS is counted\./);
+  const list = await ways(page, 3); assert(list.includes('08:03 → 09:19 1 h 16 min 1 change · 2 min on foot · Line 1, 20'), 'three minutes late at Gamma, the 08:12 is missed: ' + list.join(' | '));
+  await page.click(`#journey .way >> nth=${list.findIndex(w => w.startsWith('08:03'))}`); assert.match((await page.innerText('#journey .legs')).replace(/\s+/g, ' '), /08:03 Line 1 to Gamma Avenue · NPT from Alpha Square, 2 stops, at Gamma Avenue 08:13 · by GPS, about 3 minutes late/);
+});
+T('journey on a phone of 320 pixels: one sheet at the bottom that can be pulled away, by a finger and by the keyboard; nothing runs over', {calm: true, touch: true, size: {width: 320, height: 568}, files: JOURNEY, url: `http://page.test/cyprus-3d.html?from=${AT_A}&to=${AT_E}&at=2027-03-01T07:40&way=1`}, async page => {
+  await ways(page, 3); const box = () => page.evaluate(() => { const b = document.querySelector('#journey'), r = b.getBoundingClientRect(); return {left: r.left, right: r.right, bottom: Math.round(r.bottom), top: Math.round(r.top), wide: b.scrollWidth <= b.clientWidth, down: b.classList.contains('down')}; });
+  let b = await box(); assert.deepEqual([b.left, b.right, b.bottom, b.wide, b.down], [0, 320, 568, true, false]); assert(b.top >= 568 * .34, 'the sheet leaves the upper third of the map free: ' + b.top);
+  assert.equal(await page.isVisible('#places'), false, 'the places make room'); assert.equal(await page.isVisible('#journey-open'), false);
+  const small = await page.evaluate(() => [...document.querySelectorAll('#journey button, #journey input')].filter(e => e.offsetParent && (e.offsetHeight < 34 || e.getBoundingClientRect().right > 320)).map(e => e.className || e.id || e.textContent));
+  assert.deepEqual(small, [], 'too small for a finger, or over the edge');
+  assert.deepEqual(await journeyDrawn(page), [['bus', '#0000FF', 3], ['walk', '', 2], ['bus', '#00AA00', 3]], 'way=1 in the address opens the first way');
+  // by the keyboard
+  await page.focus('#journey .grip'); assert.equal(await page.getAttribute('#journey .grip', 'aria-expanded'), 'true'); await page.keyboard.press('Enter'); b = await box(); assert.equal(b.down, true); assert(b.bottom === 568 && b.top > 568 - 110, 'pulled down it is one line: ' + b.top);
+  assert.match(await page.innerText('#journey'), /^Alpha → Epsilon · 3 ways/); assert.equal(await page.getAttribute('#journey .grip', 'aria-label'), 'Pull the journey up');
+  await page.keyboard.press('Enter'); assert.equal((await box()).down, false);
+  // by a finger: down, and up again
+  const drag = (from, to) => page.evaluate(([from, to]) => { const g = document.querySelector('#journey .grip'), e = (type, y) => g.dispatchEvent(new PointerEvent(type, {clientY: y, pointerId: 7, bubbles: true})); e('pointerdown', from); e('pointermove', (from + to) / 2); e('pointermove', to); e('pointerup', to); }, [from, to]);
+  await drag(300, 420); assert.equal((await box()).down, true); await drag(540, 430); assert.equal((await box()).down, false); await drag(300, 320); assert.equal((await box()).down, false, 'a small move is no pull');
+  // a card lies over the sheet and leaves it as it was; the close button takes the sheet away and gives the places back
+  await page.evaluate(() => CARDS.ships(LAYERS.ships.items[0])); assert.equal(await page.evaluate(() => { const c = document.querySelector('#card').getBoundingClientRect(); return document.elementFromPoint(160, c.top + 20)?.closest('#card') != null; }), true);
+  await page.click('#card .close'); await page.click('#journey .shut'); assert.equal(await page.isVisible('#journey'), false); assert.equal(await page.isVisible('#places'), true);
+  await page.click('#places button:has-text("Journey")'); assert.equal(await page.isVisible('#journey'), true); assert.equal((await ways(page, 3)).length, 3, 'the journey is still there when the sheet comes back');
+});
+T('journey: without the timetables, and in a browser that starts no worker, the panel says so and nothing breaks', {calm: true, files: {'3d/places.json': []}, url: `http://page.test/cyprus-3d.html?from=${AT_A}&to=${AT_E}&at=2027-03-01T07:40`}, async page => {
+  await until(page, () => /could not be loaded/.test(document.querySelector('#journey .said').textContent)); assert.equal(await page.innerText('#journey .said'), 'The timetables could not be loaded. Try again in a moment.'); assert.equal(await page.locator('#journey .way').count(), 0);
+  await page.evaluate(() => { window.Worker = function () { throw Error('no workers here'); }; });
+  await page.goto('http://page.test/cyprus-3d.html'); await page.waitForFunction(() => window.map && ready, null, {timeout: 30000}); await page.evaluate(() => { window.Worker = function () { throw Error('no workers here'); }; });
+  await page.click('#journey-open'); await page.fill('#journey-from', '35.1, 33.3'); await page.press('#journey-from', 'Enter'); await page.fill('#journey-to', '35.05, 33.5'); await page.press('#journey-to', 'Enter');
+  assert.equal(await page.innerText('#journey .said'), 'The search cannot run in this browser: it could not start its worker.');
+});
+
 (async () => {
   let bad = 0; const list = results.filter(r => !only || r[0].includes(only));
   // A second software renderer can starve the accelerated forecast's frame sampler.

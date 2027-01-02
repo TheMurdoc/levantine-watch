@@ -209,6 +209,7 @@ const CREDITS = {};       // the name of a source in SOURCES -> its credit as HT
    The first name is shown, all of them are searched. `kind` and `zoom` may be functions of the item. The search flies to the item's `lon` and `lat`, switches the layer on and shows
    its card from CARDS. More, if needed: `pitch`, `items: () => [...]` for things that are in no layer, `open: item => ...` instead of the card. */
 const FINDS = {};
+const SEARCH = {};       // 3d/search.js puts `find` here: what the box would find for a text, without opening anything. For a feature that needs a place by its name (3d/journey.js)
 const near = (lon, lat) => lon > BOUNDS[0][0] && lon < BOUNDS[1][0] && lat > BOUNDS[0][1] && lat < BOUNDS[1][1];
 
 function aircraftData() {
@@ -797,5 +798,6 @@ else ask();
 <script src="3d/life.js"></script>
 <script src="3d/nature.js"></script>
 <script src="3d/districts.js"></script>
+<script src="3d/journey.js"></script>
 </body>
 </html>
