@@ -8,7 +8,7 @@
    - On a phone a card covers the tour until it is closed, and so do the open list of layers and the search box.
    - "Read aloud" uses the browser's own voice (speechSynthesis). It is off until somebody presses it, and hidden where the browser has no voice.
    A test, or a later feature, can change the pace: LAYERS.landmarks.pace = 0.1 makes every wait ten times shorter. */
-{
+worded(() => {
   const L = LAYERS.landmarks, FLY = 6000, TURN = 3.5, WORD = 420, REST = 4000;      // a flight in ms; degrees a second; reading time for a word, and on top of that for a stop
   const button = $('#places').lastChild, voice = window.speechSynthesis;
   const pace = () => L.pace ?? 1, words = s => s.text.split(/\s+/).length;
@@ -16,12 +16,12 @@
   let talk = 0, said = false, heard = null;       // the voice: which speech counts, whether it has finished the stop, and what happens then
 
   /* ---------- what is on the page ---------- */
-  const menu = el('div', {id: 'tours', className: 'panel', role: 'group', ariaLabel: 'Tours', hidden: true});
+  const menu = el('div', {id: 'tours', className: 'panel', role: 'group', ariaLabel: txt('tours.label'), hidden: true});
   const where = el('p', {className: 'where'}), title = el('h2'), body = el('div', {className: 'text'});
   const key = (text, onclick) => el('button', {type: 'button', textContent: text, onclick});
-  const back = key('Back', () => to(now.i - 1)), next = key('Next', () => to(now.i + 1)), hold = key('Pause', () => now.done ? to(0, true) : now.playing ? pause() : to(now.i, true));
-  const read = key('Read aloud', () => { aloud = !aloud; hush(); draw(); if (aloud) say(stop()); if (now.playing && now.there) plan(step); });
-  const panel = el('section', {id: 'tour', className: 'panel', ariaLabel: 'Tour', hidden: true}, where, title, body, el('div', {className: 'keys'}, back, hold, next, read, key('Stop', () => end(true))));
+  const back = key(txt('tour.back'), () => to(now.i - 1)), next = key(txt('tour.next'), () => to(now.i + 1)), hold = key(txt('tour.pause'), () => now.done ? to(0, true) : now.playing ? pause() : to(now.i, true));
+  const read = key(txt('tour.read'), () => { aloud = !aloud; hush(); draw(); if (aloud) say(stop()); if (now.playing && now.there) plan(step); });
+  const panel = el('section', {id: 'tour', className: 'panel', ariaLabel: txt('places.tour'), hidden: true}, where, title, body, el('div', {className: 'keys'}, back, hold, next, read, key(txt('places.stop'), () => end(true))));
   body.setAttribute('aria-live', 'polite');
   button.setAttribute('aria-haspopup', 'true'); button.setAttribute('aria-controls', 'tours'); button.ariaExpanded = 'false';
   $('#dock').prepend(menu, panel);
@@ -35,7 +35,7 @@
     #tour{position:static;display:flex;flex-direction:column;max-height:40vh;padding:10px 14px 12px}
     #tour .text{min-height:3em;overflow:auto;margin-bottom:8px}      /* a long text scrolls; the keys under it stay in sight */
     #tour .where{margin:0;color:var(--dim);font-size:12px}
-    #tour h2{margin:2px 0 6px;font:700 16px/1.3 var(--mono);overflow-wrap:anywhere;max-height:3.9em;overflow:auto}
+    #tour h2{flex:none;margin:2px 0 6px;font:700 16px/1.3 var(--mono);overflow-wrap:anywhere;max-height:3.9em;overflow:auto}
     #tour .keys{display:flex;flex-wrap:wrap;gap:6px;flex:none}
     #tour .keys button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:none;white-space:nowrap}
     #tour .keys button:hover{background:var(--panel-2)}
@@ -47,7 +47,7 @@
       #tours:not([hidden])~#tour{display:none}
     }
     @media (min-width:721px) and (max-width:1160px){
-      body.touring #card{max-height:calc(100vh - 200px - var(--tour-height,0px) - var(--raised,0px))}
+      body.touring #card{max-height:calc(100vh - 200px - var(--top-extra,0px) - var(--tour-height,0px) - var(--raised,0px))}
     }
     @media (max-width:720px){
       #tour{max-height:46vh}
@@ -60,16 +60,16 @@
 
   /* ---------- the list of tours ---------- */
   const load = () => asking ??= Promise.all([L.load(), get('3d/tours.json')]).then(([, list]) => {
-    tours = (Array.isArray(list) ? list : []).map(t => ({title: String(t?.title || '').trim(), stops: (Array.isArray(t?.stops) ? t.stops : []).map(s => typeof s === 'string' ? L.find(s) : L.ok(s) ? s : null).filter(Boolean)}))
+    tours = (Array.isArray(list) ? list : []).map(t => ({title: L.title(String(t?.title || '').trim()), stops: (Array.isArray(t?.stops) ? t.stops : []).map(s => typeof s === 'string' ? L.find(s) : L.ok(s) ? L.worded(s) : null).filter(Boolean)}))      // the title and a stop of its own in the page's language, where 3d/i18n/ has them
       .filter(t => t.title && t.stops.length);
     if (!tours.length) throw Error('no tour');
     lost = false;
   }).catch(() => { tours = null; asking = null; lost = true; });
   function list() {
     const row = (name, note, onclick) => el('button', {type: 'button', onclick}, name, el('small', {textContent: note}));
-    menu.replaceChildren(...(tours || []).map(t => row(t.title, `${t.stops.length} stops, with a short text at each`, () => begin(t))),
-      ...(tours ? [] : [el('p', {role: 'status', textContent: lost ? 'The tours with texts could not be loaded.' : 'Loading the tours'})]),
-      row('Round the island', 'the towns from above, without texts', () => { open(false); end(); tour(); button.focus(); }));
+    menu.replaceChildren(...(tours || []).map(t => row(t.title, txt('tour.stops', {n: t.stops.length}), () => begin(t))),
+      ...(tours ? [] : [el('p', {role: 'status', textContent: txt(lost ? 'tours.lost' : 'tours.loading')})]),
+      row(txt('tour.island'), txt('tour.island.note'), () => { open(false); end(); tour(); button.focus(); }));
   }
   function open(yes) {
     menu.hidden = !yes; button.ariaExpanded = String(yes);
@@ -77,23 +77,26 @@
     list(); menu.querySelector('button').focus();
     if (!tours) load().then(() => { if (menu.hidden) return; const held = menu.contains(document.activeElement); list(); if (held) menu.querySelector('button').focus(); });
   }
-  button.onclick = () => button.textContent === 'Stop' ? stopTour() : open(menu.hidden);
+  button.onclick = () => button.textContent === txt('places.stop') ? stopTour() : open(menu.hidden);
   menu.onkeydown = e => { if (e.key === 'Escape') { open(false); button.focus(); } };
   button.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) open(false); else if (e.key === 'ArrowUp' && !menu.hidden) { e.preventDefault(); menu.querySelector('button')?.focus(); } });
   document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && e.target !== button) open(false); });
 
   /* ---------- a tour ---------- */
   const stop = () => now.tour.stops[now.i];
-  const canSpeak = () => { try { return !!voice && typeof SpeechSynthesisUtterance === 'function' && voice.getVoices().length > 0; } catch { return false; } };
+  /* The voice of a text's language: Greek for a Greek text, English for one that is not translated. English is read by whatever voice the browser has, as before;
+     another language only by a voice of its own, and where the browser has none, "Read aloud" is not offered for that stop. */
+  const tongue = s => s?.said || 'en', voices = s => voice.getVoices().filter(v => new RegExp(`^${tongue(s)}\\b`, 'i').test(v.lang));
+  const canSpeak = s => { try { return !!voice && typeof SpeechSynthesisUtterance === 'function' && voice.getVoices().length > 0 && (tongue(s) === 'en' || voices(s).length > 0); } catch { return false; } };
   function draw() {
     if (!now) { panel.hidden = true; document.body.classList.remove('touring'); return; }
     const s = stop(), n = now.tour.stops.length;
-    if (!canSpeak()) aloud = false;
-    where.textContent = `${now.tour.title} · ${now.i + 1} of ${n}` + (now.done ? ' · the end' : now.playing ? '' : ' · paused');
+    if (!canSpeak(s)) aloud = false;
+    where.textContent = txt('tour.where', {title: now.tour.title, i: now.i + 1, n}) + (now.done ? ' · ' + txt('tour.end') : now.playing ? '' : ' · ' + txt('tour.paused'));
     if (title.textContent !== s.name || body.firstChild?.textContent !== s.text) { title.textContent = s.name; body.replaceChildren(...L.story(s)); body.scrollTop = 0; }
     back.disabled = now.i === 0; next.disabled = now.i === n - 1;
-    hold.textContent = now.done ? 'Start again' : now.playing ? 'Pause' : 'Continue';
-    read.hidden = !canSpeak(); read.ariaPressed = String(aloud);
+    hold.textContent = txt(now.done ? 'tour.again' : now.playing ? 'tour.pause' : 'tour.continue');
+    read.hidden = !canSpeak(s); read.ariaPressed = String(aloud);
     body.setAttribute('aria-live', aloud ? 'off' : 'polite');      // a screen reader does not speak over the voice
     panel.hidden = false; document.body.classList.add('touring');
   }
@@ -187,11 +190,11 @@
     hush();
     const mine = talk;
     try {
-      const english = voice.getVoices().find(v => /^en\b/i.test(v.lang) && v.default) || voice.getVoices().find(v => /^en\b/i.test(v.lang));
+      const own = voices(s).find(v => v.default) || voices(s)[0], form = tongue(s) === LANG ? LOCALE : 'en-GB';
       const parts = [s.name + '.', ...(s.text.match(/[^.!?]+[.!?]+/g) || [s.text])];       // sentence by sentence: some browsers cut a long speech off
       parts.forEach((text, n) => {
         const u = new SpeechSynthesisUtterance(text.trim());
-        u.lang = english?.lang || 'en-GB'; if (english) u.voice = english;
+        u.lang = own?.lang || form; if (own) u.voice = own;
         if (n === parts.length - 1) u.onend = () => { if (mine === talk) { said = true; heard?.(); } };
         voice.speak(u);
       });
@@ -211,4 +214,4 @@
   document.addEventListener('tour-stopped', pause);
   panel.onkeydown = e => { if (e.key === 'Escape') end(true); };
   addEventListener('pagehide', hush);
-}
+});

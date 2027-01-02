@@ -22,33 +22,33 @@
    So every roof that was a rim (`parapet`) before is flat now, and that pays for what is built here: balconies, awnings, bay windows, yard walls, columns, cars, doors.
    All of these are small boxes in one source of their own, `districts`, drawn by a second `building` layer in one go, about 13 triangles a box. They stand only near the
    middle of the map (NEAR metres, at most MOST houses, times SPEED.share). docs/cyprus-3d/districts-report.md has the numbers. */
-{
+worded(() => {
   const HIGH = 500, TOWER = 40, FLOORS3 = 9.5, NEAR = 400, MOST = SMALL ? 500 : 1500, MOVED = 70, LOAD = 14, RIDGE = 5.2, RISE = 2.2;
-  const NOTE = 'the look is a guess from the place, not a picture of the house', CREDIT = 'Ground where houses stay plain: © OpenStreetMap contributors, ODbL';
+  const NOTE = txt('districts.note'), CREDIT = `${txt('credit.districts')}: ${txt('credit.osm')}, ODbL`;
   const HOMES = new Set(['building', 'yes', 'residential', 'apartments', 'detached', 'house', 'terrace', 'bungalow', 'semidetached_house', 'dormitory', 'hotel', 'retail', 'commercial', 'office', 'farm']);
   const FLATS = new Set(['apartments', 'dormitory', 'hotel']);
   const SHEDS = new Set(['industrial', 'warehouse', 'factory', 'manufacture', 'hangar', 'depot', 'storage', 'barn', 'farm_auxiliary', 'cowshed', 'stable', 'sty', 'shed']);
   /* walls, roofs and shutters of each look; a house takes one of each by its number. `window`: the share of a bay and of a floor that is window; `unit`: metres from window to window */
   const KINDS = HOUSES.kinds = {
-    walled: {name: 'House inside the old walls', rule: 'it stands inside a ring of old city walls', drawn: 'warm sandstone, a low tiled roof, tall shutters in green or blue, a wooden bay window over the street',
+    walled: {name: txt('district.walled'), rule: txt('district.walled.rule'), drawn: txt('district.walled.drawn'),
       wall: ['#e2c48f', '#d9b981', '#e8cfa0', '#d6b27c', '#ecd9b0', '#dcc08c', '#efe2c4', '#f3ecdc', '#f6f1e6'], tile: ['#c4714c', '#cf8158', '#b9643f', '#c97a55'], flat: ['#d9ccb2', '#d2c4a8'],
       pane: ['#2f6b4f', '#3b6e8f', '#1f5a66', '#4a7a3f', '#2b5d8a', '#356a5c'], door: '#6b4a2e', window: [.3, .72], unit: 2.7, floor: 3.5, wood: ['#7a5232', '#8b5e3c', '#6e4a2c', '#2f6b4f', '#3b6e8f']},
-    mountain: {name: 'Mountain village house', rule: 'the ground under it is 500 m or more above the sea', drawn: 'grey or brown stone, a steep tiled roof, a wooden balcony',
+    mountain: {name: txt('district.mountain'), rule: txt('district.mountain.rule'), drawn: txt('district.mountain.drawn'),
       wall: ['#9a9186', '#8c7d6a', '#a59682', '#857564', '#b09a7c', '#93826d', '#a89a8c', '#b8a07a'], tile: ['#9c4f35', '#a9583a', '#8f4630', '#b06042'], flat: ['#b3aa9b', '#a89f90'],
       pane: ['#4a3424', '#3d2c20', '#574030'], door: '#4a3424', window: [.38, .5], unit: 3, floor: 3.1, wood: ['#6e4a2c', '#7a5232', '#5f3f26', '#8b5e3c']},
-    plain: {name: 'House of the plain and the coast', rule: 'it is low, below 500 m and outside the old walls', drawn: 'white or ochre walls, a low tiled or a flat roof, a yard wall',
+    plain: {name: txt('district.plain'), rule: txt('district.plain.rule'), drawn: txt('district.plain.drawn'),
       wall: ['#f4efe4', '#efe6d2', '#f7f3ea', '#e8c98a', '#e2bb76', '#f1e2bd', '#ecd9a6', '#f2ead9'], tile: ['#c4714c', '#cf8158', '#b9643f', '#a9583a', '#c97a55'], flat: ['#d8cfc1', '#cfc6b8', '#e2dacc', '#c9c3ba'],
       door: '#7a5a41', window: [.45, .5], unit: 3.2, floor: 3.3},
-    flats: {name: 'Block of flats', rule: 'it is a block of flats or a hotel, or has three floors or more', drawn: 'pale walls, a flat roof, a balcony with an awning on every floor above a dark ground floor on columns, with cars',
+    flats: {name: txt('district.flats'), rule: txt('district.flats.rule'), drawn: txt('district.flats.drawn'),
       wall: ['#efece6', '#e9e4da', '#f3f0ea', '#dfd9cf', '#e6dfd2', '#f0e9dc', '#e3dccb'], flat: ['#cfc9be', '#c6c0b5', '#d6d0c6'], door: '#6a6e72', window: [.55, .52], unit: 3.4, floor: 3.1,
       awning: ['#b5694f', '#5f8aa0', '#d2b26a', '#6f9378', '#c9c2b2', '#9a6f78', '#e6dcc3', '#8a8f86'], car: ['#c0392b', '#2c3e50', '#e8eaeb', '#7f8c8d', '#2a73a8', '#d8d2c2', '#3a3f44']},
-    tower: {name: 'Tower', rule: 'it is higher than 40 m', drawn: 'bands of glass between slabs, a flat roof',
+    tower: {name: txt('district.tower'), rule: txt('district.tower.rule'), drawn: txt('district.tower.drawn'),
       wall: ['#e8e6e1', '#dcdad4', '#f0eeea', '#d3d6d8'], flat: ['#8f959a', '#9aa0a5'], pane: ['#6f9bb5', '#5d8aa6', '#7fa8bd', '#4f7f9c', '#86a9b3'], door: '#5a6066', window: [1, .7], unit: 3.2, floor: 3.6},
-    shed: {name: 'Shed', rule: 'it is of an industrial kind, or stands on industrial land', drawn: 'sheet metal, a low gable, a wide door, no windows',
+    shed: {name: txt('district.shed'), rule: txt('district.shed.rule'), drawn: txt('district.shed.drawn'),
       wall: ['#b9c0c4', '#a9b3b8', '#c9c6bb', '#9fb0a6', '#b4a999', '#8fa3b3', '#c2c7c9'], door: '#4d5358'},
   };
   const BARE = {wall: '#d9d2c4', top: '#d2cbbd'};          // rule 0: a plain block
-  const L = LAYERS.districts = {name: 'Houses by district', ids: ['districts'], colour: '#d9b07c', note: NOTE, items: [], count: undefined, lost: false};
+  const L = LAYERS.districts = {name: txt('layer.districts'), ids: ['districts'], colour: '#d9b07c', note: NOTE, items: [], count: undefined, lost: false};
   let on = true, ground = null, walls = null, asked = null, stale = true, at = null, key = '', urls = [], counts = {}, sentPlain = false; const kept = new Map();
   Object.defineProperty(L, 'on', {get: () => on, set(v) { on = !!v; stale = true; HOUSES.made = ''; if (!on) { L.count = undefined; empty(); } if (ready) { load(); housesSoon(); } }, enumerable: true});
   const empty = () => { key = ''; at = null; map?.getSource?.('districts')?.setData(collection([])); };
@@ -105,7 +105,7 @@
     asked = Promise.all([get('3d/districts.json'), get('3d/models.json')]).then(([d, m]) => {
       const rings = (m.walls || []).map(ringOf).filter(Boolean); if (!rings.length) throw Error('no walls in 3d/models.json');
       ground = read(d); squares.clear(); kept.clear(); walls = rings; L.lost = false; L.note = NOTE; stale = true; HOUSES.made = ''; housesSoon(); rows();
-    }).catch(() => { ground = walls = null; L.lost = true; L.note = 'not available: the houses look as before'; rows(); setTimeout(() => { asked = null; }, 60000); });
+    }).catch(() => { ground = walls = null; L.lost = true; L.note = txt('districts.lost'); rows(); setTimeout(() => { asked = null; }, 60000); });
   };
   L.start = load;
 
@@ -266,9 +266,9 @@
     });
   });
   CARDS.districts = h => { const K = KINDS[h.style]; if (!K) return;       // on the ground of rule 0 nothing opens
-    card(K.name, 'The look is a guess from the place, not a picture of this house', [['Why this look', K.rule], ['Drawn by that rule', K.drawn], ['Height', h.p.height != null ? `${h.p.height} m, as the map has it` + (h.rise ? `. The tiled roof is drawn on top of these low walls, ${h.rise.toFixed(1)} m more` : '') : null],
-      ['Ground', h.height == null ? 'not available' : `${Math.round(h.height)} m above the sea`], ['Outline and height', '© Mapbox © OpenStreetMap']],
-    'Real: where the house stands, its outline and its height. Guessed: its colours, roof, windows and everything on its walls. They follow from a few rules about the place, the same on both sides of the UN buffer zone, and nobody looked at this house. The colour comes from the building\'s number, so it is the same every time.');
+    card(K.name, txt('district.kind'), [[txt('district.why'), K.rule], [txt('district.drawn'), K.drawn], [txt('fact.height'), h.p.height != null ? txt('district.height', {m: nf(h.p.height)}) + (h.rise ? '. ' + txt('district.rise', {m: nf(h.rise, 1)}) : '') : null],
+      [txt('fact.ground'), h.height == null ? txt('word.unavailable') : txt('district.ground', {m: Math.round(h.height)})], [txt('district.source'), '© Mapbox © OpenStreetMap']],
+    txt('district.text'));
     districtClose = $('#card .close'); };
   rows();
-}
+});

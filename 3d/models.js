@@ -1,8 +1,8 @@
 /* Landmarks as 3D models of our own, and the city walls of Nicosia and Famagusta. Blender builds the models from their outlines in OpenStreetMap:
    tools/landmarks/build.py makes 3d/models/*.glb and 3d/models.json, and says for each what is measured and what is estimated.
    A model is loaded only when the map comes near it. Mapbox's own building in the same place is left out, so nothing is drawn twice. */
-{
-  const L = LAYERS.models = {name: 'Landmarks in 3D', on: true, ids: ['models-wall', 'models-hit', 'models-names'], colour: '#e7c184', note: 'our own models, simplified'};
+worded(() => {
+  const L = LAYERS.models = {name: txt('layer.models'), on: true, ids: ['models-wall', 'models-hit', 'models-names'], colour: '#e7c184', note: txt('models.note')};
   // the layer `models` itself is not among the ids: the map library cannot be asked what lies under the mouse in it, and it is emptied when the switch is off
   /* ---------- which models stand, and in which order they come ----------
      With ten landmarks every model near the middle of the map could come at once. With 150, some 55 of them inside the walls of Nicosia, the rule is:
@@ -22,7 +22,7 @@
     return Math.max(Math.max(...a) - Math.min(...a), Math.max(...b) - Math.min(...b)) / METRE;
   };
   const load = () => asked ??= get('3d/models.json').then(d => {
-    L.items = [...d.models, ...d.walls].map(m => ({...m, lon: m.at[0], lat: m.at[1]}));
+    L.items = [...d.models, ...d.walls].map(m => ({...m, en: m.name, name: named({en: m.name, el: m.el, tr: m.tr}), lon: m.at[0], lat: m.at[1]}));      // the name in the page's language; `en` keeps the English one
     for (const m of L.items) if (m.hide) m.small = wide(m) < 25 && m.high < 20;
     L.lost = false; fill(); place(); rows(); document.dispatchEvent(new Event('layers-refreshed'));
   }).catch(() => { asked = null; L.lost = !L.items; L.note = L.lost ? undefined : L.note; rows(); });
@@ -143,14 +143,16 @@
   });
   let wired = false;
   // the last thing the page gives up when the map is too slow (3d/speed.js): the models go, Mapbox's plain buildings come back in their place, the names and the cards stay
-  document.addEventListener('speed-changed', () => { if (!L.lost) L.note = SPEED.level < 5 ? 'our own models, simplified' : 'left out, to keep the map smooth'; rows(); if (ready) { place(); leave(); } });
+  document.addEventListener('speed-changed', () => { if (!L.lost) L.note = txt(SPEED.level < 5 ? 'models.note' : 'models.left'); rows(); if (ready) { place(); leave(); } });
   const glowBefore = glow; glow = () => { glowBefore(); place(); };       // the page calls glow() whenever the light changes
   L.start = () => { for (const m of L.items || []) m.failed = false; load(); setTimeout(place); };       // switched on again: a file that did not come is asked for once more
   $('.layers').addEventListener('click', () => setTimeout(() => { if (ready) { place(); leave(); } }));
 
-  CARDS.models = m => card(m.name, m.kind, [['Greek', m.el], ['Turkish', m.tr], ['Known', m.known], ['Estimated', m.guessed], ['Photos', m.photos && m.photos + (m.by ? ' by ' + m.by : '')], ['Outline', 'OpenStreetMap contributors, ODbL']],
-    (m.photos ? 'Our own model, made from photos. ' : 'Our own model, simplified. ') + (m.parts ? 'The openings are where streets pass.' : 'Lit windows and floodlight at night are decoration.'));
-  FINDS.models = {kind: 'Landmark in 3D', zoom: m => m.parts ? 14.6 : 16.9, pitch: 60, names: m => [m.name, m.el, m.tr]};
+  // `kind`, `known` and `guessed` are our own English words in 3d/models.json, one set for each of 139 models: they are not translated yet
+  CARDS.models = m => card(m.name, m.kind, [...others(m, m.name), [txt('fact.known'), m.known], [txt('fact.estimated'), m.guessed],
+    [txt('fact.photos'), m.photos && (m.by ? txt('models.by', {photos: m.photos, by: m.by}) : m.photos)], [txt('fact.outline'), txt('credit.osm.plain') + ', ODbL']],
+    txt(m.photos ? 'models.photos' : 'models.simple') + ' ' + txt(m.parts ? 'models.openings' : 'models.decoration'));
+  FINDS.models = {kind: txt('kind.model'), zoom: m => m.parts ? 14.6 : 16.9, pitch: 60, names: m => [m.name, m.en, m.el, m.tr]};
   $('#q')?.addEventListener('focus', load);
   rows();
-}
+});

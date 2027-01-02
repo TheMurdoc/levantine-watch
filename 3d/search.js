@@ -1,18 +1,18 @@
 /* The search box. It finds the places in 3d/places.json (OpenStreetMap, made by tools/places.py) and whatever the layers hold: ships,
    aircraft, cameras, stations, road reports. Another feature adds its own things with one line, see FINDS in cyprus-3d.html.
    Nothing is asked from a search service: all names are in the page. */
-{
+worded(() => {
   // a kind of place: its word, and the zoom to see it from. A town from farther away than a castle.
-  const KINDS = {city: ['City', 12.5], town: ['Town', 13.5], village: ['Village', 14.8], hamlet: ['Hamlet', 15.2], suburb: ['Suburb', 14.8], quarter: ['Quarter', 15.2], airport: ['Airport', 13.5], harbour: ['Harbour', 15.5],
-    castle: ['Castle', 16.6], monastery: ['Monastery', 16.6], ancient: ['Ancient site', 16.3], beach: ['Beach', 15.5], cape: ['Cape', 14], peak: ['Peak', 13.5]};
+  const KINDS = {city: [txt('place.kind.city'), 12.5], town: [txt('place.kind.town'), 13.5], village: [txt('place.kind.village'), 14.8], hamlet: [txt('place.kind.hamlet'), 15.2], suburb: [txt('place.kind.suburb'), 14.8], quarter: [txt('place.kind.quarter'), 15.2], airport: [txt('place.kind.airport'), 13.5], harbour: [txt('place.kind.harbour'), 15.5],
+    castle: [txt('place.kind.castle'), 16.6], monastery: [txt('place.kind.monastery'), 16.6], ancient: [txt('place.kind.ancient'), 16.3], beach: [txt('place.kind.beach'), 15.5], cape: [txt('place.kind.cape'), 14], peak: [txt('place.kind.peak'), 13.5]};
   const ORDER = Object.keys(KINDS), MOST = 8;
   // what the layers of the page hold. They come after the places, in this order.
-  FINDS.ships ??= {kind: v => typeof v.type === 'number' ? shipType(v.type) : v.type || 'Ship', zoom: 13.5, names: v => [(v.name || '').replaceAll('_', ' '), v.mmsi]};
-  FINDS.aircraft ??= {kind: f => f.mil ? 'Military aircraft' : 'Aircraft', zoom: 9.5, pitch: 45, names: f => [f.callsign, f.reg, f.hex]};
-  FINDS.weather ??= {kind: s => s.own ? 'Weather station' : 'Weather, estimate from a model', zoom: 13, names: s => [s.name]};
-  FINDS.air ??= {kind: 'Air quality station', zoom: 14, names: s => [s.name]};
-  FINDS.cameras ??= {kind: c => c.kind === 'cctv' ? 'CCTV camera' : 'Speed and red-light camera', zoom: 16.5, names: c => [c.name, c.number]};
-  FINDS.roads ??= {kind: r => REPORTS[r.type][0], zoom: 16, names: r => [r.name]};
+  FINDS.ships ??= {kind: v => typeof v.type === 'number' ? shipType(v.type) : v.type || txt('kind.ship'), zoom: 13.5, names: v => [(v.name || '').replaceAll('_', ' '), v.mmsi]};
+  FINDS.aircraft ??= {kind: f => txt(f.mil ? 'kind.aircraft.mil' : 'kind.aircraft'), zoom: 9.5, pitch: 45, names: f => [f.callsign, f.reg, f.hex]};
+  FINDS.weather ??= {kind: s => txt(s.own ? 'weather.station' : 'search.weather.model'), zoom: 13, names: s => [s.name]};
+  FINDS.air ??= {kind: txt('air.station'), zoom: 14, names: s => [s.name]};
+  FINDS.cameras ??= {kind: c => txt(c.kind === 'cctv' ? 'camera.cctv.short' : 'camera.speed'), zoom: 16.5, names: c => [c.name, c.other, c.number]};
+  FINDS.roads ??= {kind: r => txt(REPORTS[r.type][0]), zoom: 16, names: r => [r.name]};
 
   /* Accents and capitals do not matter: "Λευκωσία", "Lefkoşa", "lefkosa" and "Nicosia" are compared as "λευκωσια", "lefkosa", "lefkosa" and "nicosia". */
   const fold = s => String(s ?? '').toLowerCase().replaceAll('ı', 'i').normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ς', 'σ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -26,11 +26,11 @@
   let places = [], asked = false, lost = false, found = [], active = 0, open = false, pin = null, due = 0;
   let loading = false, searching = false, pending = false, moved = false;
   const phone = () => matchMedia('(max-width:720px)').matches;
-  const input = el('input', {id: 'q', type: 'text', role: 'combobox', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go', placeholder: 'Place, ship or aircraft'});
-  const list = el('ul', {id: 'found', role: 'listbox', ariaLabel: 'What was found', hidden: true}), note = el('p', {className: 'tell quiet', role: 'status'});
-  const credit = el('p', {className: 'tell', hidden: true}, 'Places: ', el('a', {href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener', textContent: '© OpenStreetMap contributors'}), ', ODbL');
-  const box = el('div', {id: 'search', role: 'search'}, el('label', {htmlFor: 'q', className: 'quiet', textContent: 'Search for a place, a ship or an aircraft'}), input, list, note, credit);
-  const button = el('button', {id: 'find', textContent: 'Search', onclick: () => $('#side').classList.contains('finding') ? shut() : begin()}), tools = el('div', {id: 'tools'});
+  const input = el('input', {id: 'q', type: 'text', role: 'combobox', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go', placeholder: txt('search.placeholder')});
+  const list = el('ul', {id: 'found', role: 'listbox', ariaLabel: txt('search.found.label'), hidden: true}), note = el('p', {className: 'tell quiet', role: 'status'});
+  const credit = el('p', {className: 'tell', hidden: true}, txt('places.label') + ': ', el('a', {href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener', textContent: txt('credit.osm')}), ', ODbL');
+  const box = el('div', {id: 'search', role: 'search'}, el('label', {htmlFor: 'q', className: 'quiet', textContent: txt('search.label')}), input, list, note, credit);
+  const button = el('button', {id: 'find', textContent: txt('search.button'), onclick: () => $('#side').classList.contains('finding') ? shut() : begin()}), tools = el('div', {id: 'tools'});
   input.setAttribute('aria-controls', 'found'); input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('autocapitalize', 'off'); button.setAttribute('aria-controls', 'search');
   document.head.append(el('style', {textContent: `
     #search{margin:0 0 6px}
@@ -46,6 +46,7 @@
     #find{display:none}
     @media (max-width:720px){
       #tools{position:absolute;top:0;right:0;display:flex}
+      #side h1{margin-right:calc(var(--tools,0px) - 6px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}       /* a long title in another language ends before the two buttons */
       #tools button{outline-offset:-3px}
       #tools #fold{position:static;padding:0 8px 0 6px}
       #find{display:block;min-height:40px;padding:0 6px;border:0;background:none;color:var(--accent);font-weight:500}
@@ -56,13 +57,15 @@
       #side.finding{max-height:calc(100vh - max(148px, var(--credits, 0px) + 34px) - max(0px, var(--credit, 38px) - 38px) - env(safe-area-inset-bottom))}
       #side.finding~#top{display:none}
       #search input{min-height:44px;font-size:16px}
-    }`}));
+    }
+    @media (max-width:360px){ #side h1{font-size:15px} #find{padding:0 4px} #tools #fold{padding:0 5px 0 3px} }       /* the Greek words for search and layers are long */`}));
   $('.layers').before(box); $('#fold').before(tools); tools.append(button, $('#fold'));
+  new ResizeObserver(() => $('#side').style.setProperty('--tools', tools.offsetWidth + 'px')).observe(tools);       // how wide the two buttons are in this language: the title ends before them
 
   async function load() {                           // the places come when somebody first wants to search, not with the page
     if (asked) return;
     asked = loading = true; lost = false;
-    try { places = (await get('3d/places.json')).map(p => ({place: p, name: p.n.en || p.n.el || p.n.tr, keys: keys(Object.values(p.n)), order: ORDER.indexOf(p.k)})).filter(p => p.order >= 0); }
+    try { places = (await get('3d/places.json')).map(p => ({place: p, name: named(p.n), keys: keys(Object.values(p.n)), order: ORDER.indexOf(p.k)})).filter(p => p.order >= 0); }
     catch { lost = true; asked = false; }
     loading = false;
     update();
@@ -108,7 +111,7 @@
       .sort((a, b) => a.fit - b.fit || a.order - b.order || a.name.length - b.name.length || a.name.localeCompare(b.name)).slice(0, MOST);
     active = selected ? Math.max(0, found.findIndex(x => x.layer === selected.layer && x.name === selected.name && x.place === selected.place)) : 0;
     draw(found.length > 0);
-    note.textContent = !q ? '' : loading && !found.length ? 'Loading the names of places' : [found.length ? `${found.length} found` : 'Nothing found', lost ? 'The names of places could not be loaded.' : ''].filter(Boolean).join('. ');
+    note.textContent = !q ? '' : loading && !found.length ? txt('search.loading') : [found.length ? txt('search.found', {n: found.length}) : txt('search.nothing'), lost ? txt('search.lost') : ''].filter(Boolean).join('. ');
     note.classList.toggle('quiet', found.length > 0 && !lost);
   }
   /* For a feature that needs a place by its name (the journeys of 3d/journey.js): what the box would find, as {name, words, lon, lat}. Nothing is opened, and the map does
@@ -145,7 +148,7 @@
       fly(c[0], c[1], KINDS[k][1]);
       pin = new mapboxgl.Marker({color: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()}).setLngLat(c).addTo(map);
       // a single name may come from a plain `name` in Latin letters, whose language OpenStreetMap does not give: then no language is claimed
-      card(x.name, KINDS[k][0], [...(Object.keys(n).length > 1 ? [['English', n.en], ['Greek', n.el], ['Turkish', n.tr]] : []), ['Source', '© OpenStreetMap contributors, ODbL']]);
+      card(x.name, KINDS[k][0], [...(Object.keys(n).length > 1 ? [[txt('lang.en'), n.en], [txt('lang.el'), n.el], [txt('lang.tr'), n.tr]] : []), [txt('fact.source'), txt('credit.osm') + ', ODbL']]);
     } else {
       const f = FINDS[x.layer], l = LAYERS[x.layer];
       if (l && !l.on) { l.on = true; l.start?.(); show(); rows(); }                             // what was asked for is shown
@@ -185,4 +188,4 @@
     if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || $('#ask').open || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
     e.preventDefault(); begin();
   });
-}
+});

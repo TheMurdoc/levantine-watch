@@ -4,14 +4,14 @@
    minute (the feed's own `ttl`), nothing while the tab is hidden. Numbers older than 15 minutes are not "now": the stations stay as dots, without bikes, and the row
    says how old the last numbers are. Nothing is stored. A bike that is rented or on the road is nowhere on this map: the feed has only what stands at a station.
    From zoom 13 a station is drawn with its bikes, below that as a dot. */
-{
+worded(() => {
   const START = 'https://gbfs.nextbike.net/maps/gbfs/v2/nextbike_cy/gbfs.json', MINUTE = 60000, HOUR = 36e5, OLD = 15 * MINUTE, MOST = 8, COLOUR = '#7bd389';
-  const L = LAYERS.bikes = {name: 'Shared bikes', on: false, ids: ['bikes-dot', 'bikes'], colour: COLOUR, items: [], failed: 0,
-    thanks: a => ['Bikes: ', a('https://www.nextbike.com.cy/', 'nextbike Cyprus')], start() { turn(); },
+  const L = LAYERS.bikes = {name: txt('layer.bikes'), on: false, ids: ['bikes-dot', 'bikes'], colour: COLOUR, items: [], failed: 0,
+    thanks: a => [txt('credit.bikes') + ': ', a('https://www.nextbike.com.cy/', 'nextbike Cyprus')], start() { turn(); },
     get note() {
       const fresh = !!counts && Date.now() - counted < OLD, bikes = this.items.reduce((a, s) => a + (s.n || 0), 0);
-      return !places ? this.failed ? undefined : this.on ? 'loading' : 'nextbike Cyprus, as many as stand there now' : !this.items.length ? 'nextbike lists no station now' : !counts ? 'no numbers from nextbike: the stations only'
-        : !fresh ? `the stations only: the last numbers are of ${dayOf(counted)}` : this.failed ? `${bikes} bikes ${ago(counted)}; nextbike did not answer ${ago(this.failed)}` : undefined;
+      return !places ? this.failed ? undefined : this.on ? txt('row.loading') : txt('bikes.note.idle') : !this.items.length ? txt('bikes.note.nostation') : !counts ? txt('bikes.note.nonumbers')
+        : !fresh ? txt('bikes.note.old', {day: dayOf(counted)}) : this.failed ? txt('bikes.note.failed', {n: bikes, ago: ago(counted), failed: ago(this.failed)}) : undefined;
     }};
   let feeds = null, places = null, placed = 0, counts = null, counted = 0;      // counted: the feed's own time of its numbers
   const number = x => typeof x === 'number' && Number.isFinite(x);
@@ -23,7 +23,7 @@
         if (!await resume()) return;
         const stations = (await get(feeds.places)).data.stations;
         if (!Array.isArray(stations)) throw Error('not a list');
-        places = stations.filter(s => s && number(s.lat) && number(s.lon) && near(s.lon, s.lat) && s.station_id != null).map(s => ({id: String(s.station_id), name: String(s.name || 'Station'), code: s.short_name ? String(s.short_name) : '', lon: s.lon, lat: s.lat, room: number(s.capacity) ? s.capacity : null}));
+        places = stations.filter(s => s && number(s.lat) && number(s.lon) && near(s.lon, s.lat) && s.station_id != null).map(s => ({id: String(s.station_id), name: String(s.name || txt('bikes.station')), code: s.short_name ? String(s.short_name) : '', lon: s.lon, lat: s.lat, room: number(s.capacity) ? s.capacity : null}));
         placed = Date.now();
       }
       if (!await resume()) return;
@@ -49,9 +49,9 @@
     Object.assign(L, {count: places ? L.items.length : '', at: fresh && !L.failed ? counted : null});
     return [collection(L.items.map((s, i) => feature('Point', [s.lon, s.lat], {i, name: s.name, icon: s.n == null ? 'bikes-unknown' : 'bikes-' + Math.min(MOST, s.n), text: s.n > MOST ? String(s.n) : '', has: s.n == null ? -1 : Math.min(1, s.n)})))];
   }, 'bikes'];
-  CARDS.bikes = s => card(s.name, 'Shared bike station, nextbike', [['Bikes there', s.n == null ? 'not known now' : String(s.n)], ['Free places', s.free != null && s.room ? `${s.free} of ${s.room}` : null], ['Station', s.code], ['Renting', s.shut ? 'not renting now' : null],
-    ['Reported', s.n == null ? null : ago(s.at)], ['Source', 'nextbike Cyprus, open feed (GBFS), CC0']], s.n == null ? 'The last numbers are too old to show.' : 'Bikes that stand at the station. A bike on the road is not on this map.');
-  FINDS.bikes = {kind: s => s.n == null ? 'Shared bike station' : `Shared bike station, ${s.n} bike${s.n === 1 ? '' : 's'}`, zoom: 16.5, names: s => [s.name, s.code]};
+  CARDS.bikes = s => card(s.name, txt('bikes.kind'), [[txt('bikes.there'), s.n == null ? txt('bikes.unknown') : String(s.n)], [txt('bikes.free'), s.free != null && s.room ? txt('bikes.of', {free: s.free, room: s.room}) : null], [txt('bikes.station'), s.code], [txt('bikes.renting'), s.shut ? txt('bikes.shut') : null],
+    [txt('fact.reported'), s.n == null ? null : ago(s.at)], [txt('fact.source'), txt('bikes.source')]], txt(s.n == null ? 'bikes.text.old' : 'bikes.text'));
+  FINDS.bikes = {kind: s => s.n == null ? txt('bikes.find') : txt('bikes.find.n', {n: s.n}), zoom: 16.5, names: s => [s.name, s.code]};
 
   /* The pictures: a plate with n small bikes, four to a row. Drawn here, as all icons of the page are. */
   const PEN = {willReadFrequently: true};
@@ -79,4 +79,4 @@
       paint: {'text-color': css('--ink'), 'text-halo-color': css('--bg'), 'text-halo-width': 1.2, 'text-emissive-strength': 1, 'icon-emissive-strength': 1}});
   });
   rows();
-}
+});

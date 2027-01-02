@@ -3158,6 +3158,97 @@ T('tv: the real file of places: a line from west to east, harbours, hill village
   const lm = JSON.parse(fs.readFileSync(__dirname + '/../../3d/landmarks.json', 'utf8')), n = (await side(lm.map(l => l.c))).filter(Boolean).length; assert(n >= 40 && lm.length - n >= 40, `landmarks: ${n} north, ${lm.length - n} south`);
 });
 
+/* ---------- the words of the page in English, Greek, Turkish and Russian (task M5): 3d/i18n/. What needs no browser is in words-test.js ---------- */
+const {latin} = require('./words-test.js'), IN = l => 'http://page.test/cyprus-3d.html' + (l === 'en' ? '' : '?lang=' + l), EL = JSON.parse(fs.readFileSync(__dirname + '/../../3d/i18n/el.json', 'utf8'));
+const worded = page => page.waitForFunction(() => typeof WORDS !== 'undefined' && WORDS.ready && (document.querySelector('.layer b') || document.querySelector('#ask').open), null, {timeout: 30000});
+const said = page => page.evaluate(() => [document.documentElement.lang, document.querySelector('#lang').value, document.title, document.querySelector('.layer b')?.textContent]);
+T('words: English is the default; ?lang=el makes the page Greek, with numbers and dates in the Greek form, and no English word is left', {url: IN('el')}, async page => {
+  assert.deepEqual(await said(page), ['el', 'el', 'Κύπρος 3D', 'Αεροσκάφη']); assert.deepEqual(await page.evaluate(() => [LANG, LOCALE, document.querySelector('meta[name=description]').content.slice(0, 9)]), ['el', 'el-GR', 'Η Κύπρος ']);
+  assert.match(await page.innerText('.layer:has(b:text-is("Αεροσκάφη"))'), /πριν από 3 ώρες\s+3$/); assert.match(await page.innerText('#side .note'), /Όχι για πλοήγηση/);
+  await jump(page, {center: [32.6, 34.95], zoom: 9, pitch: 0, bearing: 0}); await page.mouse.click(...await at(page, 32.6, 34.95));
+  const t = await cardText(page); assert.match(t || '', /TEST101/); assert.match(t, /36\.975 πόδια \(11\.270 m\)/, 'a number in the Greek form'); assert.match(t, /477 κόμβοι/); assert.match(t, /BGY προς SHJ/);
+  assert.match(await page.evaluate(() => utc(Date.UTC(2027, 0, 5, 14, 30))), /^5 Ιαν,? 0?4:30 μ\.μ\.$/, 'a date in the Greek form of the browser (its clock has twelve hours there), in the time of Cyprus');
+  // What the page itself says, not what a source says (a call sign, a ship's name, the text of a warning): every word of it is Greek, but for the names in words-test.js
+  const ours = () => page.evaluate(() => [...document.querySelectorAll('#side h1, #side .home, #side .layer b, #side .layer small, #side h2, #side .note, #side button, #search label, #journey-open, #top button, #places button, #card dt, #card .kind, #credit')]
+    .map(e => e.textContent).concat([...document.querySelectorAll('body > :not(#map) [aria-label], body > [aria-label], [placeholder]')].flatMap(e => [e.getAttribute('aria-label'), e.getAttribute('placeholder')])).filter(Boolean));
+  const first = await ours(); assert(first.length > 60, 'only ' + first.length + ' words were looked at'); assert.deepEqual(first.flatMap(latin), []);
+  await page.evaluate(() => { CARDS.weather(LAYERS.weather.items[0]); }); assert.deepEqual((await ours()).flatMap(latin), []); await page.evaluate(() => { CARDS.ships(LAYERS.ships.items[0]); }); assert.deepEqual((await ours()).flatMap(latin), []);
+  await page.evaluate(() => document.querySelector('#journey-open').click()); await page.waitForSelector('#journey:not([hidden])');
+  assert.deepEqual((await page.evaluate(() => [...document.querySelectorAll('#journey h2, #journey label, #journey button, #journey .said, #journey .rules')].map(e => e.textContent).concat([...document.querySelectorAll('#journey [aria-label], #journey [placeholder]')].flatMap(e => [e.getAttribute('aria-label'), e.getAttribute('placeholder')])).filter(Boolean))).flatMap(latin), []);
+});
+T('words: the switch is remembered and stands in the address; English needs no word there; a camera has both its names', {}, async page => {
+  assert.deepEqual([...await said(page), await page.evaluate(() => location.search)], ['en', 'en', 'Cyprus in 3D', 'Aircraft', '']); assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#lang option')].map(o => [o.value, o.textContent, o.lang])), [['en', 'English', 'en'], ['el', 'Ελληνικά', 'el'], ['tr', 'Türkçe', 'tr'], ['ru', 'Русский', 'ru']]);
+  await page.evaluate(() => CARDS.cameras(LAYERS.cameras.items[0])); assert.match(await cardText(page), /^×\s*Test Ave NB @ First St[\s\S]*Greek\s+Λεωφόρος NB/, 'English first, the Greek name beside it');
+  await Promise.all([page.waitForNavigation(), page.selectOption('#lang', 'tr')]); await worded(page);
+  assert.deepEqual([...await said(page), await page.evaluate(() => [new URLSearchParams(location.search).get('lang'), localStorage.getItem('lang')].join())], ['tr', 'tr', 'Kıbrıs 3D', 'Uçaklar', 'tr,tr']);
+  await page.goto(IN('en')); await worded(page); assert.deepEqual((await said(page)).slice(0, 2), ['tr', 'tr'], 'remembered without a word in the address');
+  await page.goto(IN('ru')); await worded(page); assert.deepEqual(await said(page), ['ru', 'ru', 'Кипр в 3D', 'Самолёты'], 'the address comes before what is remembered');
+  await page.evaluate(() => CARDS.cameras(LAYERS.cameras.items[0])); assert.match(await cardText(page), /^×\s*Test Ave NB @ First St[\s\S]*Греческий\s+Λεωφόρος NB/);
+  await page.goto(IN('xx')); await worded(page); assert.deepEqual((await said(page)).slice(0, 2), ['tr', 'tr'], 'a language that the page has not is no language');
+  await Promise.all([page.waitForNavigation(), page.selectOption('#lang', 'el')]); await worded(page); await page.evaluate(() => CARDS.cameras(LAYERS.cameras.items[0]));
+  assert.match(await cardText(page), /^×\s*Λεωφόρος NB[\s\S]*Αγγλικά\s+Test Ave NB @ First St/, 'in Greek the Greek name first');
+  await Promise.all([page.waitForNavigation(), page.selectOption('#lang', 'en')]); await worded(page); assert.deepEqual([...await said(page), await page.evaluate(() => location.search + '|' + localStorage.getItem('lang'))], ['en', 'en', 'Cyprus in 3D', 'Aircraft', '|en']);
+});
+T('words: where the browser keeps nothing, the address still chooses the language, and the question for the token is in it', {token: null, url: IN('el'), before: `Object.defineProperty(window, 'localStorage', {get() { throw new DOMException('no storage here', 'SecurityError'); }});`}, async page => {
+  await worded(page); assert.equal(await page.evaluate(() => { try { return localStorage.length; } catch (e) { return e.name; } }), 'SecurityError');
+  assert.deepEqual(await page.evaluate(() => [document.documentElement.lang, document.querySelector('#ask').open, document.querySelector('#ask h2').textContent, document.querySelector('#ask button').textContent]), ['el', true, 'Διακριτικό του Mapbox', 'Εμφάνιση του χάρτη']);
+  assert.deepEqual((await page.evaluate(() => [...document.querySelectorAll('#ask h2, #ask p, #ask label, #ask button')].map(e => e.textContent))).flatMap(latin), []);
+  await page.fill('#token', 'sk.eyJ1Ijoi.abc'); await page.click('#ask button'); assert.match(await page.innerText('#ask .problem'), /μυστικό διακριτικό/);
+  await Promise.all([page.waitForNavigation(), page.evaluate(() => { const s = document.querySelector('#lang'); s.value = 'tr'; s.dispatchEvent(new Event('change', {bubbles: true})); })]); await worded(page);
+  assert.deepEqual(await page.evaluate(() => [document.documentElement.lang, location.search, document.querySelector('#ask h2').textContent]), ['tr', '?lang=tr', 'Mapbox belirteci']);
+});
+T('words: a word that Greek lacks is said in English, and without the Greek file the whole page is English', {url: IN('el'), files: {'3d/i18n/el.json': Object.fromEntries(Object.entries(EL).filter(([k]) => k !== 'layer.ships' && k !== 'ago.h'))}}, async (page, log) => {
+  assert.deepEqual(await said(page), ['el', 'el', 'Κύπρος 3D', 'Αεροσκάφη']); assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.layer b')].slice(0, 3).map(b => b.textContent)), ['Αεροσκάφη', 'Ships', 'Κίνηση τώρα']);
+  assert.deepEqual(await page.evaluate(() => [txt('ago.h', {n: 3}), txt('ago.min', {n: 1}), txt('ago.min', {n: 5}), txt('no.such.word'), txt('no.such.word', {n: 2})]), ['3 h ago', EL['ago.min'].split('|')[0].replace('{n}', 1), EL['ago.min'].split('|').at(-1).replace('{n}', 5), 'no.such.word', 'no.such.word'],
+    'the English form for an English word, the Greek forms for a Greek one, and the key where there is no word at all');
+  await page.route('**/3d/i18n/el.json*', r => r.fulfill({status: 404, body: 'not found'})); await page.goto(IN('el')); await worded(page);
+  assert.deepEqual(await page.evaluate(() => [document.documentElement.lang, document.title, ...[...document.querySelectorAll('.layer b')].slice(0, 2).map(b => b.textContent)]), ['en', 'Cyprus in 3D', 'Aircraft', 'Ships'], 'English, and the page says that it is English');
+  assert(log.errors.some(e => /^Map: words/.test(e)), 'the page said nothing about its missing words: ' + log.errors); log.errors.splice(0);      // that warning is what this test asked for
+});
+const GREEK_TEXT = {...MADE, '3d/i18n/landmarks.el.json': {machine: true, tours: {'First tour': 'Πρώτη περιήγηση'}, texts: {a: {text: 'Το Άλφα κτίστηκε πρώτο. Είναι παλιό.'}}}};
+T('words: read aloud takes a voice of the language of the text, and a translated text says that a machine made it', {url: IN('el'), files: GREEK_TEXT, edit: VOICE("[{lang: 'en-GB', default: true}, {lang: 'el-GR'}]")}, async page => {
+  await startTour(page, 'Πρώτη περιήγηση', .25); const read = page.locator('#tour button', {hasText: 'Εκφώνηση'}); assert.equal(await read.isVisible(), true);
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('#tour h2').textContent, document.querySelector('#tour .story').lang, document.querySelector('#tour .story').textContent]), ['Κάστρο Άλφα', 'el', 'Το Άλφα κτίστηκε πρώτο. Είναι παλιό.']);
+  assert.match(await page.innerText('#tour .from'), /Μηχανική μετάφραση/); await read.click();
+  assert.deepEqual(await page.evaluate(() => told.slice(0, 3)), ['Κάστρο Άλφα. [el-GR]', 'Το Άλφα κτίστηκε πρώτο. [el-GR]', 'Είναι παλιό. [el-GR]'], 'the Greek text with the Greek voice');
+  await reaches(page, /2 από 3$/); await page.waitForFunction(() => told.includes('Gamma lies far away. [en-GB]'), null, {timeout: 15000});      // this one has no Greek text: it is read in English, by the English voice
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('#tour .story').lang, /Μηχανική/.test(document.querySelector('#tour .from').textContent)]), ['en', false]); await page.click('#tour button:has-text("Διακοπή")');
+  await page.evaluate(() => CARDS.landmarks(LAYERS.landmarks.items.find(l => l.id === 'c'))); assert.match(await cardText(page), /Gamma Abbey\s+Αξιοθέατο · στα αγγλικά/, 'a text that is not translated says so in one word');
+  await page.evaluate(() => CARDS.landmarks(LAYERS.landmarks.items.find(l => l.id === 'a'))); assert.match(await cardText(page), /Κάστρο Άλφα\s+Αξιοθέατο\s/);
+});
+T('words: without a voice of its language a text is not read aloud; an English one still is', {url: IN('el'), files: GREEK_TEXT, edit: VOICE("[{lang: 'en-GB'}]")}, async page => {
+  await startTour(page, 'Πρώτη περιήγηση', 5); const read = page.locator('#tour button', {hasText: 'Εκφώνηση'}); await page.waitForSelector('#tour h2'); assert.equal(await read.isVisible(), false, 'no Greek voice here');
+  await page.click('#tour button:has-text("Επόμενο")'); await reaches(page, /2 από 3/); assert.equal(await read.isVisible(), true); assert.deepEqual(await page.evaluate(() => told), []); await page.click('#tour button:has-text("Διακοπή")');
+});
+T('words: on a laptop the Greek places fit one row at 1280 pixels, and at 1024 the card starts under the two rows of switches', {size: {width: 1280, height: 720}, url: IN('el')}, async page => {
+  assert.deepEqual(await page.evaluate(() => { const p = document.querySelector('#places'); return [p.scrollWidth <= p.clientWidth, document.querySelector('#top').offsetHeight, getComputedStyle(document.body).getPropertyValue('--top-extra')]; }), [true, 44, '0px']);
+  await page.setViewportSize({width: 1024, height: 720}); await page.waitForFunction(() => document.querySelector('#top').offsetHeight > 44 && getComputedStyle(document.body).getPropertyValue('--top-extra') !== '0px');
+  await page.evaluate(() => CARDS.aircraft(LAYERS.aircraft.items[0])); const [top, card] = await page.evaluate(() => ['#top', '#card'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }));
+  assert(card[0] >= top[1] + 4, `the card starts at ${card[0]}, the switches end at ${top[1]}`); assert(card[1] <= 720 - 100, 'the card ends above the places: ' + card[1]);
+});
+// Greek, Turkish and Russian words are longer than the English ones: on a small phone nothing may leave the screen or be cut off
+const fits = () => { const W = innerWidth, bad = [], inScroller = n => { for (let p = n.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX) && p.scrollWidth > p.clientWidth) return true; return false; };
+  if (document.documentElement.scrollWidth > W + 1) bad.push('the page scrolls sideways');
+  for (const e of document.querySelectorAll('.panel, .panel *, dialog[open], dialog[open] *, #dock *')) { if (!e.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})) continue; const r = e.getBoundingClientRect(), o = getComputedStyle(e); if (!r.width || !r.height) continue;
+    const name = `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''} "${(e.textContent || '').trim().slice(0, 30)}"`;
+    if ((r.right > W + 1 || r.left < -1) && !inScroller(e)) bad.push(`${name} is at ${Math.round(r.left)}..${Math.round(r.right)}`);
+    if (!e.children.length && o.display !== 'inline' && !/auto|scroll/.test(o.overflowX) && e.tagName !== 'INPUT' && e.scrollWidth > e.clientWidth + 1) bad.push(`${name} is cut off: ${e.scrollWidth} in ${e.clientWidth}`); }
+  return [...new Set(bad)]; };
+for (const lang of ['el', 'tr', 'ru']) for (const width of [320, 390]) T(`words: at ${width} pixels every panel fits the screen in ${lang}`, {size: {width, height: width === 320 ? 568 : 844}, touch: true, calm: true, url: IN(lang)}, async page => {
+  const look = async what => { await page.waitForTimeout(400); assert.deepEqual(await page.evaluate(fits), [], what); };
+  await look('the page as it opens');
+  const head = await page.evaluate(() => { const r = e => document.querySelector(e).getBoundingClientRect(), h = document.querySelector('#side h1'); return [h.scrollWidth <= h.clientWidth, r('#side h1').right <= r('#tools').left + 1]; }); assert.deepEqual(head, [true, true], 'the title is whole and ends before "Search" and "Layers"');
+  assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('#light button')].map(b => Math.round(b.getBoundingClientRect().top))).size), 1, 'the times of day stand in one row');
+  await page.click('#fold'); await look('the layers'); await page.evaluate(() => { document.querySelector('#side').scrollTop = 1e5; }); await look('the end of the layers, with the quality'); await page.click('#fold');
+  await page.evaluate(() => CARDS.aircraft(LAYERS.aircraft.items[0])); await look('the card of an aircraft'); await page.evaluate(() => CARDS.weather(LAYERS.weather.items[0])); await look('the card of a weather station');
+  await page.evaluate(() => CARDS.landmarks(LAYERS.landmarks.items.find(l => l.id === 'agios-nikolaos-tis-stegis'))); await look('the card of a landmark with a long name'); await page.evaluate(() => document.querySelector('#card .close').click());
+  await page.evaluate(() => document.querySelector('#forecast-open').click()); await look('the forecast'); await page.evaluate(() => document.querySelector('#forecast-open').click());
+  await page.evaluate(() => document.querySelector('#journey-open').click()); await look('the journey'); await page.evaluate(() => document.querySelector('#journey .shut').click());
+  await page.evaluate(() => document.querySelector('#places').lastChild.click()); await look('the list of tours'); await page.evaluate(() => document.querySelector('#tours button').click()); await page.waitForSelector('#tour:not([hidden])'); await look('a tour');
+  assert.deepEqual(await page.evaluate(() => { const t = document.querySelector('#tour'), r = t.getBoundingClientRect(), keys = [...t.querySelectorAll('.keys button')].filter(b => !b.hidden).map(b => b.getBoundingClientRect()); return [r.top >= 0, keys.every(k => k.bottom <= r.bottom + 1 && k.bottom <= innerHeight)]; }), [true, true], 'the keys of the tour are in reach');
+  await page.evaluate(() => stopTour());
+});
+
 (async () => {
   let bad = 0; const list = results.filter(r => !only || r[0].includes(only));
   // A second software renderer can starve the accelerated forecast's frame sampler.

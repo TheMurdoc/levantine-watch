@@ -10,16 +10,16 @@
      Outside the box nothing is whitened, whatever the picture has there: on a clear day it has a few such pixels on chalk and salt.
    - The row names the day and says roughly how much ground is white. Under cloud the snow of today is unknown: the row then names an older day, and says so.
    For a test or the console: LAYERS.snow.seen() gives the day that is shown and what was found. */
-{
+worded(() => {
   const AT = d => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_NDSI_Snow_Cover/default/${d}/GoogleMapsCompatible_Level8/8/101/151.png`, Z = 8, TX = 151, TY = 101;
   const BOX = [32.70, 34.85, 33.10, 35.02], DAYS = 8, CLEAR = .8, SNOW = 20, HOUR = 36e5;      // west, south, east, north; SNOW: the least snow index that is drawn
-  const L = LAYERS.snow = {name: 'Snow on Troodos', on: false, ids: ['snow'], colour: '#f4f8ff', items: [], count: '',
-    thanks: a => ['Snow: ', a('https://earthdata.nasa.gov/gibs', 'NASA GIBS'), ', VIIRS on NOAA-20'], start() { turn(); },
+  const L = LAYERS.snow = {name: txt('layer.snow'), on: false, ids: ['snow'], colour: '#f4f8ff', items: [], count: '',
+    thanks: a => [txt('fact.snow') + ': ', a('https://earthdata.nasa.gov/gibs', 'NASA GIBS'), ', ' + txt('snow.viirs')], start() { turn(); },
     get note() {
-      const about = found && (found.km2 < 1 ? 'under 1' : 'about ' + Math.round(found.km2));
-      return state.cannot ? 'this browser cannot read the pictures' : !state.asked ? this.on ? 'loading' : 'where the last clear day had it'
-        : found ? `${dayOf(found.day)}: ${found.snow ? `snow on ${about} km²` : 'no snow'}${state.missed ? `; ${state.missed} picture${state.missed === 1 ? '' : 's'} did not come` : state.since ? '; cloud since' : ''}`
-        : state.missed === DAYS ? undefined : `cloud on each of the last ${DAYS} days${state.missed ? `; ${state.missed} pictures did not come` : ''}: not known`;
+      const about = found && (found.km2 < 1 ? txt('snow.under') : txt('word.about', {x: Math.round(found.km2)}));
+      return state.cannot ? txt('snow.cannot') : !state.asked ? this.on ? txt('row.loading') : txt('snow.idle')
+        : found ? `${dayOf(found.day)}: ${found.snow ? txt('snow.on', {about}) : txt('snow.none')}${state.missed ? '; ' + txt('snow.missed', {n: state.missed}) : state.since ? '; ' + txt('snow.since') : ''}`
+        : state.missed === DAYS ? undefined : `${txt('snow.cloud', {n: DAYS})}${state.missed ? '; ' + txt('snow.missed.all', {n: state.missed}) : ''}: ${txt('snow.unknown')}`;
     }};
   const lonOf = x => (TX + x / 256) / 2 ** Z * 360 - 180, latOf = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * (TY + y / 256) / 2 ** Z))) * 180 / Math.PI;
   const xOf = lon => ((lon + 180) / 360 * 2 ** Z - TX) * 256, yOf = lat => ((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * 2 ** Z - TY) * 256;
@@ -88,4 +88,4 @@
     add({id: 'snow', slot: 'bottom', type: 'raster', source: 'snow', paint: {'raster-opacity': .95, 'raster-fade-duration': 0, 'raster-resampling': 'linear', 'raster-emissive-strength': .15}});
   });
   rows();
-}
+});

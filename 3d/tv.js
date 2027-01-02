@@ -22,7 +22,7 @@
    For a test or the console: TV.start(), TV.end(), TV.now() (what is on, and `shots`: how many there have been), TV.shots() (the last 200), TV.speed (60 runs an hour in a minute: every wait is that much
    shorter and the clock of the 15 minutes that much faster), TV.random (a function like Math.random). */
 const TV = {on: false, speed: 1, random: Math.random};
-{
+worded(() => {
   const bus = LAYERS.buses, L = LAYERS.landmarks, fleet = LAYERS.ships, air = LAYERS.aircraft;
   const AGAIN = 15 * 60000, NEAR = 12000, TILES = 4000, FADE = 600, BACK = 10000, SLOWEST = 120000, PAD = {top: 0, bottom: 0, left: 0, right: 0};
   const ISLAND = [31.9, 34.3, 34.8, 35.9];        // west, south, east, north: a ship or an aircraft outside is not "the island"
@@ -30,13 +30,13 @@ const TV = {on: false, speed: 1, random: Math.random};
   const RATE = {landmark: 15, harbour: 5, village: 5, town: 4, rain: 3, sunset: 1.5};      // degrees a second: once round a landmark in 24 seconds, slowly past everything else
   const VIEW = {harbour: [15.8, 64], village: [15.6, 62], rain: [13.4, 58], sunset: [13.6, 76]};      // zoom and tilt
   const PROGRAMME = ['live', 'place', 'live', 'place', 'sky', 'place'], LIVE = ['bus', 'ship', 'plane'], PLACE = ['landmark', 'harbour', 'landmark', 'village', 'landmark', 'town'];
-  const HINT = 'TV view. T or a touch of the map ends it, the arrow keys take the next or the last shot, Space holds.';
+  const HINT = txt('tv.hint');
   const auto = new URLSearchParams(location.search).has('tv');
 
   /* ---------- what is on the page ---------- */
   const words = el('span'), hint = el('small'), line = el('p', {id: 'tv-line', hidden: true}, words, hint), dark = el('div', {id: 'tv-dark'});
   line.setAttribute('role', 'status');
-  const button = el('button', {type: 'button', textContent: 'TV', title: 'TV view: the map shows the island by itself. Key T', onclick: () => start()});
+  const button = el('button', {type: 'button', textContent: txt('tv.button'), title: txt('tv.title'), onclick: () => start()});
   button.setAttribute('aria-keyshortcuts', 'T');
   $('#places').insertBefore(button, $('#places').lastChild); $('#dock').append(line);
   document.head.append(el('style', {textContent: `
@@ -58,13 +58,14 @@ const TV = {on: false, speed: 1, random: Math.random};
   /* ---------- the places of 3d/tv.json ---------- */
   let data = null, asking = null;
   const title = p => [p?.n?.en, p?.n?.el, p?.n?.tr].find(s => typeof s === 'string' && s.trim())?.trim() || '';      // English first, then Greek, then Turkish: one rule for every place
+  const shown = p => named(p.n).trim();       // what the line says: the name in the page's language where the place has one
   const spot = p => !!title(p) && Array.isArray(p.c) && p.c.length === 2 && p.c.every(Number.isFinite) && near(p.c[0], p.c[1]);
   const turned = text => { let h = 0; for (const c of text) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360 - 180; };       // which way the first look goes: always the same for a place
-  const place = (kind, p, said) => ({key: `${kind}:${title(p)}@${p.c.map(x => x.toFixed(3))}`, kind, name: title(p), at: p.c, stop: {c: p.c, view: [...VIEW[kind], turned(title(p))]}, says: () => said(title(p))});
+  const place = (kind, p, said) => ({key: `${kind}:${title(p)}@${p.c.map(x => x.toFixed(3))}`, kind, name: title(p), at: p.c, stop: {c: p.c, view: [...VIEW[kind], turned(title(p))]}, says: () => said(shown(p))});
   const load = () => asking ??= get('3d/tv.json').then(d => {
     const list = k => (Array.isArray(d?.[k]) ? d[k] : []).filter(spot), pair = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
     data = {line: Array.isArray(d?.line) && d.line.length > 1 && d.line.every(pair) ? d.line : null,
-      harbour: list('harbours').map(p => place('harbour', p, n => n + ' · harbour')), village: list('villages').map(p => ({...place('village', p, n => n + ' · a village in the hills'), credit: 'Which villages lie in the hills: heights of the Copernicus DEM, through Open-Meteo'})),
+      harbour: list('harbours').map(p => place('harbour', p, name => txt('tv.harbour', {name}))), village: list('villages').map(p => ({...place('village', p, name => txt('tv.village', {name})), credit: txt('credit.villages')})),
       coast: list('coast').filter(p => pair(p.sea))};
   }).catch(() => { asking = null; data = null; });       // without the file: landmarks and the towns, and no counting of north and south
   /* North of the middle of the UN buffer zone? null when the line is not known. West of its western end everything is south; east of its eastern end, what lies north of that end is north. */
@@ -103,28 +104,28 @@ const TV = {on: false, speed: 1, random: Math.random};
       const now = bus.now(), all = (bus.items || []).filter(b => b.bus && (!b.gps || b.speed > 1) && bus.where(b, now + 45000)), real = all.filter(b => b.gps);
       return (real.length ? real : all).map(b => ({key: 'bus:' + (b.gps ? b.id : [b.op.n, b.t, b.start].join(' ')), kind: 'bus', live: true, at: [b.lon, b.lat],
         start() { RIDE.bus(b); RIDE.view(any(['behind', 'behind', 'front'])); }, still() { const [lon, lat, way] = bus.where(b, bus.now()) || [b.lon, b.lat, b.way]; return still(lon, lat, 16.6, 62, way); },
-        says() { const n = bus.next(b, bus.now()); return `Line ${n?.line ?? ''}${n?.to ? ' to ' + n.to : ''} · ${b.gps ? 'where its GPS put it about a minute ago' : 'where the timetable puts it now, not GPS'}`; }}));
+        says() { const n = bus.next(b, bus.now()); return `${n?.to ? txt('bus.line.to', {line: n.line ?? '', to: n.to}) : txt('bus.line', {line: n?.line ?? ''})} · ${txt(b.gps ? 'tv.bus.gps' : 'tv.bus.timetable')}`; }}));
     },
     ship: () => !fleet.on ? [] : (fleet.items || []).filter(v => Number.isFinite(v.sog) && v.sog > 3 && around(v) && Number.isFinite(v.age) && recent(reported(v), 15)).map(item => {
       const at = reported(item), v = {...item, get age() { return (Date.now() - at) / 60000; }};
       return {key: 'ship:' + (v.mmsi ?? v.name), kind: 'ship', live: true, at: [v.lon, v.lat],
       start() { RIDE.ship(v); RIDE.view(any(['behind', 'above'])); }, still: () => still(v.lon, v.lat, 14.8, 58, v.heading ?? v.cog),
-      says: () => `${(v.name || 'Unnamed ship').replaceAll('_', ' ')} · ${v.sog.toFixed(1)} knots, where it reported to be ${ago(at)}`};
+      says: () => txt('tv.ship', {name: (v.name || txt('ship.unnamed')).replaceAll('_', ' '), knots: txt('unit.knots', {n: nf(v.sog, 1)}), ago: ago(at)})};
     }),
     plane: () => !air.on ? [] : (air.items || []).filter(f => !f.mil && around(f) && RIDE.can.plane(f) && currentPlane(f)).map(f => ({key: 'plane:' + f.hex, kind: 'plane', live: true, at: [f.lon, f.lat],      // no military aircraft: the TV view picks by itself, and it does not pick those
       start() { RIDE.plane(f); }, still: () => still(f.lon, f.lat, 11.6, 40, f.trk),
-      says: () => `${f.callsign || f.reg || f.hex} · ${Math.round((num(f.alt) ?? 0) * .3048).toLocaleString('en')} m high, where it reported to be ${ago(Date.parse(live.generated))}`})),
+      says: () => txt('tv.plane', {name: f.callsign || f.reg || f.hex, m: nf(Math.round((num(f.alt) ?? 0) * .3048)), ago: ago(Date.parse(live.generated))})})),
     landmark: () => !L.on ? [] : L.items.map(l => l.tv ??= {key: 'landmark:' + l.id, kind: 'landmark', name: l.name, at: l.c, stop: {c: l.c, view: l.view}, says: () => l.name}),
     harbour: () => data?.harbour || [],
     village: () => data?.village || [],
     town: () => towns,
     rain: () => !LAYERS.weather.on ? [] : (LAYERS.weather.items || []).filter(s => s.now?.rain > .1 && recent(s.own ? Date.parse(s.at) : s.now.at, 90)).map(s => ({key: 'rain:' + s.name, kind: 'rain', name: s.name, at: [s.lon, s.lat], stop: still(s.lon, s.lat, ...VIEW.rain, turned(s.name)),
-      says: () => `Rain at ${s.name} · ` + (s.own ? `${s.now.rain} mm in the last 10 minutes, measured ${ago(Date.parse(s.at))}` : `${s.now.rain} mm, a weather model's value for ${utc(s.now.at)}`)})),
+      says: () => s.own ? txt('tv.rain.measured', {name: s.name, mm: nf(s.now.rain), ago: ago(Date.parse(s.at))}) : txt('tv.rain.model', {name: s.name, mm: nf(s.now.rain), at: utc(s.now.at)})})),
     sunset() {                                    // from 10 degrees above the horizon to 3 below, while it goes down: a coast from which the sea is open that way
       const t = clock(), s = sun(t);
       if (!(s.high < 10 && s.high > -3 && sun(t + 6e5).high < s.high)) return [];
       return (data?.coast || []).filter(p => s.way >= p.sea[0] && s.way <= p.sea[1]).map(p => ({key: `sunset:${title(p)}@${p.c.map(x => x.toFixed(3))}`, kind: 'sunset', name: title(p), at: p.c, stop: still(p.c[0], p.c[1], ...VIEW.sunset, s.way),
-        says: () => { const now = sun(clock()); return `Towards the sunset from ${title(p)} · the sun ${now.high > 0 ? `${Math.max(1, Math.round(now.high))}° above the horizon` : 'just under the horizon'} in the ${compass(now.way)}, by calculation`; }}));
+        says: () => { const now = sun(clock()); return txt(now.high > 0 ? 'tv.sunset.above' : 'tv.sunset.under', {name: shown(p), n: Math.max(1, Math.round(now.high)), in: compass(now.way, 'in')}); }}));
     },
   };
   const towns = PLACES.slice(1).map(([name, lon, lat, zoom, tilt, way]) => ({key: 'town:' + name, kind: 'town', name, at: [lon, lat], stop: {c: [lon, lat], view: [zoom, tilt, way]}, says: () => name}));       // the page's own good views
@@ -157,10 +158,10 @@ const TV = {on: false, speed: 1, random: Math.random};
   const alive = mine => TV.on && mine === run;
   const say = () => {
     const s = cur, ride = s?.riding && RIDE.who();
-    let text = !s ? 'TV view' : ride ? ride.words.filter(Boolean).join(' · ') : s.riding || s.frozen ? s.last || s.says() : s.says();
+    let text = !s ? txt('tv.view') : ride ? ride.words.filter(Boolean).join(' · ') : s.riding || s.frozen ? s.last || s.says() : s.says();
     if (s) s.last = text;
-    if (lost) text += navigator.onLine === false ? ' · no connection: this picture stays' : ' · the next picture did not load: this one stays';
-    else if (held) text += ' · held';
+    if (lost) text += ' · ' + txt(navigator.onLine === false ? 'tv.offline' : 'tv.failed');
+    else if (held) text += ' · ' + txt('tv.held');
     if (words.textContent !== text) words.textContent = text;
     const small = s?.credit || (hinting ? HINT : '');
     if (hint.textContent !== small) hint.textContent = small;
@@ -329,4 +330,4 @@ const TV = {on: false, speed: 1, random: Math.random};
     }
     if (auto && !TV.on && !run) start();          // ?tv in the address: at once, for a screen on a wall
   });
-}
+});

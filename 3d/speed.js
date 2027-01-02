@@ -7,9 +7,9 @@
    "Quality" decides: automatic (as above), high (everything, whatever it costs), low (steps 1 to 4 from the start, and no further). The choice is kept in this browser, if it allows that.
    Nothing here ends a ride along or a tour. */
 const SPEED = {level: 0, quality: 'automatic', frame: null, lost: 0};
-{
+worded(() => {
   const SLOW = 40, SPAN = 2000, LEAST = 8, REST = 1000, BACK = 1000, LOW = 4, LAST = 5, CHOICES = ['automatic', 'high', 'low'];
-  const LEFT = ['', 'the shadows of the houses', 'the farther houses', 'Mapbox\u2019s landmarks while the map moves', 'some sharpness', 'our own landmark models'];
+  const LEFT = [1, 2, 3, 4, 5].map(n => txt('speed.left.' + n));      // what goes at each step, in words
   const all = HOUSES.most, within = n => Math.max(0, Math.min(LAST, Math.round(n) || 0));
   const chosen = kept.get('quality');
   SPEED.quality = CHOICES.includes(chosen) ? chosen : 'automatic';
@@ -98,9 +98,9 @@ const SPEED = {level: 0, quality: 'automatic', frame: null, lost: 0};
 
   /* ---------- the setting ---------- */
   const box = el('div', {id: 'quality'}), keys = el('div'), told = el('small');
-  keys.setAttribute('role', 'group'); keys.setAttribute('aria-label', 'Quality');
-  keys.append(...CHOICES.map(k => el('button', {type: 'button', textContent: k[0].toUpperCase() + k.slice(1), onclick: () => choose(k)})));
-  box.append(el('b', {textContent: 'Quality'}), keys, told); $('.layers').after(box);
+  keys.setAttribute('role', 'group'); keys.setAttribute('aria-label', txt('quality.label'));
+  keys.append(...CHOICES.map(k => el('button', {type: 'button', textContent: txt('quality.' + k), onclick: () => choose(k)})));
+  box.append(el('b', {textContent: txt('quality.label')}), keys, told); $('.layers').after(box);
   document.head.append(el('style', {textContent: `
     #quality{margin:8px 0 2px;padding-top:8px;border-top:1px solid var(--line)}
     #quality b{display:block;margin-bottom:5px;font-weight:500}
@@ -113,11 +113,10 @@ const SPEED = {level: 0, quality: 'automatic', frame: null, lost: 0};
   let saidAt = 0;
   function say(now) {                               // at most twice a second: it is read by people
     const t = performance.now(); if (!now && t - saidAt < 500) return; saidAt = t;
-    const text = (SPEED.level ? `Left out: ${LEFT.slice(1, SPEED.level + 1).join(', ')}.` : 'Everything is drawn.')
-      + (SPEED.frame == null ? ' Move the map, and its speed is measured here.' : ` Measured while the map moved: ${Math.round(SPEED.frame)} ms for a picture, ${Math.round(1000 / SPEED.frame)} a second.`)
-      + (SPEED.lost ? ` The graphics memory ran out ${SPEED.lost === 1 ? 'once' : SPEED.lost + ' times'}.` : '');
+    const text = [SPEED.level ? txt('speed.left', {list: LEFT.slice(0, SPEED.level).join(', ')}) : txt('speed.all'),
+      SPEED.frame == null ? txt('speed.move') : txt('speed.measured', {ms: Math.round(SPEED.frame), n: Math.round(1000 / SPEED.frame)}), SPEED.lost ? txt('speed.lost', {n: SPEED.lost}) : ''].filter(Boolean).join(' ');
     if (told.textContent !== text) told.textContent = text;
   }
   function draw() { [...keys.children].forEach((b, i) => { b.ariaPressed = String(CHOICES[i] === SPEED.quality); }); say(true); }
   draw();
-}
+});

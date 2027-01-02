@@ -9,14 +9,14 @@
    far ends. The water then covers the deepest part that holds the measured share of that volume, and the rest of the full lake is a brown rim. At 100 % it is the
    outline itself. Every card says so.
    For a test or the console: LAYERS.dams.water(name) gives the share of the full lake's area that is drawn as water. */
-{
+worded(() => {
   const BED = '#8c6d46', WATER = '#3f8fc0', CELLS = 5000, SMALLEST = 5, TAPER = .75, AT_WALL = 45;      // CELLS: about how many squares the grid of a lake has; SMALLEST: their least size in metres; TAPER: how much shallower the far end is; AT_WALL: metres from the wall within which a bank is the wall itself
   const SOURCE = 'https://dams.wdd.moa.gov.cy/', FULL = .995;
-  const L = LAYERS.dams = {name: 'Dams', on: true, ids: ['dams-bed', 'dams-water', 'dams-rim', 'dams'], colour: WATER, items: [], lost: false,
+  const L = LAYERS.dams = {name: txt('layer.dams'), on: true, ids: ['dams-bed', 'dams-water', 'dams-rim', 'dams'], colour: WATER, items: [], lost: false,
     start() { load(); }};
   // The credit stands in the map's own credits while the layer is on, as for the other sources of data/live.json. The link to OpenStreetMap's copyright page stands in
   // the same line already (Mapbox's own credit, and the landmarks'): it is not repeated here
-  CREDITS['dams-bed'] = `Dams: <a href="${SOURCE}" target="_blank" rel="noopener">Water Development Department</a>. Lakes: © OpenStreetMap contributors, ODbL`;
+  CREDITS['dams-bed'] = `${txt('layer.dams')}: ${linked(SOURCE, txt('source.wdd'))}. ${txt('dams.lakes')}: ${txt('credit.osm')}, ODbL`;
   let shapes = null, loading = null, queue = [], working = 0;
   const number = x => typeof x === 'number' && Number.isFinite(x);
   const load = () => loading ??= get('3d/dams.json').then(list => {
@@ -103,41 +103,41 @@
     if (queue.length && !working) working = setTimeout(work);
     const read = items.filter(d => d.reading), newest = read.map(d => d.reading.at).sort().at(-1), stored = read.reduce((a, d) => a + d.reading.mcm, 0), room = read.reduce((a, d) => a + d.reading.capacity, 0);
     Object.assign(L, {items, count: read.length || '', at: null, lost: !read.length && (!!live || LAYERS.aircraft.lost || !shapes),
-      note: !shapes ? loading ? 'loading' : undefined : read.length ? `${Math.round(stored / room * 100)} % full on ${dayOf(newest)}` : live ? 'no readings from the Water Development Department' : undefined});
+      note: !shapes ? loading ? txt('row.loading') : undefined : read.length ? txt('dams.note', {pct: txt('unit.percent', {n: Math.round(stored / room * 100)}), day: dayOf(newest)}) : live ? txt('dams.noreadings') : undefined});
     const water = [], beds = [], points = [];
     items.forEach((d, i) => {
       const drawn = d.shape.drawn?.key === d.key ? d.shape.drawn : null, p = {i, name: d.name, known: !!d.reading};
       for (const poly of d.shape.polys) beds.push(feature('Polygon', poly, p));
       if (d.reading && drawn?.water.length) water.push(feature('MultiPolygon', drawn.water, p));
-      points.push(feature('Point', [d.lon, d.lat], {...p, text: d.reading ? `${d.name} ${Math.round(d.share * 100)} %` : d.name}));
+      points.push(feature('Point', [d.lon, d.lat], {...p, text: d.reading ? `${d.name} ${txt('unit.percent', {n: Math.round(d.share * 100)})}` : d.name}));
     });
     return [collection(points), collection(beds), collection(water)];
   };
   SOURCES.dams = [make, 'dams', 'dams-bed', 'dams-water'];
 
   /* ---------- the card ---------- */
-  const mcm = x => `${x < 10 ? x.toFixed(2) : x.toFixed(1)} million m³`, pct = x => `${x < .1 && x > 0 ? (x * 100).toFixed(1) : Math.round(x * 100)} %`;
-  const month = k => new Date(k + '-15T12:00:00Z').toLocaleDateString('en-GB', {month: 'long', year: 'numeric'}), short = k => new Date(k + '-15T12:00:00Z').toLocaleDateString('en-GB', {month: 'short', year: '2-digit'});
+  const mcm = x => txt('unit.mcm', {n: nf(x, x < 10 ? 2 : 1)}), pct = x => txt('unit.percent', {n: x < .1 && x > 0 ? nf(x * 100, 1) : Math.round(x * 100)});
+  const month = k => new Date(k + '-15T12:00:00Z').toLocaleDateString(LOCALE, {month: 'long', year: 'numeric'}), short = k => new Date(k + '-15T12:00:00Z').toLocaleDateString(LOCALE, {month: 'short', year: '2-digit'});
   const svg = (tag, attrs, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.append(...kids); return e; };
   const line = (months, capacity) => {            // a small line of the last months: the share of the full lake at the last reading of each
     const W = 300, H = 64, x = i => 4 + i * (W - 8) / (months.length - 1), y = v => H - 14 - Math.min(1, v / capacity) * (H - 22);
     const text = (at, anchor, words) => { const t = svg('text', {x: at, y: H - 2, 'text-anchor': anchor, 'font-size': 10, fill: 'currentColor'}); t.textContent = words; return t; };
-    return svg('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img', class: 'dam-line', 'aria-label': `Share of the full lake at the end of each month, ${month(months[0][0])} to ${month(months.at(-1)[0])}`},
+    return svg('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img', class: 'dam-line', 'aria-label': txt('dams.chart', {from: month(months[0][0]), to: month(months.at(-1)[0])})},
       svg('line', {x1: 4, x2: W - 4, y1: y(capacity), y2: y(capacity), stroke: 'currentColor', 'stroke-opacity': .35, 'stroke-dasharray': '2 3'}), svg('line', {x1: 4, x2: W - 4, y1: y(0), y2: y(0), stroke: 'currentColor', 'stroke-opacity': .35}),
       svg('polyline', {points: months.map(([, v], i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' '), fill: 'none', stroke: WATER, 'stroke-width': 2, 'stroke-linejoin': 'round'}),
-      svg('circle', {cx: x(months.length - 1), cy: y(months.at(-1)[1]), r: 3, fill: WATER}), text(4, 'start', short(months[0][0])), text(W - 4, 'end', short(months.at(-1)[0])), text(W / 2, 'middle', 'full at the dotted line'));
+      svg('circle', {cx: x(months.length - 1), cy: y(months.at(-1)[1]), r: 3, fill: WATER}), text(4, 'start', short(months[0][0])), text(W - 4, 'end', short(months.at(-1)[0])), text(W / 2, 'middle', txt('dams.dotted')));
   };
   CARDS.dams = d => {
     const r = d.reading, b = r?.before, months = (Array.isArray(r?.months) ? r.months : []).filter(m => Array.isArray(m) && /^\d{4}-\d\d$/.test(m[0]) && number(m[1])).slice(-13);
-    card(`${d.name} dam`, r ? `Reservoir, ${pct(d.share)} full on ${dayOf(r.at, true)}` : 'Reservoir: no reading from the Water Development Department', r ? [
-      ['Stored', `${mcm(r.mcm)} of ${r.capacity < 10 ? r.capacity.toFixed(2) : r.capacity.toFixed(1)}`],
-      ['A year ago', b && number(b.mcm) ? `${pct(b.mcm / r.capacity)}, ${mcm(b.mcm)}, ${/^\d{4}-\d\d$/.test(b.at) ? 'at the last reading of ' + month(b.at) : 'on ' + new Date(b.at + 'T12:00:00Z').toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'})}` : 'no reading'],
-      ['Twelve months', months.length > 2 ? `${pct(months[0][1] / r.capacity)} at the end of ${month(months[0][0])}, ${pct(Math.min(...months.map(m => m[1])) / r.capacity)} at the lowest, ${pct(Math.max(...months.map(m => m[1])) / r.capacity)} at the highest` : null],
-      ['Collected', live?.dams?.asked ? ago(Date.parse(live.dams.asked)) : null], ['Source', 'Water Development Department, dams.wdd.moa.gov.cy'], ['Lake', `© OpenStreetMap contributors, ${d.osm}`]] : [['Lake', `© OpenStreetMap contributors, ${d.osm}`]],
-      r ? 'The volume is the Department\'s reading of that day. Where the water stands is drawn for the eye: an estimate from the outline of the full lake, not a survey. The brown rim is the rest of the full lake.' : 'The outline is the full lake.');
+    card(txt('dams.title', {name: d.name}), r ? txt('dams.kind', {pct: pct(d.share), day: dayOf(r.at, true)}) : txt('dams.kind.none'), r ? [
+      [txt('dams.stored'), txt('dams.of', {stored: mcm(r.mcm), room: nf(r.capacity, r.capacity < 10 ? 2 : 1)})],
+      [txt('dams.year'), b && number(b.mcm) ? `${pct(b.mcm / r.capacity)}, ${mcm(b.mcm)}, ${/^\d{4}-\d\d$/.test(b.at) ? txt('dams.at.month', {month: month(b.at)}) : txt('dams.on', {date: new Date(b.at + 'T12:00:00Z').toLocaleDateString(LOCALE, {day: 'numeric', month: 'long', year: 'numeric'})})}` : txt('dams.noreading')],
+      [txt('dams.twelve'), months.length > 2 ? txt('dams.months', {first: pct(months[0][1] / r.capacity), month: month(months[0][0]), low: pct(Math.min(...months.map(m => m[1])) / r.capacity), high: pct(Math.max(...months.map(m => m[1])) / r.capacity)}) : null],
+      [txt('fact.collected'), live?.dams?.asked ? ago(Date.parse(live.dams.asked)) : null], [txt('fact.source'), txt('source.wdd') + ', dams.wdd.moa.gov.cy'], [txt('fact.lake'), `${txt('credit.osm')}, ${d.osm}`]] : [[txt('fact.lake'), `${txt('credit.osm')}, ${d.osm}`]],
+      txt(r ? 'dams.text' : 'dams.text.none'));
     if (months.length > 2) $('#card dl').after(line(months, r.capacity));
   };
-  FINDS.dams = {kind: d => d.reading ? `Dam, ${pct(d.share)} full on ${dayOf(d.reading.at)}` : 'Dam', zoom: 13.6, names: d => [`${d.name} dam`, d.name, d.en, d.el, d.tr]};
+  FINDS.dams = {kind: d => d.reading ? txt('dams.find', {pct: pct(d.share), day: dayOf(d.reading.at)}) : txt('kind.dam'), zoom: 13.6, names: d => [txt('dams.title', {name: d.name}), d.name, d.en, d.el, d.tr]};
   document.head.append(el('style', {textContent: '#card .dam-line{display:block;width:100%;max-width:300px;height:auto;margin:10px 0 0;color:var(--dim)}'}));
 
   const drop = g => { g.beginPath(); g.moveTo(0, -15); g.bezierCurveTo(13, 0, 12, 14, 0, 14); g.bezierCurveTo(-12, 14, -13, 0, 0, -15); g.fill(); };
@@ -151,4 +151,4 @@
       paint: {'text-color': css('--ink'), 'text-halo-color': css('--bg'), 'text-halo-width': 1.2, 'text-emissive-strength': 1, 'icon-emissive-strength': 1}});
   });
   load(); rows();
-}
+});

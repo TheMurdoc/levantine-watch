@@ -1,0 +1,155 @@
+{
+ "machine": true,
+ "tours": {
+  "Walls, castles and harbours": "Surlar, kaleler ve limanlar",
+  "Ancient cities": "Antik kentler",
+  "Monasteries, painted churches and mountain villages": "Manastırlar, duvar resimli kiliseler ve dağ köyleri",
+  "Old Nicosia on foot": "Yürüyerek eski Lefkoşa",
+  "Castles, towers and the queen of the legends": "Kaleler, kuleler ve efsanelerin kraliçesi"
+ },
+ "texts": {
+  "paphos-castle": {
+   "text": "Baf limanının batı ucunda. Lüzinyanlar onu on üçüncü yüzyılda, 1222 depreminin yaklaşık 600 metre ötedeki daha eski bir kale olan Saranta Kolones'i yıkmasından sonra yaptı. Venedikliler batı kulesini 1570'te yıktı, Osmanlılar 1592'de yeniden inşa etti. Osmanlı yönetimi altında zemin kattaki odalar hapishane ve kışla olarak kullanıldı."
+  },
+  "kolossi": {
+   "text": "Üç katlı, 21 metre yüksekliğinde kare bir ana kule; 1454'te Hospitalier Şövalyeleri tarafından, arması duvarlarına oyulmuş olan komutanları Louis de Magnac döneminde yapıldı. Burada daha eski bir kale muhtemelen 1210'da inşa edilmişti. Orta Çağ'da burada yerel şeker kamışından, adanın başlıca ihraç ürünlerinden biri olan şeker üretilirdi. Bölge tatlı şarabı Commandaria ile de tanınır."
+  },
+  "limassol-castle": {
+   "text": "Eski limanın yakınında, Limasol'un tarihî merkezinde. Bugün görülen kale, 1590 dolaylarında Osmanlı yönetimi altında yeniden yapıldı. İçindeki kazılarda, altında bir Erken Hristiyanlık bazilikası ve bir Orta Bizans yapısı bulundu. Etienne Lusignan'a göre ilk kaleyi 1193'te Guy de Lusignan yaptırdı. Yer altındaki oda ve birinci kat 1950'ye kadar hapishane hücresi olarak kullanıldı."
+  },
+  "larnaca-castle": {
+   "text": "Larnaka'yı ve limanını savunmak için yapıldı. 1382 ile 1398 arasında, I. Jacques'ın hükümdarlığında, limanın yakınındaki küçük bir Bizans hisarı daha büyük bir kaleye dönüştürüldü. Sonraları topçu mevzisi ve hapishane olarak kullanıldı. Bağımsızlıktan sonra kale müze, avlusu da 200 kişilik bir açık hava tiyatrosu oldu."
+  },
+  "famagusta-gate": {
+   "text": "Lefkoşa surlarının ana kapısı; 1567'de Venedikliler tarafından yapıldı ve önce tasarımcısı Giulio Savorgnan'ın adıyla anıldı. Tonozlu bir geçit, ortasındaki yuvarlak bir açıklıktan ışık alan on bir metre çapındaki bir kubbenin altından surun içinden geçer. 1981'de kültür merkezi olarak restore edildi, 2018'deki bir selden sonra yeniden restorasyon için kapatıldı."
+  },
+  "kyrenia-gate": {
+   "text": "Lefkoşa surlarındaki kapılardan biri, şehrin kuzey kesiminde. Kuzeye, her şeyden önce Girne'ye giden trafiğin kapısıydı. Venedikliler onu 1567'de yeni şehir surlarının bir parçası olarak yaptı ve Porta del Proveditore adını verdi. Osmanlılar 1821'de onardı. Bugün bir turizm danışma bürosudur."
+  },
+  "othello": {
+   "text": "Lüzinyanlar tarafından on dördüncü yüzyılda Mağusa limanını korumak için yapıldı; aynı zamanda şehrin ana girişiydi. Venedik döneminde kare kuleleri yerini topçuya uygun yuvarlak kulelere bıraktı ve girişin üzerine, yanında 1492 tarihiyle bir Aziz Markos Aslanı oyuldu. Adı, Shakespeare'in Kıbrıs'ta bir liman kentinde geçen Othello oyunundan gelir."
+  },
+  "kantara-castle": {
+   "text": "Girne dağlarındaki üç kalenin en doğuda olanı. Tam olarak ne zaman yapıldığını kimse bilmiyor; en akla yatkın yanıt Bizans dönemidir. Bizans ve Frank yapı tarzını birleştirir, korsan baskınlarına karşı gözetleme kulesi olarak hizmet etti ve neredeyse hiç savaş görmedi. 1525'te artık haraptı ve 1560'ta söküldü. Adı, Kıbrıs Arapçasında taş köprü anlamına gelen bir sözcükten gelir."
+  },
+  "buffavento-castle": {
+   "text": "Girne dağlarındaki üç kalenin ortadaki olanı; batısında Saint Hilarion, doğusunda Kantara vardır. İkisi de buradan görülebildiği için aralarındaki işaretler Bufavento üzerinden geçerdi. Ne zaman yapıldığı bilinmiyor; en akla yatkın yanıt Bizans dönemidir. Lüzinyan dönemine ait bir efsaneye göre Kıbrıslı bir soylu kadın onu 1191'de Tapınak Şövalyelerinden korunmak için sığınak olarak yaptırdı; bu yüzden Kraliçe'nin Kalesi diye de anıldı."
+  },
+  "saint-hilarion-castle": {
+   "text": "Girne dağlarındaki üç eski müstahkem yerin en iyi korunmuş olanı; diğer ikisi Kantara ve Bufavento'dur. Girne'den Lefkoşa'ya giden geçit yoluna hâkimdi. Bizanslılar tepeyi on birinci yüzyılda tahkim etmeye başladı. Bazı bölümleri sonradan, burayı yazlık konut olarak kullanmış olabilecek Lüzinyan kralları döneminde geliştirildi."
+  },
+  "kyrenia-castle": {
+   "text": "Araştırmalar, Bizanslıların burada ilk kaleyi yedinci yüzyılda, Girne'yi denizden gelen baskınlara karşı korumak için yaptığını gösteriyor. Venedikliler onu 1540'ta genişletti ve bugünkü biçimini verdi. Surların içinde on ikinci yüzyıldan bir şapel ve Batık Gemi Müzesi bulunur."
+  },
+  "nea-paphos": {
+   "name": "Nea Paphos (Baf Arkeoloji Parkı)",
+   "text": "Dördüncü yüzyılın sonlarında (MÖ) Eski Baf'ın yerini almak üzere kurulan bu kent, Ptolemaios ve Roma yönetiminin büyük bölümünde adanın başkentiydi. Kazılar, sütunlu villaları, duvar resimlerini ve klasik mitolojiden sahneler gösteren büyük taban mozaiklerini ortaya çıkardı. Kral Mezarları ve Kukla'daki Palaepaphos ile birlikte Baf UNESCO Dünya Mirası Alanı'nı oluşturur."
+  },
+  "tombs-of-the-kings": {
+   "text": "Baf limanının yaklaşık iki kilometre kuzeyinde büyük bir nekropol; 1980'den beri UNESCO Dünya Mirası Alanı. Yer altı mezarları som kayaya oyulmuştur, birçoğu MÖ dördüncü yüzyılda. Bazıları yaşayanların evlerini taklit eder ve Dor sütunlarına sahiptir. Buraya hiçbir kral gömülmedi: ölülerin Baf'ın aristokratları ve yüksek görevlileri olduğu düşünülüyor. Model, sütunları görülebilsin diye yerden yükseltilmiş olarak Mezar 3'ü gösterir."
+  },
+  "sanctuary-of-aphrodite": {
+   "name": "Afrodit Tapınağı, Palaepaphos",
+   "text": "Tanrıça Afrodit'in kutsal alanı; antik Palaepaphos'ta, yani Eski Baf'ta, Kukla köyünün yakınında. MÖ on ikinci yüzyılda, efsaneye göre onun doğduğu yerde kuruldu, on beş yüzyıldan uzun süre kullanıldı ve MS dördüncü yüzyılın sonlarında geriledi. 1980'den beri UNESCO Dünya Mirası Alanı'dır."
+  },
+  "kourion": {
+   "text": "Episkopi Körfezi'nin yaklaşık 100 metre üzerinde, kireçtaşı bir burunda, Limasol'un 13 kilometre batısında antik bir şehir devleti. Argos'tan gelen Yunan yerleşimciler buraya MÖ on ikinci yüzyılda ulaştı. Dördüncü yüzyılda beş şiddetli deprem oldu ve şehrin büyük bölümü yeniden yapıldı. Akropoliste bir Erken Hristiyanlık bazilikası kazılarla ortaya çıkarıldı; Apollon Hylates Kutsal Alanı ise batıdadır."
+  },
+  "amathus": {
+   "text": "Güney kıyısında, Agios Tychonas yakınında, Limasol'un yaklaşık on kilometre doğusunda antik bir şehir krallığı. Alanda MÖ 1100 dolaylarından daha eski bir insan etkinliğinin izine rastlanmadı. Buradaki Afrodit kutsal alanı, Baf'takinden sonra Kıbrıs'ın ikinci en önemlisiydi. Saha çalışmaları sürüyor ve buluntuların birçoğu Limasol Müzesi'nde sergileniyor."
+  },
+  "choirokoitia": {
+   "text": "Neolitik bir yerleşim; 1998'den beri UNESCO Dünya Mirası Listesi'nde ve Doğu Akdeniz'in en iyi korunmuş tarih öncesi alanlarından biri. Ortak korunma için yapılmış surların içinde birlikte yaşayan örgütlü bir toplumun kanıtıdır. Aynı dönemden, çanak çömlek yapılmadan önceki zamana ait yirmi kadar benzer yerleşim adaya yayılmıştır."
+  },
+  "kition": {
+   "text": "Güney kıyısında, bugünkü Larnaka'da antik bir şehir krallığı. Mikenli Yunanlar bölgeye Geç Tunç Çağı'nda yerleşti ve yerel bakırı işledi. Fenikeliler şehir krallığını MÖ onuncu yüzyılın başında kurdu. Antik liman, akropolis ile bugünkü kıyı arasındaydı. Kition, I. Ptolemaios onu MÖ 312'de fethedince bağımsız bir devlet olmaktan çıktı."
+  },
+  "idalion": {
+   "text": "Lefkoşa bölgesindeki bugünkü Dali'de, MÖ üçüncü binyılda bakır ticareti üzerine kurulmuş antik bir şehir krallığı. Adı, MÖ 673 ve 672'ye tarihlenen kopyalarıyla Esarhaddon Prizması'nda geçer. Son kazılar, ziyaretçilerin görebildiği önemli yapıları ortaya çıkardı; alanın girişinde yeni bir müze bulunuyor."
+  },
+  "enkomi": {
+   "text": "Doğu kıyısının yakınında, Enkomi köyüne kısa bir mesafede, MÖ ikinci binyıla ait bir şehir. Yaklaşık MÖ on altıncı yüzyıldan on ikinci yüzyıla kadar, yerinde ergitilen bakırın ticaret merkeziydi. Yüzlerce zengin mezarı, Kıbrıs-Minos yazısıyla yazılmış yazıtları ve Külçe Tanrısı ile Boynuzlu Tanrı gibi metal buluntularıyla tanınır."
+  },
+  "salamis": {
+   "text": "Doğu kıyısında, Kanlıdere (Pedieos) ırmağının ağzında, Mağusa'nın altı kilometre kuzeyinde antik bir şehir devleti. Gelenek, kurucusu olarak Truva Savaşı'ndan sonra evine dönemeyen Teukros'u gösterir. En eski buluntular MÖ on birinci yüzyıldandır. Kuzey ucunda Roma dönemine ait bir gymnasium, bir tiyatro, bir amfitiyatro, bir stadyum ve hamamlar ortaya çıkarılmıştır."
+  },
+  "soli": {
+   "text": "Güzelyurt (Morfu) Körfezi kıyısında antik bir şehir krallığı. Atina'ya kereste ve bakır sağlardı. Eski bir gelenek, planını ve adını Atinalı devlet adamı Solon'a bağlar; ancak Solon'dan daha eski bir yazıt Soli'yi zaten Kıbrıs'ın on şehir krallığı arasında sayar. Tiyatrosu Roma dönemindendir. Sikkeler iki tarihe işaret eder: MS 42 veya 43 ve MS 66 ile 70 arası."
+  },
+  "apostolos-andreas-monastery": {
+   "text": "Adanın kuzeydoğu ucu olan Zafer Burnu'nun (Apostolos Andreas) hemen güneyinde, Karpaz Yarımadası'nda. Manastır Aziz Andreas'a adanmıştır; Kıbrıslı Rumlar da Kıbrıslı Türkler de burayı kutsal bir yer sayar. Geleneğe göre aziz burada asasıyla kayalara vurmuş ve şifalı bir kaynak fışkırmıştır. Ana kilise on sekizinci yüzyıldandır."
+  },
+  "saint-barnabas-monastery": {
+   "text": "Antik Constantia'nın iki kilometre batısında. Burada beşinci yüzyılın sonlarında, belki 477'de, Barnabas'ın naaşının bulunduğu yerin yakınında bir bazilika kuruldu. Arap akınları onu yedinci yüzyılın sonlarında yıktı; geriye kalanlar 900 dolaylarında yeni bir tonozlu kilisenin parçası oldu. Yapılar bugünkü biçimini 1756'da aldı. Bugün kilise bir ikona müzesidir, eski revaklarda ise bir arkeoloji müzesi yer alır."
+  },
+  "antiphonitis": {
+   "name": "Antifonitis Kilisesi",
+   "text": "Girne bölgesinin dağlarında, on ikinci yüzyıldan kalma kubbeli bir kilise; bir vadinin başındaki bir kaynağın yanında, bir Rum Ortodoks manastırı için yapıldı. Geniş kubbesini sekiz paye taşır; Kıbrıs'ta bu türden başka hiçbir kilise ayakta kalmamıştır. En eski duvar resimleri on ikinci yüzyılın sonundan, diğerleri 1400'lerdendir. Adı, yanıt veren Mesih anlamına gelir."
+  },
+  "bellapais-abbey": {
+   "text": "Beylerbeyi (Bellapais) köyünün kuzey yanında, Girne'ye yaklaşık beş kilometre uzaklıkta bir manastır harabesi. Onu Aimery de Lusignan kurdu; ilk yapıları 1198 ile 1205 arasına tarihlenir. Revaklı avlu ve yemekhane 1324 ile 1359 arasında eklendi. Denizden 220 metre yükseklikten Girne'ye ve kıyıya bakar. Yemekhanede konserler verilir."
+  },
+  "lefkara": {
+   "text": "Trodos Dağları'nın güney yamaçlarında, kireçtaşı parke sokaklı bir köy; lefkaritika denilen dantelası ve gümüş işçiliğiyle ünlüdür. Adı, yerel taşın beyazlığından ötürü Yunancada beyaz ve tepeler anlamına gelen sözcükleri birleştirir. Efsaneye göre Leonardo da Vinci 1481'de buraya geldi ve Milano Katedrali'nin ana sunağı için dantel bir örtü satın aldı."
+  },
+  "machairas-monastery": {
+   "text": "Meryem Ana'ya adanmış bir manastır; Maşera Ormanı'nda yaklaşık 900 metre yükseklikte ve Lefkoşa'ya 40 kilometre kadar uzaklıkta. On ikinci yüzyılın sonunda kuruldu. Efsane, bir mağarada saklı bir ikonaya bıçakla yol açan iki keşişi anlatır; ikona ve manastır adını Yunancada bıçak anlamına gelen sözcükten alır. 1892'de bir yangın büyük hasar verdi."
+  },
+  "panagia-tou-araka": {
+   "text": "Lagudera köyünün yanında, Trodos Dağları'nın ikinci en yüksek doruğu olan Madari'nin kuzeydoğu yamaçlarında bir Orta Bizans kilisesi. Duvar resimleri, döneminin en tanınmış ve en eksiksiz korunmuş olanları arasındadır. Bir yazıt, bunları Theodoros Apsevdis adlı bir keşişin Aralık 1192'de tamamladığını söyler. 1985'ten beri UNESCO Dünya Mirası Listesi'nde bulunan Trodos Bölgesi'ndeki on Duvar Resimli Kilise'den biridir."
+  },
+  "agios-nikolaos-tis-stegis": {
+   "text": "Kakopetria'da on birinci yüzyıla ait bir manastırın kilisesi ve Kıbrıs'ta ayakta kalan tek Orta Bizans dönemi manastır kilisesi. Frank yönetiminden itibaren küçük bir köy kilisesi ve hac yeri olarak açık kaldı. UNESCO'nun olağanüstü freskleri nedeniyle 1985'te listeye aldığı Trodos Bölgesi'ndeki on Duvar Resimli Kilise'den biridir."
+  },
+  "kalopanagiotis": {
+   "text": "Trodos Dağları'ndaki Marathasa Vadisi'nde bir köy; parke taşlı sokakları, kiremit çatıları, balkonları ve asmaların gölgelediği avluları vardır. En tanınmış anıtı, UNESCO'nun olağanüstü freskleri nedeniyle 1985'te Dünya Mirası Alanı olarak listeye aldığı Trodos Bölgesi'ndeki on Duvar Resimli Kilise'den biri olan Aziz Yannis Lampadistis Manastırı'dır."
+  },
+  "kykkos-monastery": {
+   "text": "Kıbrıs'ın en zengin manastırlarından biri; Trodos Dağları'nın kuzeybatı yüzünde 1.318 metre yükseklikte, Pedulas'ın 20 kilometre batısında. Bizans imparatoru I. Aleksios Komnenos onu on birinci yüzyılın sonlarına doğru kurdu. Manastır birçok kez yandığı için ilk yapılardan hiçbir şey kalmamıştır."
+  },
+  "platres": {
+   "text": "Trodos Dağları'nın güney yamaçlarında bir dağ köyü; şarap köylerinden biri ve Kıbrıs'ın başlıca dağ tatil yeri, Trodos Meydanı'na yaklaşık beş kilometre uzaklıkta. Lüzinyan ve Venedik dönemlerinde Limasol bölgesinin köyleri arasında anılır. Burada 300'den az kişi yaşar, ama turizm mevsimlerinde sayı 10.000'i bulabilir."
+  },
+  "samanbahce-houses": {
+   "text": "Lefkoşa surlarının içinde, Kıbrıs'taki ilk sosyal konutlar arasında sayılan bir mahalle. Evkaf İdaresi onu 20. yüzyılın başında dar gelirli aileler için yaptırdı. Kerpiç evler duvar duvara, hepsi tek bir plana göre durur; her birinin küçük bir avlusu ve taş çerçeveli bir kapısı vardır. Mahalle ilk biçimini büyük ölçüde korumuştur ve bugün miras olarak değer görür."
+  },
+  "venetian-column": {
+   "text": "Yaygın olarak Sarayönü diye bilinen Atatürk Meydanı, İplik Pazarı–Korkut Efendi mahallesinin kuzeybatı köşesinde, eski sarayın meydanıdır. Ortasındaki sütun, her Venedik kentinin ana meydanında duran Venedik yönetiminin simgesidir. Yaklaşık 6 metre yüksekliğindeki gri granit gövdesi bir Roma tapınağından gelir. 1550 dolaylarında bir Aziz Markos Aslanı taşımak üzere dikildi ve 1915'te yakınına yeniden dikildi."
+  },
+  "buyuk-hamam": {
+   "text": "Lefkoşa'nın kuzey kesiminde, İplik Pazarı Camii'nin yakınında bir hamam. Çevresindeki zemin zamanla yükselmiştir; bu yüzden kapısı bugün sokağın yaklaşık iki metre, yıkanma bölümleri ise üç metre altındadır. Bu yerde 1306'dan 1309'a kadar Latin Aziz Georgios Kilisesi yapıldı. Yapı, Osmanlı yönetiminin ilk yıllarında, 1571 ile 1590 arasında hamam olarak yeniden inşa edildi."
+  },
+  "buyuk-han": {
+   "text": "Kıbrıs'ın en büyük kervansarayı, Lefkoşa'nın kuzey kesiminde. Osmanlılar onu 1572'de yaptı. Açık avlunun ortasında, namazdan önce abdest almak için şadırvanı olan bir mescit durur. İngiliz yönetimi altında şehrin ilk hapishanesi oldu. 1990'larda restore edildi; bugün içinde galeriler, atölyeler, kafeler ve hediyelik eşya dükkânları var."
+  },
+  "selimiye": {
+   "text": "Kıbrıs krallarının taç giydiği Ayasofya Katedrali olarak yapılan bu yapı, adada hâlâ ayakta duran en büyük ve en eski Gotik kilisedir. Camiye çevrildi ve tarih boyunca Kıbrıs'ın ana camisi oldu. Lefkoşa'nın kuzey kesiminde durur ve 2.500 kişinin ibadet edebileceği kadar yeri vardır."
+  },
+  "faneromeni": {
+   "text": "Faneromeni Meydanı'nın ortasındaki kilise, 1872'de eski bir Ortodoks kadın manastırının yerine yapıldı ve Meryem Ana'ya adandı. Lefkoşa surlarının içindeki en büyük kilisedir; neoklasik, Bizans ve Orta Çağ Latin biçimlerini bir araya getirir. Doğu yanındaki mermer anıt mezar, 1821'de Osmanlı valisi tarafından idam edilen dört din adamının anısına yapıldı."
+  },
+  "shacolas-tower": {
+   "name": "Shacolas Kulesi",
+   "text": "Lefkoşa'nın eski şehrinde yüksek bir bina; 1959'da tamamlandı ve 1978'e kadar Kıbrıs'ın en yüksek binasıydı. On birinci kat, bütün başkente bakan bir seyir yeri ve müzedir. Teleskopları, dürbünleri ve şehrin tarihini anlatan bir ses kaydı vardır."
+  },
+  "omeriye-mosque": {
+   "text": "Cami, 14. yüzyılda Augustinusçuların Azize Meryem Kilisesi'nin durduğu yerdedir. Kilise 1570'teki Lefkoşa kuşatmasında ağır hasar gördü. Osmanlı komutanı Lala Mustafa Paşa, Halife Ömer'in burada gömülü olduğuna dair yaygın bir inanca uyarak bu yere bir cami yapılmasını emretti. Bugün de kullanılıyor; hem ibadet edenlere hem ziyaretçilere açık."
+  },
+  "archbishops-palace": {
+   "text": "Kıbrıs Başpiskoposu'nun konutu ve makamı; 1956 ile 1960 arasında, 17. yüzyıldan kalma eski sarayın yanında neo-Bizans üslubunda yapıldı. Genel planlarını Atina'da Georgios Nomikos çizdi. Sarayın kendisi halka açık değildir, ama bahçesindeki Bizans Müzesi, Başpiskoposluk kütüphanesi ve Halk Sanatları Müzesi açıktır."
+  },
+  "rigaina-tower": {
+   "text": "Pervolia ve Kiti kıyısında, 1563 tarihli iyi korunmuş bir gözetleme kulesi; Rigena veya Regena diye de anılır. Bu tür kuleler denizden gelen saldırılara karşı erken uyarı verirdi. İçeri girmenin tek yolu, ikinci kattaki bir açıklıktan, içeriden sarkıtılan bir merdivenle çıkmaktı. Onun üzerindeki mermer bir levhada üç arma vardır: ortadakinde kanatlı Aziz Markos aslanı kitap yerine kılıç tutar; bu, adada tektir."
+  },
+  "pyla-tower": {
+   "text": "Pile köyündeki kule, Başmelekler Kilisesi'nin yakınında, Orta Çağ'a ait özel bir feodal malikânenin parçasıydı. Birinci kata çıkan bir asma köprüsü veya ahşap bir merdiveni olduğu düşünülüyor. Larnaka Turizm Kurulu onu, bölgenin saldırılara karşı erken uyarı veren gözetleme kuleleri arasında sayar: Pile 1425'teki Sarazen akınından etkilenmedi, yanındaki köyler ise etkilendi."
+  },
+  "venetian-palace": {
+   "text": "Önce, Mağusa'yı ikinci konutları olarak kullanan Kıbrıs'ın Lüzinyan krallarının kraliyet sarayıydı; kaynakların çoğu onu 1300 ile 1302 yıllarına tarihler. Venedikliler onu 1552 ile 1554 arasında Rönesans üslubunda valinin konutuna dönüştürdü. Sarayın orta bölümü yok olmuştur. Geriye kalan, sütunları ve taşları Salamis'ten getirilen üç kemerli ön cephe ile avlunun arkasındaki duvarlardır."
+  },
+  "ledra-street-crossing": {
+   "name": "Lokmacı Kapısı (Ledra Caddesi)",
+   "text": "Yürüyüş burada bir yandan öbür yana yaya olarak geçer. Yaklaşık bir kilometre uzunluğundaki Ledra Caddesi, geleneksel olarak başkentin ana alışveriş caddesiydi. Caddeyi kesen barikat Lefkoşa'nın bölünmüşlüğünü simgeliyordu. Nisan 2008'de kaldırıldı ve 3 Nisan'da BM ara bölgesinden geçen kapı 34 yıl sonra yeniden açıldı. Geçişte belgeler kontrol edilir; caddenin kuzey ucu Lokmacı olarak bilinir."
+  }
+ }
+}
