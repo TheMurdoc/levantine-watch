@@ -59,6 +59,7 @@ SPEED = (f"<?xml version='1.0' encoding='UTF-8'?><TrafficEquipmentPublication {N
          f"<equipmentAddress><common:addressLineText>{said('Lefkosia')}</common:addressLineText></equipmentAddress>{spot(35.134, 33.32992)}</trafficEquipment><trafficEquipment><equipmentName>{said('Far away')}</equipmentName>{spot(1, 2)}</trafficEquipment></TrafficEquipmentPublication>").encode()
 CCTV = f"<MeasurementSiteTablePublication {NS}><measurementSiteTable><measurementSiteRecord><measurementSiteName>{said('A1 - Test Exit')}</measurementSiteName>{spot(34.834444, 33.387713)}</measurementSiteRecord></measurementSiteTable></MeasurementSiteTablePublication>".encode()
 CAMERAS = [{"kind": "speed", "name": "Test Ave NB @ First St", "number": "11201", "town": "Lefkosia", "lat": 35.134, "lon": 33.32992}, {"kind": "cctv", "name": "A1 - Test Exit", "lat": 34.83444, "lon": 33.38771}]
+CAMERAS[0]["el"] = "Λεωφόρος"
 assert cyprus.parse_cameras(SPEED, CCTV) == CAMERAS
 
 

@@ -165,6 +165,10 @@ def parse_cameras(speed: bytes, cctv: bytes) -> list[dict]:
         m, p, town = re.match(r"(\d+)\s*[-\u2013]\s*(.*)", text), _place(_word(e, "latitude"), _word(e, "longitude")), next(iter(_parts(e, "addressLineText")), None)
         if p:
             out.append({"kind": "speed", "name": (m[2] if m else text).strip(), "number": m[1] if m else None, "town": _word(town, "value") if town is not None else None, "lat": p[0], "lon": p[1]})
+            greek = next((_word(n, "value") for n in names if _word(n, "lang") == "el"), "")
+            greek = re.sub(r"^\d+\s*[-–]\s*", "", greek).strip()
+            if greek != out[-1]["name"] and any(c.isalpha() for c in greek):
+                out[-1]["el"] = greek
     for e in _parts(ET.fromstring(cctv), "measurementSiteRecord"):
         p = _place(_word(e, "latitude"), _word(e, "longitude"))
         if p:

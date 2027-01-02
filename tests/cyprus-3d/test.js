@@ -3162,6 +3162,32 @@ T('tv: the real file of places: a line from west to east, harbours, hill village
 const {latin} = require('./words-test.js'), IN = l => 'http://page.test/cyprus-3d.html' + (l === 'en' ? '' : '?lang=' + l), EL = JSON.parse(fs.readFileSync(__dirname + '/../../3d/i18n/el.json', 'utf8'));
 const worded = page => page.waitForFunction(() => typeof WORDS !== 'undefined' && WORDS.ready && (document.querySelector('.layer b') || document.querySelector('#ask').open), null, {timeout: 30000});
 const said = page => page.evaluate(() => [document.documentElement.lang, document.querySelector('#lang').value, document.title, document.querySelector('.layer b')?.textContent]);
+T('words: M5 review: the language is reachable with the keyboard in the token dialog', {token:null, size:{width:320,height:568}}, async page => {
+  await worded(page);
+  await page.focus('#lang');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'lang');
+  await Promise.all([page.waitForNavigation(), page.keyboard.press('ArrowDown')]); await worded(page);
+  assert.equal(await page.innerText('#ask h2'), EL['ask.title']);
+});
+T('words: M5 review: English needs an English voice too', {files:MADE, calm:true, edit:VOICE("[{lang:'tr-TR'}]")}, async page => {
+  await startTour(page, 'First tour');
+  assert.equal(await page.locator('#tour button', {hasText:'Read aloud'}).isVisible(), false);
+});
+T('words: M5 review: English model notes are labelled even beside a translated story', {url:IN('el')}, async page => {
+  await page.evaluate(async () => { await LAYERS.models.start(); await LAYERS.landmarks.load(); });
+  await page.waitForFunction(() => LAYERS.models.items?.length);
+  await page.evaluate(() => CARDS.models(LAYERS.models.items.find(m => LAYERS.landmarks.find(m.id)?.machine)));
+  assert.match(await cardText(page), /Μηχανική μετάφραση/);
+  assert.match(await page.locator('#card .kind').last().innerText(), /στα αγγλικά/);
+});
+T('words: M5 review: an empty dictionary falls back consistently, not just the buttons', {url:IN('tr'), files:{'3d/i18n/tr.json':{}}}, async page => {
+  assert.deepEqual(await page.evaluate(() => [document.documentElement.lang, LANG, LOCALE, $('#lang').value, named({en:'Kyrenia',tr:'Girne'})]), ['en','en','en-GB','en','Kyrenia']);
+});
+T('words: M5 review: coordinates use the page decimal separator without changing the address format', {url:IN('el')}, async page => {
+  await page.click('#journey-open'); await page.fill('#journey-from','35.1, 33.3'); await page.keyboard.press('Enter');
+  assert.equal(await page.inputValue('#journey-from'), 'Σημείο 35,1000, 33,3000');
+  assert.match(await page.evaluate(() => new URLSearchParams(location.search).get('from')), /^35\.10000,33\.30000,/);
+});
 T('words: English is the default; ?lang=el makes the page Greek, with numbers and dates in the Greek form, and no English word is left', {url: IN('el')}, async page => {
   assert.deepEqual(await said(page), ['el', 'el', 'Κύπρος 3D', 'Αεροσκάφη']); assert.deepEqual(await page.evaluate(() => [LANG, LOCALE, document.querySelector('meta[name=description]').content.slice(0, 9)]), ['el', 'el-GR', 'Η Κύπρος ']);
   assert.match(await page.innerText('.layer:has(b:text-is("Αεροσκάφη"))'), /πριν από 3 ώρες\s+3$/); assert.match(await page.innerText('#side .note'), /Όχι για πλοήγηση/);
@@ -3206,6 +3232,23 @@ T('words: a word that Greek lacks is said in English, and without the Greek file
   assert(log.errors.some(e => /^Map: words/.test(e)), 'the page said nothing about its missing words: ' + log.errors); log.errors.splice(0);      // that warning is what this test asked for
 });
 const GREEK_TEXT = {...MADE, '3d/i18n/landmarks.el.json': {machine: true, tours: {'First tour': 'Πρώτη περιήγηση'}, texts: {a: {text: 'Το Άλφα κτίστηκε πρώτο. Είναι παλιό.'}}}};
+T('words: M5 extra: a translated tour title has a machine notice and an untranslated stop names its language', {url:IN('el'), files:GREEK_TEXT, calm:true}, async page => {
+  await page.click(TOUR); await page.waitForSelector('#tours button:has-text("Πρώτη περιήγηση")');
+  const menu = await page.innerText('#tours');
+  await page.click('#tours button:has-text("Πρώτη περιήγηση")'); await page.click('#tour button:has-text("Επόμενο")');
+  assert.deepEqual([menu.includes(EL['text.machine']), (await page.innerText('#tour')).includes(EL['text.english'])], [true,true]);
+});
+T('words: M5 extra: Greek camera names survive a failed direct feed', {url:IN('el'), noRoads:true,
+  files:{'data/live.json':{...require('./sample.js').live, cameras:[{kind:'speed', name:'Test Ave', el:'Λεωφόρος <b>İ</b>', lat:35.134,lon:33.32992}]}}}, async page => {
+  await page.evaluate(() => CARDS.cameras(LAYERS.cameras.items[0]));
+  assert.deepEqual(await page.evaluate(() => [$('#card h2').textContent, !!$('#card h2 b'), $('#card dd').textContent]), ['Λεωφόρος <b>İ</b>',false,'Test Ave']);
+});
+T('words: M5 extra: distant departures use the local month at Cyprus midnight', {url:IN('el'), files:solo({services:BUSES['data/buses/npt.json'].services.map(s => '0000000' + s.slice(7))})}, async page => {
+  await clock(page,'2027-03-01T00:00:00+02:00'); await page.click('.layer:has-text("' + EL['layer.buses'] + '")');
+  await page.waitForFunction(() => LAYERS.buses.items?.some(x => x.id === 'A'));
+  await page.evaluate(() => CARDS.buses(LAYERS.buses.items.find(x => x.id === 'A')));
+  assert.match(await page.innerText('#card dt:first-child'), /8 Μαρ/);
+});
 T('words: read aloud takes a voice of the language of the text, and a translated text says that a machine made it', {url: IN('el'), files: GREEK_TEXT, edit: VOICE("[{lang: 'en-GB', default: true}, {lang: 'el-GR'}]")}, async page => {
   await startTour(page, 'Πρώτη περιήγηση', .25); const read = page.locator('#tour button', {hasText: 'Εκφώνηση'}); assert.equal(await read.isVisible(), true);
   assert.deepEqual(await page.evaluate(() => [document.querySelector('#tour h2').textContent, document.querySelector('#tour .story').lang, document.querySelector('#tour .story').textContent]), ['Κάστρο Άλφα', 'el', 'Το Άλφα κτίστηκε πρώτο. Είναι παλιό.']);

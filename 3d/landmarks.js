@@ -37,6 +37,7 @@ worded(() => {
     return {...l, en: l.name, name: string(w?.name) ? w.name : named({en: l.name, ...l.names}), text: text || l.text, said: text ? LANG : 'en', machine: !!text && own.machine !== false};
   };
   L.title = title => string(own?.tours?.[title]) ? own.tours[title] : title;
+  L.machineTitles = () => own?.machine !== false && Object.values(own?.tours || {}).some(string);
   const load = L.load = () => loading ??= Promise.all([get('3d/landmarks.json'), LANG === 'en' ? null : get(`3d/i18n/landmarks.${LANG}.json`).catch(() => null)]).then(([list, words]) => {
     if (!Array.isArray(list)) throw Error('not a list');
     own = words && typeof words === 'object' ? words : null;

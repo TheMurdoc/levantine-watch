@@ -425,7 +425,7 @@
     const lists = (k, hits) => { const e = ends[k]; e.hits = hits; e.active = 0;
       e.found.replaceChildren(...hits.map((x, i) => { const li = el('li', {id: `journey-${k}-${i}`, role: 'option', onclick: () => choose(k, {name: x.name, lon: x.lon, lat: x.lat})}, el('b', {textContent: x.name}), el('small', {textContent: x.words})); li.ariaSelected = String(!i); li.onmousedown = v => v.preventDefault(); return li; }));
       e.found.hidden = !hits.length; e.input.ariaExpanded = String(hits.length > 0); if (hits.length) e.input.setAttribute('aria-activedescendant', `journey-${k}-0`); else e.input.removeAttribute('aria-activedescendant'); };
-    const typed = text => { const m = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,; ]\s*(-?\d{1,2}(?:\.\d+)?)\s*$/.exec(text); return m && inside(+m[2], +m[1]) ? {name: txt('journey.point', {lat: (+m[1]).toFixed(4), lon: (+m[2]).toFixed(4)}), lon: +m[2], lat: +m[1]} : null; };      // "35.17, 33.36": latitude first, as on a map
+    const typed = text => { const m = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,; ]\s*(-?\d{1,2}(?:\.\d+)?)\s*$/.exec(text); return m && inside(+m[2], +m[1]) ? {name: txt('journey.point', {lat: nf((+m[1]), 4), lon: nf((+m[2]), 4)}), lon: +m[2], lat: +m[1]} : null; };      // "35.17, 33.36": latitude first, as on a map
     const inside = (lon, lat) => lon >= ISLAND[0] && lon <= ISLAND[2] && lat >= ISLAND[1] && lat <= ISLAND[3];
     for (const k of ['from', 'to']) { const e = ends[k]; let turn = 0;
       const look = async () => { const mine = ++turn, text = e.input.value; if (!text.trim() || typeof SEARCH === 'undefined' || !SEARCH.find) return lists(k, []);
@@ -445,7 +445,7 @@
       e.stopPropagation(); const r = e.target.getBoundingClientRect(), p = map.unproject([e.clientX - r.left, e.clientY - r.top]), k = picking;
       pick(null); if (phone()) pull(false);
       if (!inside(p.lng, p.lat)) return say(txt('journey.outside'));
-      choose(k, {name: txt('journey.point', {lat: p.lat.toFixed(4), lon: p.lng.toFixed(4)}), lon: +p.lng.toFixed(5), lat: +p.lat.toFixed(5)});
+      choose(k, {name: txt('journey.point', {lat: nf(p.lat, 4), lon: nf(p.lng, 4)}), lon: +p.lng.toFixed(5), lat: +p.lat.toFixed(5)});
     }, true);
     addEventListener('keydown', e => { if (e.key === 'Escape' && picking) { pick(null); say(''); } });
     /* The browser is asked where we are only when the button is pressed. The answer stays in this panel: it is not kept in the browser and not written into the address. */
@@ -468,7 +468,7 @@
       if (u.href !== location.href) history.replaceState(history.state, '', u); };
     const fromAddress = () => { const q = new URLSearchParams(location.search); let any = false, me = false;
       for (const k of ['from', 'to']) { const v = q.get(k); if (v == null) continue; any = true; if (v === 'me') { me = true; continue; }
-        const [lat, lon, ...name] = v.split(','), p = inside(+lon, +lat) && {lon: +lon, lat: +lat, name: name.join(',').slice(0, 60) || txt('journey.point', {lat: (+lat).toFixed(4), lon: (+lon).toFixed(4)})}; if (p) { state[k] = p; ends[k].input.value = p.name; } }      // a name from an address is text from outside: it only ever becomes text
+        const [lat, lon, ...name] = v.split(','), p = inside(+lon, +lat) && {lon: +lon, lat: +lat, name: name.join(',').slice(0, 60) || txt('journey.point', {lat: nf((+lat), 4), lon: nf((+lon), 4)})}; if (p) { state[k] = p; ends[k].input.value = p.name; } }      // a name from an address is text from outside: it only ever becomes text
       if (!any) return;
       state.when = unstamp(q.get('at') || ''); wanted = Math.max(0, parseInt(q.get('way')) || 0) - 1;
       open(false); if (me) say(txt('journey.me.reader')); };

@@ -18,11 +18,11 @@
    The language is ?lang=el in the address, else the one chosen before, else English. The files are asked for here, before the map library, so that they are there
    when the page's script runs. Whatever draws a word waits for them: worded(() => { ... }). A change of language loads the page again. */
 const LANGS = {en: ['English', 'en-GB'], el: ['Ελληνικά', 'el-GR'], tr: ['Türkçe', 'tr-TR'], ru: ['Русский', 'ru-RU']};      // its own name, and the form of its dates, numbers and voice
-const LANG = (() => {
+let LANG = (() => {
   let before = null; try { before = localStorage.getItem('lang'); } catch { /* storage is blocked: English, or what the address says */ }
   return [new URLSearchParams(location.search).get('lang'), before].find(l => l && Object.hasOwn(LANGS, l)) || 'en';
 })();
-const LOCALE = LANGS[LANG][1];
+let LOCALE = LANGS[LANG][1];
 const WORDS = {en: {}, own: {}, ready: false, waiting: []};
 const FORMS = l => { const r = new Intl.PluralRules(l), has = r.resolvedOptions().pluralCategories, order = ['zero', 'one', 'two', 'few', 'many', 'other'].filter(c => has.includes(c)); return n => order.indexOf(r.select(n)); };
 const FORM = {own: FORMS(LOCALE), en: FORMS('en')};
@@ -41,8 +41,11 @@ document.documentElement.lang = LANG;
     // 30 s, not the 20 s of the data: the page has nothing to show without its words, and a test (districts: review retry) makes every wait of 20 s short
     .then(r => r.ok ? r.json() : Promise.reject(Error(`${l}.json ${r.status}`)));
   Promise.allSettled([ask('en'), LANG === 'en' ? {} : ask(LANG)]).then(([en, own]) => {
-    Object.assign(WORDS, {en: en.value || {}, own: own.value || {}, ready: true});
-    if (own.reason) document.documentElement.lang = 'en';      // what is read is English then
+    const usable = d => Object.fromEntries(Object.entries(d || {}).filter(([, v]) => typeof v === 'string' && v.trim()));
+    Object.assign(WORDS, {en: usable(en.value), own: usable(own.value), ready: true});
+    if (LANG !== 'en' && !Object.keys(WORDS.own).length) {
+      document.documentElement.lang = LANG = 'en'; LOCALE = LANGS.en[1]; FORM.own = FORM.en;
+    }
     for (const x of [en, own]) if (x.reason) console.warn('Map: words', x.reason);      // without its words the page still starts: English for a missing language, the keys for missing English
     for (const f of WORDS.waiting.splice(0)) try { f(); } catch (e) { setTimeout(() => { throw e; }); }      // one feature that fails does not stop the next
   });
@@ -597,11 +600,11 @@ async function nap(path, tag, make) {
 async function loadCameras() {                    // where the cameras stand. Their pictures are not public.
   const english = n => word(parts(n, 'equipmentName').find(x => word(x, 'lang') === 'en') || n, 'value'), plain = name => name.replace(/^\d+\s*[-\u2013]\s*/, '');
   const greek = n => { const x = parts(n, 'equipmentName').find(x => word(x, 'lang') === 'el'), name = x ? plain(word(x, 'value')) : ''; return /\p{L}/u.test(name) ? name : ''; };      // the source names a camera in English and in Greek; some Greek names are a number alone
-  const both = n => { const en = plain(english(n)), el = greek(n), [name, other] = LANG === 'el' && el ? [el, en] : [en, el]; return {name, other: other && other !== name ? other : ''}; };      // the Greek name first in Greek, the English one first elsewhere: the card and the search have both
-  const [speed, cctv] = await Promise.allSettled([nap('traffic_enforcement_cameras/', 'trafficEquipment', n => ({kind: 'speed', ...both(n), town: word(parts(n, 'addressLineText')[0] || n, 'value'), number: /^\d+/.exec(english(n))?.[0]})),
+  const both = (en, el) => { const [name, other] = LANG === 'el' && el ? [el, en] : [en, el]; return {name, other: other && other !== name ? other : ''}; };
+  const [speed, cctv] = await Promise.allSettled([nap('traffic_enforcement_cameras/', 'trafficEquipment', n => ({kind: 'speed', ...both(plain(english(n)), greek(n)), town: word(parts(n, 'addressLineText')[0] || n, 'value'), number: /^\d+/.exec(english(n))?.[0]})),
     nap('its_sensors/CCTV/', 'measurementSiteRecord', n => ({kind: 'cctv', name: word(n, 'value')}))]);
   const list = [...(speed.value || []), ...(cctv.value || [])];
-  Object.assign(LAYERS.cameras, list.length ? {items: list, at: Date.now(), lost: false} : LAYERS.cameras.items ? {} : live?.cameras?.length ? {items: live.cameras, at: Date.parse(live.generated)} : {lost: true});
+  Object.assign(LAYERS.cameras, list.length ? {items: list, at: Date.now(), lost: false} : LAYERS.cameras.items ? {} : live?.cameras?.length ? {items: live.cameras.map(c => c.el ? {...c, ...both(c.name, c.el)} : c), at: Date.parse(live.generated)} : {lost: true});
   refresh('cameras');
 }
 const REPORTS = {JAM: ['report.jam', 3], ACCIDENT: ['report.crash', 3], HAZARD: ['report.hazard', 3], ROAD_CLOSED: ['report.closed', 24]};       // what drivers report (its key in 3d/i18n/), and for how many hours it is shown
@@ -772,6 +775,9 @@ function clicks() {
 const saved = {get: () => { try { return localStorage.getItem('mapbox-token') || ''; } catch { return ''; } }, set: v => { try { v ? localStorage.setItem('mapbox-token', v) : localStorage.removeItem('mapbox-token'); } catch { /* private window: asked again next time */ } }};
 function ask(problem) {
   const p = $('#ask .problem'); p.hidden = !problem; p.textContent = problem || ''; $('#online').hidden = location.href.startsWith(DASHBOARD);
+  // A modal makes the rest of the page inert, including the language switch.
+  $('#ask').prepend($('#lang'));
+  $('#ask').onclose = () => $('#top').prepend($('#lang'));
   $('#ask').showModal();
   $('#ask form').onsubmit = e => {
     const token = $('#token').value.trim();

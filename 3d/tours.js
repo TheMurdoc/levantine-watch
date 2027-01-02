@@ -27,7 +27,7 @@ worded(() => {
   $('#dock').prepend(menu, panel);
   document.head.append(el('style', {textContent: `
     #tours,#tour{pointer-events:auto;width:min(460px,calc(100vw - 24px))}
-    #tours{position:static;padding:4px}
+    #tours{position:static;padding:4px;max-height:calc(100vh - 160px - var(--raised,0px));overflow:auto}
     #tours p{margin:6px 10px;color:var(--dim)}
     #tours button{display:block;width:100%;min-height:40px;padding:5px 10px;border:0;border-radius:8px;background:none;text-align:left}
     #tours button:hover{background:var(--panel-2)}
@@ -69,7 +69,8 @@ worded(() => {
     const row = (name, note, onclick) => el('button', {type: 'button', onclick}, name, el('small', {textContent: note}));
     menu.replaceChildren(...(tours || []).map(t => row(t.title, txt('tour.stops', {n: t.stops.length}), () => begin(t))),
       ...(tours ? [] : [el('p', {role: 'status', textContent: txt(lost ? 'tours.lost' : 'tours.loading')})]),
-      row(txt('tour.island'), txt('tour.island.note'), () => { open(false); end(); tour(); button.focus(); }));
+      row(txt('tour.island'), txt('tour.island.note'), () => { open(false); end(); tour(); button.focus(); }),
+      ...(tours && L.machineTitles() ? [el('p', {textContent: txt('text.machine')})] : []));
   }
   function open(yes) {
     menu.hidden = !yes; button.ariaExpanded = String(yes);
@@ -84,16 +85,16 @@ worded(() => {
 
   /* ---------- a tour ---------- */
   const stop = () => now.tour.stops[now.i];
-  /* The voice of a text's language: Greek for a Greek text, English for one that is not translated. English is read by whatever voice the browser has, as before;
-     another language only by a voice of its own, and where the browser has none, "Read aloud" is not offered for that stop. */
+  /* Only offer a voice in the language of the text, including an untranslated English stop. */
   const tongue = s => s?.said || 'en', voices = s => voice.getVoices().filter(v => new RegExp(`^${tongue(s)}\\b`, 'i').test(v.lang));
-  const canSpeak = s => { try { return !!voice && typeof SpeechSynthesisUtterance === 'function' && voice.getVoices().length > 0 && (tongue(s) === 'en' || voices(s).length > 0); } catch { return false; } };
+  const canSpeak = s => { try { return !!voice && typeof SpeechSynthesisUtterance === 'function' && voices(s).length > 0; } catch { return false; } };
   function draw() {
     if (!now) { panel.hidden = true; document.body.classList.remove('touring'); return; }
     const s = stop(), n = now.tour.stops.length;
     if (!canSpeak(s)) aloud = false;
     where.textContent = txt('tour.where', {title: now.tour.title, i: now.i + 1, n}) + (now.done ? ' · ' + txt('tour.end') : now.playing ? '' : ' · ' + txt('tour.paused'));
     if (title.textContent !== s.name || body.firstChild?.textContent !== s.text) { title.textContent = s.name; body.replaceChildren(...L.story(s)); body.scrollTop = 0; }
+    if (LANG !== 'en' && s.said === 'en' && !body.querySelector('.english')) body.querySelector('.from').prepend(el('span', {className:'english', textContent: txt('text.english') + ' · '}));
     back.disabled = now.i === 0; next.disabled = now.i === n - 1;
     hold.textContent = txt(now.done ? 'tour.again' : now.playing ? 'tour.pause' : 'tour.continue');
     read.hidden = !canSpeak(s); read.ariaPressed = String(aloud);

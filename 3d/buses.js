@@ -29,7 +29,7 @@ worded(() => {
   const date = iso => new Date(iso + 'T12:00Z').toLocaleDateString(LOCALE, {timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'});
   const when = (s, now) => {                      // "08:05", "tomorrow 08:05", "Mon 08:05": Cyprus time
     const days = dayOf(CYPRUS, s * 1000) - dayOf(CYPRUS, now * 1000);
-    if (days >= 7) return new Date(s * 1000).toLocaleDateString('en-GB', {timeZone: CYPRUS, day: 'numeric', month: 'short'}) + ' ' + hm(s);
+    if (days >= 7) return new Date(s * 1000).toLocaleDateString(LOCALE, {timeZone: CYPRUS, day: 'numeric', month: 'short'}) + ' ' + hm(s);
     return (days < 1 ? '' : days === 1 ? txt('day.tomorrow') + ' ' : new Date(s * 1000).toLocaleDateString(LOCALE, {timeZone: CYPRUS, weekday: 'short'}) + ' ') + hm(s);
   };
 

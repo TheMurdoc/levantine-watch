@@ -149,7 +149,7 @@ worded(() => {
   $('.layers').addEventListener('click', () => setTimeout(() => { if (ready) { place(); leave(); } }));
 
   // `kind`, `known` and `guessed` are our own English words in 3d/models.json, one set for each of 139 models: they are not translated yet
-  CARDS.models = m => card(m.name, m.kind, [...others(m, m.name), [txt('fact.known'), m.known], [txt('fact.estimated'), m.guessed],
+  CARDS.models = m => card(m.name, LANG === 'en' ? m.kind : txt('kind.model') + ' · ' + txt('text.english') + ': ' + m.kind, [...others(m, m.name), [txt('fact.known'), m.known], [txt('fact.estimated'), m.guessed],
     [txt('fact.photos'), m.photos && (m.by ? txt('models.by', {photos: m.photos, by: m.by}) : m.photos)], [txt('fact.outline'), txt('credit.osm.plain') + ', ODbL']],
     txt(m.photos ? 'models.photos' : 'models.simple') + ' ' + txt(m.parts ? 'models.openings' : 'models.decoration'));
   FINDS.models = {kind: txt('kind.model'), zoom: m => m.parts ? 14.6 : 16.9, pitch: 60, names: m => [m.name, m.en, m.el, m.tr]};
