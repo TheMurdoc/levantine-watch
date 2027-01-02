@@ -1,7 +1,11 @@
 /* Buses, ships and aircraft as 3D models close up, and a ride along with one of them. The models come from Blender (tools/vehicles/build.py) and are examples of
    their kind: the data does not say which vehicle it really is. The camera follows a bus where its GPS or its timetable puts it, and a ship on the course and at the speed it last
    reported. An aircraft can be followed only while its position is fresh.
-   LAYERS.buses.where(bus, time) and .next(bus, time) say where a bus is, by its GPS or by its timetable. */
+   LAYERS.buses.where(bus, time) and .next(bus, time) say where a bus is, by its GPS or by its timetable.
+   For another feature (3d/tv.js) the same rides without a hand on the page: RIDE.bus(b), .ship(v) and .plane(f) start one, as the buttons in the cards do, and RIDE.can has
+   what those buttons ask first. RIDE.view(name) chooses behind, front or above. RIDE.who() says what is ridden with now: {item, view, words: [title, more]}, or null.
+   RIDE.stop() lets go. */
+const RIDE = {};
 {
   const here = file => new URL('3d/' + file, location.href.split('#')[0]).href, bus = LAYERS.buses, ship = LAYERS.ships, plane = LAYERS.aircraft;
   const NEAR = 14.8, MOST = 24, KNOT = .514444;
@@ -123,7 +127,9 @@
   const ridePlane = f => follow({item: f, model: SMALL.test(f.type || '') ? 'light-plane' : 'airliner', size: 40, eye: 4, ease: 3, scale: [1, 1, 1], clock: Date.now, over: '', at: sail(f, f.spd, f.trk ?? 0, (num(f.alt) ?? 0) * .3048),
     words: () => [f.callsign || f.reg || f.hex, `${Math.round(f.spd)} knots, ${Math.round(f.alt * .3048).toLocaleString('en')} m high. On its last reported course, ${ago(Date.parse(live.generated))}`]});
   const offer = (kind, can, go) => { const before = CARDS[kind]; CARDS[kind] = x => { before(x); if (x && can(x) && !$('#card').hidden) $('#card').append(el('button', {className: 'ride', textContent: kind === 'aircraft' ? 'Fly along' : 'Ride along', onclick: () => go(x)})); }; };
-  offer('buses', x => x.bus, rideBus); offer('ships', v => v.sog > 1, rideShip); offer('aircraft', freshPlane, ridePlane);
+  Object.assign(RIDE, {bus: rideBus, ship: rideShip, plane: ridePlane, can: {bus: b => !!b?.bus, ship: v => v?.sog > 1, plane: f => !!f && freshPlane(f)}, stop: () => stop(),
+    view: k => { if (ride && VIEWS[k]) { ride.view = k; look3.textContent = 'View: ' + VIEWS[k]; } }, who: () => ride && {item: ride.item, view: ride.view, words: ride.words(ride.now)}});
+  offer('buses', RIDE.can.bus, rideBus); offer('ships', RIDE.can.ship, rideShip); offer('aircraft', RIDE.can.plane, ridePlane);
 
   /* the button among the places: the nearest bus on the road, or a ship at night when no bus runs */
   const any = el('button', {textContent: 'Ride along', onclick: async () => {

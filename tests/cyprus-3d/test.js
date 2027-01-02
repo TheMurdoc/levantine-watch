@@ -2967,6 +2967,197 @@ T('journey: without the timetables, and in a browser that starts no worker, the 
   assert.equal(await page.innerText('#journey .said'), 'The search cannot run in this browser: it could not start its worker.');
 });
 
+/* ---------- TV view (task M15, 3d/tv.js) ---------- */
+// TV.speed makes its clock run faster: at 30 a shot of 20 seconds lasts two thirds of a second, and 15 minutes half a minute
+const tvOn = async (page, speed = 20) => { await page.evaluate(s => { TV.speed = s; }, speed); await page.keyboard.press('t'); await page.waitForFunction(() => TV.on, null, {timeout: 5000}); };
+const tvShot = (page, n = 1) => page.waitForFunction(n => TV.shots().length >= n && TV.now()?.kind && !TV.now().dark, n, {timeout: 60000}).catch(async () => assert.fail(`the TV view never showed shot ${n}: ` + JSON.stringify(await page.evaluate(() => [TV.now(), TV.shots().length]))));
+const tvShots = async (page, n, ms = 120000) => { await page.waitForFunction(n => TV.shots().length >= n, n, {timeout: ms}).catch(() => {}); return page.evaluate(() => TV.shots()); };
+const tvThere = (page, q) => page.evaluate(q => { const e = document.querySelector(q); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; }, q);
+const tvKm = (a, b) => Math.hypot((a[0] - b[0]) * Math.cos(35 * Math.PI / 180), a[1] - b[1]) * 111.32;
+const tvTwice = shots => shots.flatMap((s, i) => shots.slice(0, i).filter(o => o.key === s.key && s.at - o.at < 15 * 60000).map(o => `${s.key} after ${Math.round((s.at - o.at) / 1000)} s`));      // what was on twice within 15 minutes
+const TV_LINE = {line: [[32.7, 35.1], [34.0, 35.1]]};       // a made-up UN buffer zone: north of 35.1 is north
+const TV_SMALL = {'3d/landmarks.json': LANDMARKS, '3d/tv.json': {...TV_LINE, harbours: [{n: {en: 'North Quay', tr: 'Kuzey İskelesi'}, c: [33.4, 35.34]}, {n: {el: 'Νότιο Λιμάνι'}, c: [33.0, 34.67]}, {n: {}, c: [33.1, 34.7]}, {n: {en: 'Nowhere'}, c: [10, 50]}],
+  villages: [{n: {tr: 'Tepeköy'}, c: [33.5, 35.3], high: 420}, {n: {en: 'Hill Village', el: 'Ορεινό'}, c: [32.9, 34.9], high: 900}], coast: []}};
+const PANELS = ['#side', '#top', '#places', '#map .mapboxgl-ctrl-top-right'];
+
+T('tv: review: a new dashboard with previous aircraft and old rain is not live', {calm: true, noShips: true}, async page => {
+  await page.evaluate(() => {
+    live.generated = new Date().toISOString();
+    live.sources = [{ok: false, note: "failed; showing previous run's 3 aircraft"}];
+    LAYERS.weather.items = [{name: 'Βροχή', lon: 33, lat: 35, own: false, now: {rain: 1, at: Date.now() - 86400000}}];
+  });
+  await tvOn(page, 25); const shots = await tvShots(page, 5);
+  assert(shots.length >= 5);
+  assert.deepEqual(shots.filter(s => ['rain', 'plane'].includes(s.kind)).map(s => s.kind), []);
+});
+T('tv: review: a stalled places request does not block the wall screen', {noLive: true, noShips: true, url: 'http://page.test/cyprus-3d.html?tv',
+  watch: page => page.route('**/3d/tv.json', () => {})}, async page => {
+  await tvShot(page); assert.equal(await page.evaluate(() => TV.shots()[0].kind), 'landmark');
+});
+T('tv: review: yesterday’s dashboard and a stalled AIS feed cannot supply fresh ships', {calm: true}, async page => {
+  await page.evaluate(() => {
+    const v = ships[0];
+    LAYERS.ships.at = Date.now() - 16 * 60000;
+    LAYERS.ships.items = [{...v, age: 1}, {...v, age: NaN}];
+    live.generated = new Date(Date.now() - 86400000).toISOString();
+    LAYERS.aircraft.on = false;
+  });
+  await tvOn(page, 4); await tvShot(page);
+  assert.notEqual(await page.evaluate(() => TV.shots()[0].kind), 'ship');
+  await page.evaluate(() => {
+    ships = null; live.vessels[0].age_min = 1; live.vessels[0].sog = 8; refresh('ships');
+  });
+  for (let i = 2; i <= 3; i++) { await page.keyboard.press('ArrowRight'); await tvShot(page, i); }
+  assert(!await page.evaluate(() => TV.shots().some(s => s.kind === 'ship')));
+});
+T('tv: review: a held shot stops moving offline, without waiting for Space again', {noShips: true, noLive: true}, async page => {
+  await tvOn(page, 2); await tvShot(page); await page.keyboard.press('Space');
+  await page.evaluate(() => Object.defineProperty(navigator, 'onLine', {value: false}));
+  await page.waitForFunction(() => TV.now().lost, null, {timeout: 4000});
+  assert.equal(await page.evaluate(() => map.isMoving()), false);
+  assert.equal(await page.evaluate(() => TV.now().held), true);
+});
+T('tv: review: the first village keeps its height credit on a 320px satellite screen, even with a huge name', {
+  size: {width: 320, height: 568}, touch: true, calm: true, noShips: true, noLive: true,
+  files: {'3d/landmarks.json': [], '3d/tv.json': {...TV_LINE, villages: [{c: [33.5, 35.3], n: {tr: 'Tepeköy <b>Κύπρος</b> ' + 'İ'.repeat(5000)}, high: 420}]}}
+}, async page => {
+  await page.evaluate(() => look('satellite')); await page.waitForFunction(() => ready && map.getLayer('ride-3d'));
+  await tvOn(page, 3); await tvShot(page);
+  assert.match(await page.textContent('#tv-line span'), /Tepeköy <b>Κύπρος<\/b>/);
+  assert.equal(await page.locator('#tv-line b').count(), 0);
+  assert(await page.evaluate(() => document.querySelector('#credit').getBoundingClientRect().top > 0 && document.querySelector('#tv-line').offsetHeight < innerHeight / 2));
+  assert.match(await page.innerText('#tv-line small'), /Copernicus.*Open-Meteo/);
+  await page.touchscreen.tap(100, 140); assert.equal(await page.evaluate(() => TV.on), false);
+});
+T('tv: review: holding T down is one press, not a succession of starts and stops', {}, async page => {
+  await page.keyboard.down('t'); await page.keyboard.down('t'); await page.keyboard.up('t');
+  assert.equal(await page.evaluate(() => TV.on), true);
+});
+T('tv: review: starting during the first second of forecast play keeps TV at Now', weatherOf(), async page => {
+  await sliderOpen(page);
+  await page.evaluate(() => { document.querySelector('#forecast .play').click(); TV.start(); });
+  assert.equal(await page.getAttribute('#forecast .play', 'aria-label'), 'Play the next 24 hours');
+});
+
+T('tv: T starts it: the panels go, one line says what is on, Mapbox\'s mark and every credit stay; T again ends it and gives back the light, the layers and the panels; and twice more', {files: BUSES}, async page => {
+  await page.locator('#light button', {hasText: 'Dusk'}).click(); await page.evaluate(() => CARDS.ships(LAYERS.ships.items[0]));
+  for (const q of PANELS) assert.equal(await tvThere(page, q), true, q + ' is there before');
+  assert.equal(await tvThere(page, '#tv-line'), false); assert.equal(await page.innerText('#places button:has-text("TV")'), 'TV');
+  await page.fill('#q', 't'); assert.equal(await page.evaluate(() => TV.on), false, 'a t typed into the search box is a letter'); await page.fill('#q', ''); await page.evaluate(() => document.activeElement.blur());
+  for (let round = 0; round < 3; round++) {
+    await tvOn(page); await tvShot(page);
+    for (const q of [...PANELS, '#card', '#tour', '#ride']) assert.equal(await tvThere(page, q), false, q + ' is still in sight');
+    assert.equal(await tvThere(page, '#tv-line'), true); assert((await page.innerText('#tv-line span')).length > 3, 'the line is empty');
+    assert.match(await page.innerText('#credit'), /Open Waters AIS · Data: AISHub contributors/); assert.match(await page.innerText('#credit'), /cyprusbus\.info/); assert.equal(await tvThere(page, '#credit'), true);
+    assert.equal(await tvThere(page, '#map .mapboxgl-ctrl-logo'), true, 'Mapbox\'s mark'); assert.equal(await tvThere(page, '#map .mapboxgl-ctrl-attrib'), true, 'the map\'s credits'); assert.match(await page.innerText('#map .mapboxgl-ctrl-attrib'), /adsb\.lol/);
+    // the dark of a fade lies under Mapbox's mark and credits, never over them
+    assert.deepEqual(await page.evaluate(() => { const d = document.querySelector('#tv-dark'), z = q => +getComputedStyle(document.querySelector(q)).zIndex; return [d.parentElement.id, z('#tv-dark') < z('#map .mapboxgl-ctrl-bottom-left'), z('#tv-dark') < z('#map .mapboxgl-ctrl-bottom-right'), getComputedStyle(d).pointerEvents]; }), ['map', true, true, 'none']);
+    assert.deepEqual(await page.evaluate(() => [chosenLight, LAYERS.buses.on, document.body.classList.contains('tv')]), ['now', true, true], 'the light of now, the buses on');
+    await page.keyboard.press(round === 1 ? 'Escape' : 'T');
+    assert.deepEqual(await page.evaluate(() => [TV.on, TV.now(), chosenLight, LAYERS.buses.on, document.body.className, !!RIDE.who(), +document.querySelector('#tv-dark').style.opacity, document.activeElement.textContent]), [false, null, 'dusk', false, '', false, 0, 'TV'], 'round ' + round);
+    for (const q of PANELS) assert.equal(await tvThere(page, q), true, q + ' did not come back'); assert.equal(await tvThere(page, '#tv-line'), false);
+  }
+  // twice in one go: on and off again before the first shot is there, and nothing is left behind
+  await page.evaluate(() => { TV.speed = 1; }); await page.keyboard.press('t'); await page.keyboard.press('t'); await page.waitForTimeout(1500);
+  assert.deepEqual(await page.evaluate(() => [TV.on, document.body.className, +document.querySelector('#tv-dark').style.opacity, !!RIDE.who(), TV.shots().length > 0]), [false, '', 0, false, true]);
+});
+T('tv: there is no button that records a film, and no code that could: Mapbox\'s terms do not allow it (docs/cyprus-3d/tv-report.md)', {}, async page => {
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll('button')].filter(b => /record|film|video/i.test(b.textContent + b.title)).length), 0);
+  for (const f of fs.readdirSync(__dirname + '/../../3d').filter(f => f.endsWith('.js'))) assert(!/captureStream|MediaRecorder|getDisplayMedia/.test(fs.readFileSync(__dirname + '/../../3d/' + f, 'utf8')), f + ' can record the map');
+  assert(!/captureStream|MediaRecorder/.test(fs.readFileSync(__dirname + '/../../cyprus-3d.html', 'utf8')));
+});
+T('tv: at night without buses: ships and places take turns, no bus, nothing twice within 15 minutes, north and south alike, a flight only to a place that is near', {files: BUSES}, async page => {
+  await moving(page, '2027-03-10T03:00:00+02:00'); await tvOn(page, 30); const shots = await tvShots(page, 28); assert(shots.length >= 28, 'only ' + shots.length + ' shots in two minutes');
+  const kinds = new Set(shots.map(s => s.kind)); assert(!kinds.has('bus'), 'a bus at three in the morning'); assert.equal(await page.evaluate(() => LAYERS.buses.on), true);
+  for (const k of ['ship', 'landmark', 'harbour', 'village']) assert(kinds.has(k), 'no ' + k + ' among ' + [...kinds]);
+  assert.deepEqual(tvTwice(shots), [], 'BIG CARGO is the one ship under way: it comes once in 15 minutes');
+  const land = shots.filter(s => s.north != null), n = land.filter(s => s.north).length; assert(Math.abs(2 * n - land.length) <= 2, `${n} of ${land.length} shots on land were in the north`);
+  shots.forEach((s, i) => { const b = shots[i - 1]; if (!b || b.north == null) return;       // from one place to the next
+    if (s.how === 'flight') assert(tvKm(b.c, s.c) < 12.5, `a flight of ${tvKm(b.c, s.c).toFixed(1)} km to ${s.key}`); else if (s.north != null) assert(tvKm(b.c, s.c) > 11, `a fade to ${s.key}, ${tvKm(b.c, s.c).toFixed(1)} km away`); });
+  assert.match(await page.innerText('#tv-line span'), /\S/); await page.keyboard.press('t');
+});
+T('tv: nothing live at all: the places take turns; when every place has been on, the last one stays until the first is 15 minutes old', {noLive: true, noShips: true, files: TV_SMALL}, async page => {
+  await tvOn(page, 10); const all = await tvShots(page, 18, 240000); assert(all.length >= 18, 'only ' + all.length + ' shots: ' + all.map(s => s.key).join(', '));
+  assert.deepEqual(tvTwice(all), []); assert.deepEqual([...new Set(all.map(s => s.kind))].sort(), ['harbour', 'landmark', 'town', 'village']);
+  const pool = 3 + 2 + 2 + 9, once = all.slice(0, pool); assert.equal(new Set(once.map(s => s.key)).size, pool, 'three landmarks, two harbours, two villages and the nine towns, each once: ' + once.map(s => `${s.key} ${Math.round((s.at - all[0].at) / 1000)}`).join(', '));
+  assert(!all.some(s => /Nowhere|@33\.100/.test(s.key)), 'a place outside the island, or one without a name'); assert(all.some(s => s.key.startsWith('harbour:Νότιο Λιμάνι')) && all.some(s => s.key.startsWith('village:Tepeköy')), 'a Greek and a Turkish name, each as it is');
+  assert(all[pool].at - all[pool - 1].at > 60000, 'it did not wait: ' + (all[pool].at - all[pool - 1].at)); assert(all[pool].at - all.find(s => s.key === all[pool].key).at >= 15 * 60000);
+  const eight = all.slice(0, 8).filter(s => s.north).length; assert(eight >= 3 && eight <= 5, eight + ' of the first eight in the north');
+});
+T('tv: a flight to the next place only if it is near, otherwise the picture fades', {noLive: true, noShips: true, files: {'3d/landmarks.json': LANDMARKS, '3d/tv.json': {...TV_LINE, harbours: [], villages: [], coast: []}}}, async page => {
+  await page.evaluate(() => { window.dimmed = []; setInterval(() => { const n = TV.now(); if (n) dimmed.push([TV.shots().length, n.dark]); }, 30); });
+  await tvOn(page, 12); const shots = await tvShots(page, 3);
+  assert.deepEqual(shots.slice(0, 3).map(s => [s.kind, s.how, s.north]), [['landmark', 'fade', true], ['landmark', 'fade', false], ['landmark', 'flight', false]], 'Gamma in the north, far away; then Alpha and Beta, which stand 300 m apart');
+  const dark = await page.evaluate(() => [0, 1, 2].map(n => dimmed.some(([shots, dark]) => shots === n && dark))); assert.deepEqual(dark, [true, true, false], 'dark before the first and the second, never on the way to the third');
+  assert(tvKm(await page.evaluate(() => map.getCenter().toArray()), shots[2].c) < .4, 'it did not fly there');
+});
+T('tv: without its file and without landmarks it shows the towns, and a broken file breaks nothing', {noLive: true, noShips: true, files: {'3d/landmarks.json': 'no list', '3d/tv.json': {line: 'nowhere', harbours: 7, villages: [null, {n: 'x'}], coast: [{n: {en: 'Cape'}, c: [33, 35]}]}}}, async page => {
+  await tvOn(page, 40); const shots = await tvShots(page, 5); assert(shots.length >= 5); assert.deepEqual([...new Set(shots.map(s => s.kind))], ['town']); assert(shots.every(s => s.north === null), 'no line, no sides'); assert.deepEqual(tvTwice(shots), []);
+});
+T('tv: the arrow keys take the next and the last shot, Space holds, a touch of the map ends it', {noLive: true, noShips: true, files: TV_SMALL}, async page => {
+  await tvOn(page, 2); await tvShot(page); const a = await page.evaluate(() => TV.now().key);
+  await page.keyboard.press('ArrowRight'); await page.waitForFunction(a => TV.now().key && TV.now().key !== a && !TV.now().dark, a, {timeout: 20000}); const b = await page.evaluate(() => TV.now().key);
+  await page.evaluate(() => map.getCanvas().focus());       // on the map itself an arrow key would push it along, and a push ends the TV view
+  await page.keyboard.press('ArrowLeft'); await page.waitForFunction(a => TV.now().key === a && !TV.now().dark, a, {timeout: 20000});
+  await page.keyboard.press('ArrowRight'); await page.waitForFunction(b => TV.now().key === b && !TV.now().dark, b, {timeout: 20000});       // forward again: the same one as before, not a new choice
+  assert.equal(await page.evaluate(() => TV.on), true, 'the arrow keys moved the map by hand');
+  await page.keyboard.press(' '); assert.match(await page.innerText('#tv-line span'), / · held$/); await page.waitForTimeout(16000);       // a shot is 12 seconds at most at this speed
+  assert.deepEqual(await page.evaluate(() => [TV.now().key, TV.now().held]), [b, true], 'it went on while it was held');
+  await page.keyboard.press(' '); assert.doesNotMatch(await page.innerText('#tv-line span'), /held/); await page.waitForFunction(b => TV.now().key && TV.now().key !== b, b, {timeout: 20000});
+  await tvShot(page); const before = await page.evaluate(() => map.getCenter().toArray());
+  await page.mouse.move(640, 300); await page.mouse.down(); assert.equal(await page.evaluate(() => TV.on), false, 'a hand on the map'); await page.mouse.up();
+  const after = await page.evaluate(() => [document.body.className, map.getPadding().left, map.getCenter().toArray(), document.querySelector('#tv-dark').style.opacity]); assert.deepEqual([after[0], after[1], after[3]], ['', 280, '0']);
+  assert(tvKm(before, after[2]) > .05, 'the middle of the map is between the panels again'); for (const q of PANELS) assert.equal(await tvThere(page, q), true);
+  await tvOn(page, 2); await page.mouse.wheel(0, 200); assert.equal(await page.evaluate(() => TV.on), false, 'the wheel');
+});
+T('tv: with reduced motion: still pictures that fade; nothing flies, turns or rides, and a bus is shown where it is', {calm: true, files: BUSES}, async page => {
+  await moving(page, '2027-03-10T08:03:20+02:00'); await page.evaluate(() => { window.rode = 0; window.turned = 0; let way = null; setInterval(() => { if (RIDE.who() || document.body.classList.contains('riding')) rode++; if (map.isEasing?.() || map.isRotating()) turned++; way = map.getBearing(); }, 40); });
+  await tvOn(page, 8); let bus = null;
+  for (let i = 0; i < 40 && !bus; i++) { await page.waitForTimeout(500); bus = await page.evaluate(() => TV.now()?.kind === 'bus' && !TV.now().dark ? [TV.now().line, map.getZoom(), map.getBearing()] : null); }
+  assert(bus, 'no bus was shown: ' + JSON.stringify(await page.evaluate(() => TV.shots().map(s => s.kind)))); assert.match(bus[0], /^Line (7|20) to \S.* · where the timetable puts it now, not GPS$/); assert(bus[1] > 16, 'close to the bus');
+  await page.waitForTimeout(600); const shots = await tvShots(page, 5); assert(shots.length >= 5); assert(shots.every(s => s.how === 'fade'), 'a flight: ' + shots.map(s => s.how));
+  assert.deepEqual(await page.evaluate(() => [rode, turned]), [0, 0], 'a ride or a turn');
+});
+T('tv: ?tv in the address starts it at once', {files: BUSES, url: 'http://page.test/cyprus-3d.html?tv'}, async page => {
+  assert.deepEqual(await page.evaluate(() => [TV.on, document.body.classList.contains('tv'), chosenLight, LAYERS.buses.on]), [true, true, 'now', true]); assert.equal(await tvThere(page, '#tv-line'), true); for (const q of PANELS) assert.equal(await tvThere(page, q), false);
+  await tvShot(page); assert((await page.innerText('#tv-line span')).length > 3); await page.keyboard.press('t'); assert.equal(await page.evaluate(() => TV.on), false);
+});
+T('tv: a lost connection: it stands still on the last good picture and says so in the line; it goes on when the connection is back', {files: BUSES}, async (page, log) => {
+  const noise = () => { for (let i = log.errors.length; i--;) if (/Map: |ERR_|Failed to (fetch|load)/.test(log.errors[i])) log.errors.splice(i, 1); };       // what fails without a connection, and is meant to
+  await tvOn(page, 10); await tvShot(page, 2); const good = await page.evaluate(() => TV.shots().at(-1).key);
+  await page.context().setOffline(true); await page.waitForFunction(() => TV.now().lost && !TV.now().dark, null, {timeout: 30000});
+  const a = await page.evaluate(() => [TV.now().line, TV.shots().length, map.getCenter().toArray().join(), map.getBearing(), !!RIDE.who()]); assert.match(a[0], / · no connection: this picture stays$/); assert.equal(a[4], false);
+  await page.waitForTimeout(4000); const b = await page.evaluate(() => [TV.now().line, TV.shots().length, map.getCenter().toArray().join(), map.getBearing(), !!RIDE.who()]); assert.deepEqual(b, a, 'it did not stay calm');
+  assert.equal(await page.evaluate(() => TV.shots().at(-1).key), good); assert.equal(await tvThere(page, '#tv-line'), true);
+  await page.context().setOffline(false); await page.waitForFunction(n => TV.shots().length > n && !TV.now().lost && !TV.now().dark, a[1], {timeout: 60000}); assert.doesNotMatch(await page.innerText('#tv-line span'), /connection/);
+  // the tiles alone do not come, while the browser says that it is online: two tries in the dark, then the last good picture again
+  await tvShot(page, a[1] + 2); const n = await page.evaluate(() => TV.shots().length), last = await page.evaluate(() => TV.shots().at(-1));
+  await page.route(/api\.mapbox\.com\/v4\/.*\.(pbf|webp|png)/, r => r.abort()); await page.waitForFunction(() => TV.now().lost && !TV.now().dark, null, {timeout: 60000});
+  assert.match(await page.innerText('#tv-line span'), / · the next picture did not load: this one stays$/); assert.equal(await page.evaluate(() => TV.shots().length), n, 'a shot without its tiles counted');
+  if (last.north != null) assert(tvKm(await page.evaluate(() => map.getCenter().toArray()), last.c) < 1, 'it is not back at ' + last.key);
+  await page.unroute(/api\.mapbox\.com\/v4\/.*\.(pbf|webp|png)/); await page.waitForFunction(n => TV.shots().length > n && !TV.now().lost, n, {timeout: 90000}); await page.keyboard.press('t'); noise();
+});
+T('tv: hours on a fast clock leave nothing behind: what it remembers stays small, and the page has no more elements or listeners than after the first minutes', {files: BUSES}, async page => {
+  const count = () => page.evaluate(() => ({elements: document.querySelectorAll('*').length, listeners: Object.values(map._listeners || {}).reduce((n, l) => n + l.length, 0), once: Object.values(map._oneTimeListeners || {}).reduce((n, l) => n + l.length, 0), seen: TV.now().seen, shots: TV.shots().length}));
+  await tvOn(page, 240); await tvShots(page, 12); const a = await count(); const shots = await tvShots(page, 90, 200000); const b = await count(); assert(shots.length >= 90, 'only ' + shots.length + ' shots');
+  assert(shots.at(-1).at - shots[0].at > 2 * 36e5, 'less than two hours on its clock'); assert.deepEqual(tvTwice(shots), []);
+  assert(b.elements <= a.elements + 2, `elements: ${a.elements} -> ${b.elements}`); assert(b.listeners <= a.listeners, `listeners: ${a.listeners} -> ${b.listeners}`); assert(b.once <= a.once + 3, `one-time listeners: ${a.once} -> ${b.once}`);
+  assert(b.seen <= 60 && b.shots <= 200, JSON.stringify(b)); assert(Object.keys(await page.evaluate(() => map.getStyle().sources)).length < 80);
+});
+T('tv: the real file of places: a line from west to east, harbours, hill villages and coasts on both sides, all named, none outside the island', {calm: true}, async page => {
+  const d = JSON.parse(fs.readFileSync(__dirname + '/../../3d/tv.json', 'utf8')); await page.evaluate(() => TV.start()); await page.waitForFunction(() => TV.north([33.32, 35.34]) != null, null, {timeout: 15000});
+  assert(d.line.length > 100 && d.line.every((p, i) => !i || p[0] > d.line[i - 1][0]), 'the line goes from west to east'); assert(d.line.every(([x, y]) => x > 32.5 && x < 34.1 && y > 34.95 && y < 35.25));
+  const side = list => page.evaluate(l => l.map(c => TV.north(c)), list);
+  assert.deepEqual(await side([[33.32, 35.34], [33.36455, 35.17652], [33.94, 35.125], [34.4, 35.6], [33.3606, 35.1735], [33.04, 34.68], [32.42, 34.77], [32.55, 35.16], [34.05, 35.01], [33.96, 35.06]]), [true, true, true, true, false, false, false, false, false, false],
+    'Kyrenia, Selimiye, Famagusta and Karpas are north of it; Faneromeni, Limassol, Paphos, Pomos, Protaras and Deryneia south');
+  for (const [k, least] of [['harbours', 3], ['villages', 8], ['coast', 15]]) { const n = (await side(d[k].map(p => p.c))).filter(Boolean).length; assert(n >= least && d[k].length - n >= least, `${k}: ${n} north, ${d[k].length - n} south`);
+    assert(d[k].every(p => Object.values(p.n).some(v => v.trim()) && p.c[0] > 32.2 && p.c[0] < 34.7 && p.c[1] > 34.5 && p.c[1] < 35.75), k + ': a place without a name or off the island'); }
+  assert(d.villages.every(v => v.high >= 300), 'a village in the plain'); assert(d.coast.every(p => p.sea[0] >= 230 && p.sea[1] <= 310 && p.sea[1] - p.sea[0] >= 15));
+  const sun = await page.evaluate(() => ['2026-12-26T14:43:00Z', '2026-06-21T17:03:00Z', '2026-03-20T15:55:00Z'].map(t => TV.sun(Date.parse(t))));       // sunset in Nicosia in winter, in summer and at the equinox
+  assert(sun.every(s => Math.abs(s.high) < 1.5) && Math.abs(sun[0].way - 242) < 2 && Math.abs(sun[1].way - 299) < 2 && Math.abs(sun[2].way - 270) < 2, JSON.stringify(sun));
+  const lm = JSON.parse(fs.readFileSync(__dirname + '/../../3d/landmarks.json', 'utf8')), n = (await side(lm.map(l => l.c))).filter(Boolean).length; assert(n >= 40 && lm.length - n >= 40, `landmarks: ${n} north, ${lm.length - n} south`);
+});
+
 (async () => {
   let bad = 0; const list = results.filter(r => !only || r[0].includes(only));
   // A second software renderer can starve the accelerated forecast's frame sampler.

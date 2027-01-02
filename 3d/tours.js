@@ -122,8 +122,6 @@
     Object.assign(now, {i, playing: play, done: false, there: false});
     const mine = ++step, s = stop();
     clearTimeout(timer); clearTimeout(ahead); hush(); draw(); go(-1);
-    const [zoom, pitch, bearing] = s.view;
-    const c = {center: s.c, zoom, pitch: Math.min(pitch, 80), bearing, padding: room()};
     const arrive = () => {
       if (mine !== step) return;
       now.there = true;
@@ -131,19 +129,43 @@
       turn(mine); plan(mine);
     };
     if (aloud) say(s);
-    if (calm) { map.jumpTo(c); map.once('idle', () => { if (mine === step) map.jumpTo(c); }); arrive(); }      // twice, as in go(): only then the height of the ground there is known
+    travel(view(s, room()), mine, !calm, arrive);
+  }
+  const view = (s, padding) => { const [zoom, pitch, bearing] = s.view; return {center: s.c, zoom, pitch: Math.min(pitch, 80), bearing, padding}; };
+  /* The way to a stop: a flight, or a jump with reduced motion or when `fly` is false. `arrive` runs when it is there. */
+  function travel(c, mine, fly, arrive) {
+    if (!fly) { map.jumpTo(c); map.once('idle', () => { if (mine === step) map.jumpTo(c); }); arrive(); }      // twice, as in go(): only then the height of the ground there is known
     else {                                        // it has arrived when the flight ends. A slow computer may draw the last picture late, so the clock alone is not asked
       map.flyTo({...c, duration: FLY * pace(), essential: true});
       const landed = () => { clearTimeout(timer); map.off('moveend', landed); arrive(); };
       map.on('moveend', landed); timer = setTimeout(landed, FLY * pace() + 4000);
     }
   }
-  /* Slowly round the stop, a third of a circle at a time, until the tour moves on. */
-  function turn(mine) {
-    if (calm || mine !== step || !now?.playing) return;
-    map.easeTo({bearing: map.getBearing() + 120, duration: 120000 / TURN, easing: t => t, essential: true});
-    map.once('moveend', () => turn(mine));
+  /* Slowly round the stop, a third of a circle at a time, until the tour moves on. `rate` is in degrees a second; `going` says whether it still turns. */
+  function turn(mine, rate = TURN, going = () => now?.playing) {
+    if (calm || mine !== step || !going()) return;
+    map.easeTo({bearing: map.getBearing() + 120, duration: 120000 / rate, easing: t => t, essential: true});
+    map.once('moveend', () => turn(mine, rate, going));
   }
+  /* ---------- one place by itself, for 3d/tv.js ----------
+     The tour's own way to a place and round it, for a place that is in no tour: no panel, no text, no voice. A tour that runs ends first.
+     L.shot.visit(stop, fly, padding) goes to a stop ({c, view}, as in a tour): a flight if `fly`, else a jump. It resolves with true when it is there, and with false when
+     something else has moved the map meanwhile. L.shot.settle() jumps there once more, for the time when the ground's height has come (a jump knows it only then).
+     L.shot.turn(rate) goes round it until L.shot.leave(). */
+  let shot = null;
+  L.shot = {
+    visit(s, fly, padding = camera([0, 0, 0, 0, 0, 0]).padding) {
+      end(); stopTour(); letGo(); go(-1);
+      const mine = ++step; clearTimeout(timer); shot = {mine, c: view(s, padding)};
+      return new Promise(done => {
+        const arrive = () => done(mine === step);
+        if (!fly || calm) { map.jumpTo(shot.c); arrive(); } else travel(shot.c, mine, true, arrive);
+      });
+    },
+    settle() { if (shot?.mine === step) map.jumpTo(shot.c); },
+    turn(rate = TURN) { const mine = shot?.mine; turn(mine, rate, () => shot?.mine === mine); },
+    leave() { if (shot?.mine !== step) { shot = null; return; } shot = null; step++; clearTimeout(timer); map.stop(); },
+  };
   /* The stop stays in sight: on a phone above the panel and below the title, on a wide screen above the panel if that reaches under the middle of the map. */
   function room() {
     const p = camera([0, 0, 0, 0, 0, 0]).padding, box = panel.getBoundingClientRect();
