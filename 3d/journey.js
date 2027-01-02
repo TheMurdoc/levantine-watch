@@ -2,7 +2,7 @@
    one that is clicked drawn on the map. Started as a worker (the page starts this same file a second time) it is the search, so that the map does not stutter.
    There is no server and no routing service: the worker reads the operators' timetables (data/buses/, made by collector/buses.py) and looks through them itself.
    Everything is by timetable; where the layer "Buses" knows how late a bus is (LAYERS.buses.delay), that counts.
-   docs/cyprus-3d/journeys-report.md has ten journeys checked by hand, the numbers and what is simplified. The tests are named "journey:", and
+   docs/cyprus-3d/journeys-report.md lists ten journeys and the limits of the manual checks, the numbers and what is simplified. The tests are named "journey:", and
    tests/cyprus-3d/journey-test.js asks the search itself on a small made-up net. */
 {
   /* The rules, said on the page in these words. A walk is the straight line times `spread`, at `kmh`. `ends`: metres on foot to the first stop and from the last.
@@ -24,7 +24,7 @@
        The page sends {id, data, from: [lon, lat], to: [lon, lat], at, delays}; `at` is in seconds since 1970. The answer is {id, ways, ...}, see `answer` below.
        The method is the one known as RAPTOR (Delling, Pajor, Werneck 2012): round k finds for every stop the earliest arrival with k buses, by going along every
        line that passes a stop which got better in the round before. One run gives the earliest arrival for one moment of leaving; `search` runs it again and
-       again, each time a minute after the earliest leaving that it has seen, until it has three ways that nothing later can beat. */
+       again, each time just after the earliest leaving that it has seen, until it has three ways that nothing later can beat. */
     const SLACK = 150, FAR = Infinity, walk = metres => metres * RULES.spread / (RULES.kmh / 3.6);      // SLACK: metres that a line's box in the index may be too small (it is made from the shape, not from the stops)
     const ops = new Map(), failed = new Map(), stops = [], byId = new Map(), routes = [], starts = new Map();
     let index = null, asking = null, from = '', S = null;
@@ -212,7 +212,7 @@
       const all = [], seen = new Set(), straight = Math.hypot((Q.from[0] - Q.to[0]) * MX, (Q.from[1] - Q.to[1]) * MY) * RULES.spread; let runs = 0, t = at, picked = [], any = false;
       const add = w => { const k = w.buses.join(); if (seen.has(k)) return; seen.add(k); w.n = all.length; if (!(Q.onFoot && w.arr - w.dep >= Q.onFoot)) all.push(w); };      // a way by bus that takes as long as the walk is no way
       Q.onFoot = straight <= RULES.alone ? walk(straight / RULES.spread) : 0;
-      for (let jump = 0; jump < 4 && !any; jump++) {              // nothing on these days: look at the days after, up to a week
+      for (let jump = 0; Q.first.length && Q.last.size && jump < 4 && !any; jump++) {              // nothing on these days: look at the days after, up to a week
         const day = dayOf(CYPRUS, t * 1000);
         for (const r of Q.lines) timed(routes[r], day, Q.delays);
         const until = t + 36 * 3600;
@@ -221,12 +221,12 @@
           if (!ways.length) break;
           any = true; let next = FAR;
           /* `run` leaves as early as it may and then waits at a change. For each of its ways: the latest moment to leave and arrive no later, and the way from then.
-             Whatever leaves before the earliest of these moments is no better than what is found now, so the next run starts a minute after it. */
+             Start just after this departure: walks and delays can put the next one less than a minute away. */
           for (const w of ways) {
             const late = back(Q, w.arr + .5, w.changes + 1, t), tight = late > w.dep + 1 ? run(Q, late - .001, w.arr + .5, w.changes + 1) : []; runs += late > w.dep + 1 ? 2 : 1;
             if (tight.length) { for (const x of tight) add(x); next = Math.min(next, late); } else { add(w); next = Math.min(next, w.dep); }
           }
-          const soon = Math.min(...ways.map(w => w.arr)); t = Math.max(t, next) + 60;
+          const soon = Math.min(...ways.map(w => w.arr)); t = Math.max(t, next) + .001;
           picked = pick(all);
           if (picked.length === 3 && picked.every(w => w.dep < t) && soon >= picked[2].arr + cost(picked[2])) break;      // nothing that leaves later can be better than these three
         }
@@ -280,7 +280,7 @@
           else if (e.to < day) out.ended.push([e.name, e.to]); }
         out.failed = want.filter(e => !ops.has(e.key)).map(e => e.name); out.asked = want.map(e => e.key);
         out.noStop = !Q.first.length ? 'from' : !Q.last.size ? 'to' : '';
-        const {picked, runs} = out.noStop ? {picked: [], runs: 0} : search(Q, m.at);
+        const {picked, runs} = search(Q, m.at);
         out.ways = picked.map(w => answer(Q, w)); out.runs = (out.runs || 0) + runs;
         // No way in the week ahead, and a timetable stops within it: that is why, and the page says so.
         const week = new Date(Date.parse(day + 'T00:00Z') + 7 * 864e5).toISOString().slice(0, 10);
@@ -366,7 +366,7 @@
       #journey .way[aria-expanded=true]{background:var(--panel-2);box-shadow:inset 3px 0 var(--accent)}
       #journey .ways b{font:700 15px var(--mono)} #journey .ways i{font-style:normal;color:var(--dim);margin-left:4px}
       #journey .legs{list-style:none;margin:0 0 8px;padding:2px 8px 0}
-      #journey .legs li{display:grid;grid-template-columns:3.4em 12px 1fr;column-gap:8px;padding:4px 0;font-size:13px}
+      #journey .legs li{display:grid;grid-template-columns:3.4em 12px 1fr;column-gap:8px;padding:4px 0;font-size:13px;overflow-wrap:anywhere}
       #journey .legs time{font:500 13px var(--mono)} #journey .legs u{width:12px;height:12px;margin-top:3px;border-radius:3px;border:2px dotted var(--dim);text-decoration:none}
       #journey .legs u.line{border:1px solid var(--ink)}
       #journey .go{min-height:40px;margin:0 8px 10px;padding:0 14px;border:0;border-radius:9px;background:var(--accent);color:#14100a;font-weight:600}
@@ -413,7 +413,7 @@
     for (const input of [dayIn, timeIn]) input.onchange = () => { const ms = unstamp(`${dayIn.value}T${timeIn.value}`); if (ms == null) return; state.when = ms; now.ariaPressed = 'false'; find(); };
 
     /* ---------- From and To: by name (what the search box finds, and nothing is asked from a search service), with a click on the map, or where the browser says we are ---------- */
-    const choose = (k, place) => { state[k] = place; ends[k].input.value = place?.name || ''; lists(k, []); find(); };
+    const choose = (k, place) => { ends[k].pending = null; state[k] = place; ends[k].input.value = place?.name || ''; lists(k, []); find(); };
     const lists = (k, hits) => { const e = ends[k]; e.hits = hits; e.active = 0;
       e.found.replaceChildren(...hits.map((x, i) => { const li = el('li', {id: `journey-${k}-${i}`, role: 'option', onclick: () => choose(k, {name: x.name, lon: x.lon, lat: x.lat})}, el('b', {textContent: x.name}), el('small', {textContent: x.words})); li.ariaSelected = String(!i); li.onmousedown = v => v.preventDefault(); return li; }));
       e.found.hidden = !hits.length; e.input.ariaExpanded = String(hits.length > 0); if (hits.length) e.input.setAttribute('aria-activedescendant', `journey-${k}-0`); else e.input.removeAttribute('aria-activedescendant'); };
@@ -422,7 +422,7 @@
     for (const k of ['from', 'to']) { const e = ends[k]; let turn = 0;
       const look = async () => { const mine = ++turn, text = e.input.value; if (!text.trim() || typeof SEARCH === 'undefined' || !SEARCH.find) return lists(k, []);
         const hits = await SEARCH.find(text, 6, ['ships', 'aircraft', 'roads', 'lines']).catch(() => []); if (mine === turn && document.activeElement === e.input && e.input.value === text) lists(k, hits); };      // not what moves, and not a line: a journey needs a place
-      e.input.oninput = look; e.input.onfocus = () => { e.input.select(); pick(null); };
+      e.input.oninput = () => { e.pending = null; lists(k, []); look(); }; e.input.onfocus = () => { e.input.select(); pick(null); };
       e.input.onblur = () => setTimeout(() => { if (document.activeElement !== e.input) { turn++; lists(k, []); e.input.value = state[k]?.name || ''; } }, 200);
       e.input.onkeydown = v => { const n = e.hits.length;
         if ((v.key === 'ArrowDown' || v.key === 'ArrowUp') && n) { v.preventDefault(); e.active = (e.active + (v.key === 'ArrowDown' ? 1 : n - 1)) % n; [...e.found.children].forEach((li, i) => { li.ariaSelected = String(i === e.active); }); e.input.setAttribute('aria-activedescendant', `journey-${k}-${e.active}`); e.found.children[e.active].scrollIntoView({block: 'nearest'}); }
@@ -444,9 +444,11 @@
     const whereIAm = k => {
       if (!navigator.geolocation) return say('This browser cannot say where you are.');
       pick(null); say('Asking the browser where you are.');
-      navigator.geolocation.getCurrentPosition(p => { const lon = p.coords.longitude, lat = p.coords.latitude;
+      const request = ends[k].pending = {};
+      navigator.geolocation.getCurrentPosition(p => { if (ends[k].pending !== request || box.hidden) return;
+        const lon = p.coords.longitude, lat = p.coords.latitude;
         if (!inside(lon, lat)) return say('The browser says that you are not on the island. Choose the place by name or on the map.');
-        choose(k, {name: 'Where I am', lon, lat, me: true}); }, () => say('The browser did not say where you are. Choose the place by name or on the map.'), {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000});
+        choose(k, {name: 'Where I am', lon, lat, me: true}); }, () => { if (ends[k].pending === request && !box.hidden) say('The browser did not say where you are. Choose the place by name or on the map.'); }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000});
     };
 
     /* ---------- the address keeps the journey: ?from=latitude,longitude,name&to=...&at=2027-01-04T08:30&way=1. Mapbox keeps the view behind the # and leaves this alone.
@@ -468,12 +470,17 @@
     let worker = null, broken = false;
     const delays = () => !bus.on || !bus.delay ? [] : (bus.items || []).flatMap(b => { if (!b.gps || !b.trip) return []; const late = bus.delay(b); return late == null ? [] : [{op: b.op.key, t: b.trip.t, start: b.trip.start, late, s: b.trip.s, over: !!b.trip.over}]; });
     const find = quiet => {
+      // Never leave an old route selectable under new endpoints or a different departure time.
+      if (state.answer && (state.sentFrom !== state.from || state.sentTo !== state.to || state.sentWhen !== state.when)) {
+        state.answer = null; state.open = -1; render();
+      }
       address(); draw();
       if (box.hidden || !state.from || !state.to) { if (!state.from || !state.to) { state.answer = null; state.open = -1; render(); } return; }
       if (broken) return say('The search cannot run in this browser: it could not start its worker.');
       if (state.when == null && !bus.on && bus.start) { bus.on = true; bus.start(); show(); rows(); }      // leaving now: the layer "Buses" says how late the buses are
       try { worker ??= Object.assign(new Worker(HERE), {onmessage: e => heard(e.data), onerror: () => { broken = true; state.busy = false; say('The search cannot run in this browser: it could not start its worker.'); }}); } catch { broken = true; return find(); }
       if (!quiet) say('Looking for ways.');
+      state.sentFrom = state.from; state.sentTo = state.to; state.sentWhen = state.when;
       state.busy = true; state.at = Math.floor((state.when ?? J.now()) / 1000);
       worker.postMessage({id: ++state.asked, data: new URL(bus.from, location.href).href, from: [state.from.lon, state.from.lat], to: [state.to.lon, state.to.lat], at: state.at, delays: delays()});
     };
@@ -524,7 +531,7 @@
           return [el('li', {}, el('time', {textContent: hm(l.dep)}), swatch, el('span', {}, `Line ${l.line} to ${l.to} · ${l.by}`,
             el('small', {textContent: `from ${l.a.name}, ${l.stops} stop${l.stops > 1 ? 's' : ''}, at ${l.b.name} ${hm(l.arr)}` + (l.late != null ? ` · by GPS, ${late(l.late)}` : '')})))];
         });
-        steps.push(el('li', {}, el('time', {textContent: hm(w.arr)}), el('u'), el('span', {textContent: `At ${state.to.name}`})));
+        steps.push(el('li', {}, el('time', {textContent: hm(Math.ceil(w.arr / 60) * 60)}), el('u'), el('span', {textContent: `At ${state.to.name}`})));
         return el('li', {}, b, el('ol', {className: 'legs'}, ...steps), ...(road ? [key('Ride along', () => rideWith(road), {className: 'go'})] : []));
       }));
       if (held >= 0) list.querySelectorAll('.way')[held]?.focus({preventScroll: true});

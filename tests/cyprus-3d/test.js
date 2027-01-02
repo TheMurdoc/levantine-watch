@@ -2801,6 +2801,39 @@ const journeyClock = (page, t, road = t) => page.evaluate(([t, road]) => { LAYER
 const ways = async (page, n = 1) => { await page.waitForFunction(n => !document.querySelector('#journey').hidden && LAYERS.buses.journey.ways()?.ways.length >= n && document.querySelectorAll('#journey .way').length >= n, n, {timeout: 15000}).catch(() => {}); return page.evaluate(() => [...document.querySelectorAll('#journey .way')].map(b => b.innerText.replace(/\s+/g, ' '))); };
 const journeyDrawn = page => page.evaluate(() => map.getSource('journey').serialize().data.features.map(f => [f.properties.kind, f.properties.c || '', f.geometry.coordinates.length]));
 const AT_A = '35.10000%2C33.30000%2CAlpha', AT_E = '35.05000%2C33.50000%2CEpsilon';
+T('journey review: the last walk ends at the arrival minute in the summary', {calm:true, files:JOURNEY,
+  url:'http://page.test/cyprus-3d.html?from=' + AT_A + '&to=35.1,33.303,Destination&at=2027-03-01T07:40&way=1'}, async page => {
+  assert.match((await ways(page, 1))[0], /07:40 → 07:45/);
+  assert.equal(await page.innerText('#journey .legs li:last-child time'), '07:45');
+});
+T('journey review: a stalled search after swapping must not show the old route', {calm:true, files:JOURNEY,
+  url:'http://page.test/cyprus-3d.html?from=' + AT_A + '&to=' + AT_E + '&at=2027-03-01T07:40&way=1'}, async page => {
+  await ways(page, 3);
+  await page.evaluate(() => { Worker.prototype.postMessage = () => {}; document.querySelector('#journey .swap').click(); });
+  assert.equal(await page.locator('#journey .way').count(), 0);
+  assert.deepEqual(await journeyDrawn(page), []);
+  assert.equal(await page.evaluate(() => new URLSearchParams(location.search).has('way')), false);
+});
+T('journey review: a late location reply must not overwrite a newer keyboard choice', {calm:true, files:JOURNEY}, async page => {
+  await page.evaluate(() => { navigator.geolocation.getCurrentPosition = ok => { window.reply = ok; }; });
+  await page.click('#journey-open'); await page.click('#journey .from .me');
+  await page.fill('#journey-from', '35.1, 33.3'); await page.keyboard.press('Enter');
+  await page.evaluate(() => window.reply({coords:{latitude:35.2, longitude:33.4}}));
+  assert.equal(await page.inputValue('#journey-from'), 'Point 35.1000, 33.3000');
+});
+T('journey review: keyboard search drops outdated suggestions on the next keystroke', {calm:true, files:JOURNEY}, async page => {
+  await page.click('#journey-open'); await page.fill('#journey-from', 'Αλφαβίλ'); await page.waitForSelector('#journey-from-found li');
+  await page.evaluate(() => { SEARCH.find = () => new Promise(() => {}); });
+  await page.fill('#journey-from', 'Lefkoşa'); await page.keyboard.press('Enter');
+  assert.equal(await page.inputValue('#journey-from'), 'Lefkoşa');
+});
+T('journey review: a long name stays text and fits at night on a 320 pixel phone', {calm:true, touch:true, size:{width:320,height:568}, files:JOURNEY,
+  url:'http://page.test/cyprus-3d.html?from=' + AT_A + '&to=35.05,33.5,' + encodeURIComponent('<b>ΛευκωσίαLefkoşa' + 'W'.repeat(5000)) + '&at=2027-03-01T07:40&way=1'}, async page => {
+  await ways(page, 3); await page.evaluate(() => light('night'));
+  assert.match(await page.innerText('#journey .legs'), /At <b>ΛευκωσίαLefkoşa/);
+  assert.equal(await page.locator('#journey .legs b').count(), 0);
+  assert.equal(await page.locator('#journey').evaluate(b => b.scrollWidth <= b.clientWidth), true);
+});
 T('journey: nothing is asked before it is opened; From by name, To by a click on the map; the best three say when they leave and arrive, the changes and the minutes on foot', {calm: true, files: JOURNEY}, async (page, log) => {
   assert.deepEqual(log.asked.filter(u => u.includes('/buses/')), []); assert.equal(log.asked.filter(u => u.endsWith('3d/journey.js')).length, 1, 'the worker is not started with the page');
   await journeyClock(page, '2027-03-01T07:40:00+02:00'); assert.equal(await page.isVisible('#journey'), false);

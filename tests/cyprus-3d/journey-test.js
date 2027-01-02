@@ -82,6 +82,20 @@ T('a bus that is late: the change is missed, the way says how late, and a bus th
   assert.deepEqual(told((await e.ask('B', 'C', '2027-03-01T08:04:00+02:00', {delays: [{...late, s: 900}]})).ways[0]), ['Mon 08:08:00', 'Mon 08:13:00', 0, 'NPT 1 08:08']);
   assert.deepEqual(told((await e.ask('A', 'E', '2027-03-01T07:40:00+02:00')).ways[0]).slice(0, 2), ['Mon 08:00:00', 'Mon 08:50:00'], 'without the report everything is by timetable again');
 });
+T('a short walk needs no bus stop on either side of the UN buffer zone', async e => {
+  for (const lat of [35.3385, 34.7]) {
+    const a = await e.ask([33.32, lat], [33.323, lat], '2027-03-01T00:00:00+02:00');
+    assert.equal(a.noStop, 'from');
+    assert.deepEqual(a.ways.map(w => [w.alone, w.legs[0].metres]), [[true, 356]]);
+  }
+});
+T('a delay can put two different departures less than a minute apart', async () => {
+  const files = structuredClone(net.files);
+  files.npt.trips[0][2] = [480, 481, 540];
+  const start = Date.parse('2027-03-01T08:00:00+02:00') / 1000;
+  const a = await engine(files).ask('A', 'C', '2027-03-01T07:59:00+02:00', {delays: [{op:'npt', t:0, start, late:40}]});
+  assert.deepEqual(a.ways.map(w => w.dep - start), [40, 60, 3600]);
+});
 T('a short way is a walk: the straight line times 1.3 at 4.5 km/h, and a bus that is no faster is left out', async e => {
   const a = await e.ask('A', [33.303, 35.1], '2027-03-01T07:58:00+02:00'), w = a.ways[0];
   assert.deepEqual([w.alone, w.legs.length, w.legs[0].metres, Math.round(w.arr - w.dep)], [true, 1, 356, 285]); assert.equal(a.ways.length, 1);

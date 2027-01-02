@@ -23,7 +23,7 @@ const LIST = [['Nicosia, Eleftheria Square', 'Paphos, harbour'], ['Nicosia, Elef
     const cold = await e.ask(PLACES[a], PLACES[b], at), warm = []; for (let i = 0; i < 5; i++) warm.push((await e.ask(PLACES[a], PLACES[b], at)).ms);
     warm.sort((x, y) => x - y); times.push(warm[2]);
     console.log(`${a} to ${b}: ${warm[2]} ms warm (middle of 5; first time ${cold.ms} ms and ${cold.loading} ms for the files), ${cold.runs} runs, operators ${cold.asked.join(' ')}${cold.noStop ? `, no stop within reach of the ${cold.noStop === 'to' ? 'end' : 'start'}` : ''}`);
-    for (const w of cold.ways) console.log(`   ${hm(w.dep)} -> ${hm(w.arr)}, ${w.changes} change${w.changes === 1 ? '' : 's'}, ${Math.round(w.foot / 60)} min on foot: ` + w.legs.map(l => l.walk ? `walk ${Math.round((l.arr - l.dep) / 60)} min` : `[${l.by} ${l.line} to ${l.to}: ${hm(l.dep).slice(4)} ${l.a.name} - ${hm(l.arr).slice(4)} ${l.b.name}]`).join(' '));
+    for (const w of cold.ways) console.log(`   ${hm(w.dep)} -> ${hm(Math.ceil(w.arr / 60) * 60)}, ${w.changes} change${w.changes === 1 ? '' : 's'}, ${Math.round(w.foot / 60)} min on foot: ` + w.legs.map(l => l.walk ? `walk ${Math.round((l.arr - l.dep) / 60)} min` : `[${l.by} ${l.line} to ${l.to}: ${hm(l.dep).slice(4)} ${l.a.name} - ${hm(l.arr).slice(4)} ${l.b.name}]`).join(' '));
   }
   console.log(`\nFiles asked for: ${e.asked.join(' ')}. Slowest warm search: ${Math.max(...times)} ms.`);
 })();
