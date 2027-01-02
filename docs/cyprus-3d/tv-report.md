@@ -143,7 +143,9 @@ film with shots 2 to 7 in it still counts as that is not mine to decide. Record 
 and every credit line in the frame, and do not crop the bottom edge.
 
 The names are in the data today. What is live at the hour of filming decides shots 2, 4 and 7: record between 06:00 and 22:00 for the bus, and in the hour before
-sunset for shot 7. Go to a place with the search box, press T, and use the arrow keys until the wanted kind of shot is on.
+sunset for shot 7. The TV view picks by itself and cannot be told to show one certain place.
+Press T and use the arrow keys until the wanted kind of shot is on, and take the landmark or the village it picks: any landmark north of the UN buffer zone for
+shot 3, any south of it for shot 5, any hill village for shot 6. The names in the table are examples.
 
 | # | Seconds | Length | Picture | Words on the film |
 |---|---|---|---|---|
