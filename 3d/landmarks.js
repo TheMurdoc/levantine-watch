@@ -7,13 +7,16 @@
    for. In old Nicosia some 55 stand within a square kilometre. From zoom 17 on every pin shows. (The map library decides at whole zooms, so between two of them the pins are a
    little farther apart.) The names never cover each other or a pin: where a name has no room, it gives way, the less important one first.
    A landmark whose pin does not show is still in the search, and a click on its model opens its card.
+   In Greek, Turkish and Russian: 3d/i18n/landmarks.el.json (.tr, .ru) has {machine, tours: {English title: title}, texts: {id: {name, text}}} for the landmarks that a tour visits.
+   `machine` is true until the owner has read the texts: then a card says that a machine translated it. A landmark that is not in the file keeps its English text, and its card says "in English".
+   Its name is the one of the file, else its Greek or Turkish label, else the English one. L.worded(l) gives a landmark in the page's language, L.title(t) the title of a tour.
    3d/tours.js takes its stops from here: LAYERS.landmarks.load() resolves when the list is in, .find(id) gives one, .story(l) its text for a panel.
    Some landmarks also stand on the map as a model of our own (3d/models.js, the layer "Landmarks in 3D"). Such a landmark has the same id here and
    there, and the place gets one pin, one name, one card and one line in the search: see "one place, one pin" below. */
-{
-  const CREDIT = 'Landmarks: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL, and <a href="https://en.wikipedia.org/" target="_blank" rel="noopener">Wikipedia</a>';
+worded(() => {
+  const CREDIT = `${txt('layer.landmarks')}: © ${linked('https://www.openstreetmap.org/copyright', txt('credit.osm.plain'))}, ODbL, ${txt('word.and')} ${linked('https://en.wikipedia.org/', txt('source.wikipedia'))}`;
   const APART = 56, ALL = 17;                     // pixels between two pins before the less important one shows; the zoom from which every pin shows
-  const L = LAYERS.landmarks = {name: 'Landmarks', on: true, ids: ['landmarks', 'landmarks-names'], colour: '#ffffff', items: [], start() { load(); }};
+  const L = LAYERS.landmarks = {name: txt('layer.landmarks'), on: true, ids: ['landmarks', 'landmarks-names'], colour: '#ffffff', items: [], start() { load(); }};
   let loading = null;
   const number = x => typeof x === 'number' && Number.isFinite(x);
   // a landmark, or a tour stop with the same fields. Whatever is not one is left out, so that one bad entry does not take the others with it
@@ -26,12 +29,22 @@
       l.from = i ? Math.round(Math.min(ALL, Math.max(0, Math.log2(78271.5 * metre * APART / Math.max(away, 1)))) * 10) / 10 : 0;
     });
   }
-  const load = L.load = () => loading ??= get('3d/landmarks.json').then(list => {
+  let own = null;                                 // the texts in the page's language: 3d/i18n/landmarks.el.json and so on. Without the file everything stays English
+  const string = s => typeof s === 'string' && s.trim();
+  L.worded = l => {
+    if (LANG === 'en') return l;
+    const w = own?.texts?.[l.id], text = string(w?.text) ? w.text : null;
+    return {...l, en: l.name, name: string(w?.name) ? w.name : named({en: l.name, ...l.names}), text: text || l.text, said: text ? LANG : 'en', machine: !!text && own.machine !== false};
+  };
+  L.title = title => string(own?.tours?.[title]) ? own.tours[title] : title;
+  L.machineTitles = () => own?.machine !== false && Object.values(own?.tours || {}).some(string);
+  const load = L.load = () => loading ??= Promise.all([get('3d/landmarks.json'), LANG === 'en' ? null : get(`3d/i18n/landmarks.${LANG}.json`).catch(() => null)]).then(([list, words]) => {
     if (!Array.isArray(list)) throw Error('not a list');
-    const seen = new Set(), items = list.filter(l => L.ok(l) && typeof l.id === 'string' && !seen.has(l.id) && seen.add(l.id)).map(l => ({...l, lon: l.c[0], lat: l.c[1]}));
+    own = words && typeof words === 'object' ? words : null;
+    const seen = new Set(), items = list.filter(l => L.ok(l) && typeof l.id === 'string' && !seen.has(l.id) && seen.add(l.id)).map(l => ({...L.worded(l), lon: l.c[0], lat: l.c[1]}));
     if (!items.length) throw Error('no landmark');
     thin(items);
-    Object.assign(L, {items, lost: false, note: 'our short texts, facts from Wikipedia'});
+    Object.assign(L, {items, lost: false, note: txt('landmarks.note')});
   }).catch(() => { loading = null; Object.assign(L, {items: [], lost: true, note: undefined}); })       // switched off and on again, it asks again
     .then(() => { draw(); rows(); document.dispatchEvent(new Event('layers-refreshed')); });
   L.find = id => L.items.find(l => l.id === id);
@@ -74,15 +87,17 @@
   $('.layers').addEventListener('click', () => setTimeout(agree));
 
   /* The text and where its facts come from, as elements for a card or a panel. Everything goes in as text, never as markup. */
-  const site = url => { try { const h = new URL(url).hostname.replace(/^www\./, ''); return /(^|\.)wikipedia\.org$/.test(h) ? 'Wikipedia' : /(^|\.)wikidata\.org$/.test(h) ? 'Wikidata' : h; } catch { return 'the source'; } };
-  L.story = l => [el('p', {className: 'story', textContent: l.text}),
-    el('p', {className: 'from'}, 'Our own words. Facts: ', el('a', {href: /^https:\/\//.test(l.source) ? l.source : '#', target: '_blank', rel: 'noopener', textContent: site(l.source)}), '. Place: ' + (l.placed || '© OpenStreetMap contributors') + '.')];      // `placed`: who gave the place, where OpenStreetMap does not draw the thing
+  const site = url => { try { const h = new URL(url).hostname.replace(/^www\./, ''); return /(^|\.)wikipedia\.org$/.test(h) ? txt('source.wikipedia') : /(^|\.)wikidata\.org$/.test(h) ? 'Wikidata' : h; } catch { return txt('landmark.source'); } };
+  L.story = l => { const [before, after] = txt('landmark.from', {place: l.placed || txt('credit.osm')}).split('{site}');      // `placed`: who gave the place, where OpenStreetMap does not draw the thing
+    return [el('p', {className: 'story', lang: l.said || 'en', textContent: l.text}),
+      el('p', {className: 'from'}, before, el('a', {href: /^https:\/\//.test(l.source) ? l.source : '#', target: '_blank', rel: 'noopener', textContent: site(l.source)}), after ?? '', l.machine ? ' ' + txt('text.machine') : '')]; };
+  const kind = l => txt('kind.landmark') + (LANG !== 'en' && l.said === 'en' ? ' · ' + txt('text.english') : '');      // a text that is not translated says so
   const modelCard = CARDS.models, modelNames = FINDS.models?.names;
   let shown = null;                               // the landmark in the card, for the moment when the list of models arrives
   CARDS.landmarks = l => {
     const m = twin(l); shown = l;
-    if (m) { modelCard({...m, name: l.name}); $('#card .kind').before(el('p', {className: 'kind', textContent: 'Landmark'}), ...L.story(l)); }       // our text first, then the model's card
-    else { card(l.name, 'Landmark', []); $('#card').append(...L.story(l)); if (M()?.on && !M().items && !M().lost) M().start?.(); }
+    if (m) { modelCard({...m, name: l.name}); $('#card .kind').before(el('p', {className: 'kind', textContent: kind(l)}), ...L.story(l)); }       // our text first, then the model's card
+    else { card(l.name, kind(l), []); $('#card').append(...L.story(l)); if (M()?.on && !M().items && !M().lost) M().start?.(); }
   };
   if (modelCard) CARDS.models = m => {
     const l = L.on && L.find(m.id);
@@ -96,7 +111,7 @@
       });
     }
   };
-  FINDS.landmarks = {kind: 'Landmark', zoom: l => l.view[0], names: l => { const m = model(l); return [l.name, l.names?.el, l.names?.tr, ...(m ? [m.name, m.el, m.tr] : [])]; }};
+  FINDS.landmarks = {kind: txt('kind.landmark'), zoom: l => l.view[0], names: l => { const m = model(l); return [l.name, l.en, l.names?.el, l.names?.tr, ...(m ? [m.name, m.en, m.el, m.tr] : [])]; }};
   if (modelNames) FINDS.models.names = m => L.find(m.id) ? [] : modelNames(m);
   document.addEventListener('layers-refreshed', () => {
     agree();
@@ -107,4 +122,4 @@
     .from{margin:0;font-size:12px;color:var(--dim)}
     #card dl:empty{display:none}`}));
   rows(); load();                                 // on from the start
-}
+});

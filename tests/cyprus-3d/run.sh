@@ -10,6 +10,7 @@ if [ -d 3d ]; then
 fi
 node tests/cyprus-3d/bus-review.js
 node tests/cyprus-3d/journey-test.js
+node tests/cyprus-3d/words-test.js      # the words in four languages (3d/i18n/): same keys, none empty, nothing English left in Greek
 python3 tests/cyprus-3d/places-test.py
 python3 tests/cyprus-3d/life-test.py
 python3 tests/cyprus-3d/nature-test.py

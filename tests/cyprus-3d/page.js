@@ -32,7 +32,7 @@ exports.open = async (o = {}) => {
   const context = await browser.newContext({viewport: o.size || {width: 1280, height: 800}, deviceScaleFactor: o.ratio || 1, hasTouch: !!o.touch, reducedMotion: o.calm ? 'reduce' : 'no-preference'});
   const page = await context.newPage(), log = {errors: [], asked: []};
   const plain = t => String(t).replace(/(access_token=|\bpk\.)[\w.-]+/g, '$1…');       // an address that failed carries the map's token: it is never printed or kept
-  page.on('pageerror', e => log.errors.push(plain(e.message)));
+  page.on('pageerror', e => log.errors.push(plain(process.env.STACK ? e.stack : e.message)));      // STACK=1 in the environment: where in the page the error came from
   page.on('console', m => (m.type() === 'error' || m.text().startsWith('Map:')) && log.errors.push(plain(m.text())));
   await context.route('**/*', r => {
     const u = r.request().url(), json = (x, status = 200) => r.fulfill({status, contentType: 'application/json', headers: open, body: typeof x === 'string' ? x : JSON.stringify(x)});

@@ -5,18 +5,18 @@
    In countries that drive on the left Mapbox turns its traffic lines round, so that one `line-offset` fits the whole world. A line here runs against the cars on it
    (seen on the real tiles on 30 December 2026: next to each line of a divided road, the other half lies on the line's left). So each line is turned round first.
    All cars are drawn in eight orders to the graphics chip, however many there are: a layer of our own with one small mesh of four shapes, each drawn once for every car of its kind. docs/cyprus-3d/cars-report.md has the numbers. */
-{
-  const NOTE = 'drawn from how busy the roads are, not real cars';
+worded(() => {
+  const NOTE = txt('cars.note');
   const FROM = 15, MOST = SMALL ? 150 : 400, REACH = 1300, LEAST = 150;
-  const L = LAYERS.cars = {name: 'Cars', on: true, ids: ['cars-roads', 'cars'], colour: '#f2c14e', note: NOTE, now: () => Date.now(), frames: 0, most: MOST};
+  const L = LAYERS.cars = {name: txt('layer.cars'), on: true, ids: ['cars-roads', 'cars'], colour: '#f2c14e', note: NOTE, now: () => Date.now(), frames: 0, most: MOST};
   /* GUESSED. A kind of road: km/h when it is free, cars an hour in one lane at a busy hour, share of lorries, what the card calls it */
-  const ROADS = {motorway: [100, 1100, .12, 'motorway'], motorway_link: [60, 450, .1, 'motorway slip road'], trunk: [65, 800, .08, 'trunk road'], trunk_link: [45, 350, .06, 'slip road'], primary: [50, 650, .05, 'main road'],
-    primary_link: [40, 300, .04, 'slip road'], secondary: [45, 450, .04, 'secondary road'], tertiary: [40, 300, .03, 'local main road'], link: [35, 200, .03, 'link road'], street: [30, 90, .01, 'street']};
+  const ROADS = {motorway: [100, 1100, .12, txt('road.motorway')], motorway_link: [60, 450, .1, txt('road.motorway.slip')], trunk: [65, 800, .08, txt('road.trunk')], trunk_link: [45, 350, .06, txt('road.slip')], primary: [50, 650, .05, txt('road.main')],
+    primary_link: [40, 300, .04, txt('road.slip')], secondary: [45, 450, .04, txt('road.secondary')], tertiary: [40, 300, .03, txt('road.local')], link: [35, 200, .03, txt('road.link')], street: [30, 90, .01, txt('road.street')]};
   /* GUESSED. Mapbox's word for the traffic: share of the free speed, and of the cars an hour. A jam moves fewer cars than a full road, but they stand closer */
   const JAM = {low: [1, 1], moderate: [.6, 1.25], heavy: [.33, 1.3], severe: [.12, 1.1]};
   /* GUESSED. How busy a road without a jam is at each hour of the day in Cyprus, as a share of the busiest hour. "Low" is all that Mapbox says at four in the morning and at noon */
   const HOURS = [.08, .05, .04, .04, .06, .15, .45, .85, 1, .85, .8, .85, .9, .9, .85, .85, .9, 1, .95, .8, .6, .45, .3, .15];
-  const KINDS = ['Car', 'Van', 'Lorry', 'Moped'], HALF = [2.15, 2.65, 3.9, .95];                 // half the length, in metres
+  const KINDS = ['car', 'van', 'lorry', 'moped'].map(k => txt('car.' + k)), HALF = [2.15, 2.65, 3.9, .95];                 // half the length, in metres
   const PAINT = [[[236, 236, 232], 5], [[196, 200, 205], 4], [[122, 127, 134], 3], [[38, 40, 44], 3], [[36, 62, 110], 1.5], [[150, 34, 30], 1.5], [[88, 108, 96], .6], [[190, 160, 110], .6], [[230, 190, 60], .3]];
   const paint = () => { let r = Math.random() * 19.5; for (const [c, w] of PAINT) if ((r -= w) < 0) return c; return PAINT[0][0]; };
   const bigger = z => z <= 14.8 ? 3 : z < 16.4 ? 3 - (z - 14.8) / 1.6 * 1.65 : z < 17.5 ? 1.35 - (z - 16.4) / 1.1 * .25 : 1.1;      // as the buses in 3d/ride.js: a miniature, larger from afar
@@ -373,9 +373,9 @@ void main() { float m = max(0., 1. - dot(v_uv, v_uv)); o = v_col * m * m; }`;
     });
   });
   const show1 = (road, c) => { const p = road.spans[c.span], [, , , name] = ROADS[p.cls];
-    card(KINDS[c.kind], 'Drawn from how busy the roads are, not a real car', [['Road', name], ['Traffic there', `${p.jam}, live from Mapbox`], ['Drawn at', `about ${Math.round(p.v * 3.6 / 5) * 5} km/h`], ['How many', `${total} near the middle of the map`]],
-      'Nobody tracks these cars, and none of them is real. Mapbox says how much each road is slowed down right now. How fast cars drive on such a road, how many there are at this hour, and what they look like, is our guess.'); };
-  document.addEventListener('speed-changed', () => { L.note = SPEED.share < 1 ? NOTE + '; fewer, to keep the map smooth' : NOTE; signed = ''; soon(); rows(); });
+    card(KINDS[c.kind], txt('cars.kind'), [[txt('fact.road'), name], [txt('cars.traffic'), txt('cars.jam', {jam: ['low', 'moderate', 'heavy', 'severe'].includes(p.jam) ? txt('traffic.' + p.jam) : p.jam})],
+      [txt('cars.at'), txt('word.about', {x: txt('unit.kmh', {n: Math.round(p.v * 3.6 / 5) * 5})})], [txt('cars.many'), txt('cars.near', {n: total})]], txt('cars.text')); };
+  document.addEventListener('speed-changed', () => { L.note = SPEED.share < 1 ? NOTE + '; ' + txt('note.fewer') : NOTE; signed = ''; soon(); rows(); });
   document.addEventListener('visibilitychange', () => {
     last = performance.now();
     if (document.hidden) { clearTimeout(due); clearTimeout(wake); due = wake = 0; return; }
@@ -390,4 +390,4 @@ void main() { float m = max(0., 1. - dot(v_uv, v_uv)); o = v_col * m * m; }`;
   L.spend = () => { const t = performance.now(); if (!calm) step(1 / 60); fill(t); return performance.now() - t; };
   L.look = look;
   rows();
-}
+});

@@ -11,9 +11,9 @@
    Nothing military is named: a lighthouse that stands on such ground is in the file without a name or a number, and the page shows its light and nothing else.
    Trees, lighthouse towers and lights are one mesh in a layer of our own, each shape drawn once for all of its kind: five orders to the graphics chip at most.
    docs/cyprus-3d/nature-report.md has the numbers and what is guessed. */
-{
-  const OSM = '© OpenStreetMap contributors, ODbL';
-  const NOTE = 'trees drawn where the map shows woods and fields';
+worded(() => {
+  const OSM = txt('credit.osm') + ', ODbL';
+  const NOTE = txt('woods.note');
   const FROM = 14.5, MOST = SMALL ? 1000 : 4000;          // trees: from which zoom, and how many at most
   const NEAR = 11.5, MOST_TURBINES = SMALL ? 16 : 48;     // turbines as models: from which zoom, and how many at most
   const HUB = 85, ROTOR = 82.3;                           // the size of the model in metres (tools/turbine.py)
@@ -23,9 +23,9 @@
   /* the net of each kind: metres from tree to tree along a row and from row to row; the zoom from which every crossing has a tree; whether it is laid in rows */
   const NETS = {wood: {id: 0, along: 11, across: 11, full: 16.5}, orchard: {id: 1, along: 8, across: 8, full: 17, rows: true}, vineyard: {id: 2, along: 2.5, across: 5, full: 17.5, rows: true}};
   const ANGLES = 8;                                       // the rows of a field run one of eight ways
-  const W = LAYERS.woods = {name: 'Woods and orchards', on: true, ids: [], colour: '#5f9a55', note: NOTE, items: [], frames: 0};
-  const T = LAYERS.turbines = {name: 'Wind turbines', on: true, ids: ['turbines'], colour: '#e6ecef', items: [], still: false};
-  const H = LAYERS.lighthouses = {name: 'Lighthouses', on: true, ids: ['lighthouses'], colour: '#ffe08a', items: [], all: [], clock: () => Date.now()};
+  const W = LAYERS.woods = {name: txt('layer.woods'), on: true, ids: [], colour: '#5f9a55', note: NOTE, items: [], frames: 0};
+  const T = LAYERS.turbines = {name: txt('layer.turbines'), on: true, ids: ['turbines'], colour: '#e6ecef', items: [], still: false};
+  const H = LAYERS.lighthouses = {name: txt('layer.lighthouses'), on: true, ids: ['lighthouses'], colour: '#ffe08a', items: [], all: [], clock: () => Date.now()};
   const here = file => new URL('3d/' + file, location.href.split('#')[0]).href;
   const mix = (a, b, c) => { let h = Math.imul(a ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b + 0x7F4A7C15 | 0, 0xC2B2AE35) ^ Math.imul(c + 0x165667B1 | 0, 0x27D4EB2F); h ^= h >>> 15; h = Math.imul(h, 0x2C1B3C6D); h ^= h >>> 12; h = Math.imul(h, 0x297A2D39); return (h ^ h >>> 15) >>> 0; };      // the same number for the same three, always
   const dark = () => preset() === 'dusk' || preset() === 'night';
@@ -38,12 +38,12 @@
       (x.s == null || Array.isArray(x.s) && x.s.length % 2 === 0 && x.s.every(v => Number.isFinite(v) && v >= 0) && x.s.some(v => v > 0)))) throw Error('not the file of tools/nature.py');
     take(list.map(place)); layer.lost = false;
   }).catch(() => { layer.lost = true; layer.note = undefined; setTimeout(() => { delete fetched[file]; }, 60000); }).then(() => { if (ready) { refresh(layer === T ? 'turbines' : 'lighthouses'); soon(0); } else rows(); });      // it did not come: the row says so, and it is asked for again a minute later at the earliest
-  const loadTurbines = () => load(T, 'turbines.json', list => { T.all = list; T.items = list.filter(t => !t.bare); T.note = 'they turn with the wind at the nearest weather place'; });       // what has a dot and a card
-  const loadLights = () => load(H, 'lighthouses.json', list => { H.all = list; H.items = list.filter(x => !x.bare); H.count = list.length; H.note = 'lit when the map shows dusk or night'; });
+  const loadTurbines = () => load(T, 'turbines.json', list => { T.all = list; T.items = list.filter(t => !t.bare); T.note = txt('turbines.note'); });       // what has a dot and a card
+  const loadLights = () => load(H, 'lighthouses.json', list => { H.all = list; H.items = list.filter(x => !x.bare); H.count = list.length; H.note = txt('lighthouses.note'); });
   T.all = [];
   SOURCES.turbines = [() => [collection(T.items.map((t, i) => feature('Point', [t.lon, t.lat], {i})))], 'turbines'];
   SOURCES.lighthouses = [() => [collection(H.items.map((x, i) => feature('Point', [x.lon, x.lat], {i})))], 'lighthouses'];
-  CREDITS.turbines = CREDITS.lighthouses = 'Wind turbines, lighthouses: ' + OSM;      // one line for both: the map shows the same words once
+  CREDITS.turbines = CREDITS.lighthouses = `${txt('layer.turbines')}, ${txt('layer.lighthouses').toLocaleLowerCase(LOCALE)}: ${OSM}`;      // one line for both: the map shows the same words once
 
   /* ---------- the wind ---------- */
   /* The nearest place of the layer "Weather" that has a wind: a station's reading, a model's value where there is no station, or the forecast of the hour that the slider shows */
@@ -397,7 +397,7 @@ void main() { float d = length(v_at), core = smoothstep(.24, .1, d), halo = pow(
   const glowBefore = glow; glow = () => { glowBefore(); if (lightsOn() || treesOn()) map.triggerRepaint(); };       // the page calls glow() whenever the light changes
   document.addEventListener('layers-refreshed', () => { if (ready) turbines(); });      // the wind may have changed
   document.addEventListener('forecast-time', () => { if (ready) setTimeout(turbines); });
-  document.addEventListener('speed-changed', () => { W.note = SPEED.share < 1 ? NOTE + '; fewer, to keep the map smooth' : NOTE; stale = true; soon(0); rows(); });
+  document.addEventListener('speed-changed', () => { W.note = SPEED.share < 1 ? NOTE + '; ' + txt('note.fewer') : NOTE; stale = true; soon(0); rows(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ready) { map.triggerRepaint(); soon(); } });
   W.start = () => { sync(); stale = true; soon(50); };
   T.start = () => { sync(); loadTurbines(); soon(50); };
@@ -405,31 +405,31 @@ void main() { float d = length(v_at), core = smoothstep(.24, .1, d), halo = pow(
   $('.layers').addEventListener('click', () => setTimeout(() => { sync(); if (!W.on) clear(); if (!T.on) turbines(); if (!H.on) towers(); }));
 
   /* ---------- what a click says ---------- */
-  const power = kw => kw >= 1000 ? `${+(kw / 1000).toFixed(2)} MW` : `${kw} kW`;
-  const windWords = w => !w ? 'not known: no weather place has a wind now' : `${Math.round(w.knots)} knots${w.knots >= 1 && w.from != null ? ' from ' + compass(w.from) : ''} at ${w.name}, ${w.km < 10 ? w.km.toFixed(1) : Math.round(w.km)} km away, ` +
-    (w.forecast != null ? `a model's forecast for ${utc(w.forecast)} (Open-Meteo)` : w.own ? `measured ${ago(w.at)} (Department of Meteorology)` : `a model's value for ${Number.isFinite(w.at) ? utc(w.at) : 'an unknown time'} (Open-Meteo)`);
+  const power = kw => kw >= 1000 ? txt('unit.mw', {n: nf(+(kw / 1000).toFixed(2))}) : txt('unit.kw', {n: kw});
+  const windWords = w => !w ? txt('wind.unknown') : txt('wind.at', {wind: windy(w.knots, w.from), name: w.name, km: w.km < 10 ? nf(w.km, 1) : Math.round(w.km),
+    how: w.forecast != null ? txt('wind.how.forecast', {at: utc(w.forecast)}) : w.own ? txt('wind.how.measured', {ago: ago(w.at)}) : txt('wind.how.model', {at: Number.isFinite(w.at) ? utc(w.at) : txt('wind.how.unknown')})});
   CARDS.turbines = t => {
     const w = windAt(t.lon, t.lat), n = turns(w?.knots), sized = t.hub || t.rotor;
-    card(t.n || 'Wind turbine', t.farm ? `Wind turbine of ${/wind farm/i.test(t.farm) ? t.farm : t.farm + ' wind farm'}` : 'Wind turbine', [['Power', t.kw ? power(t.kw) : null], ['Type', [t.make, t.model].filter(Boolean).join(' ')], ['Hub', t.hub ? `${t.hub} m above the ground` : null],
-      ['Rotor', t.rotor ? `${t.rotor} m across` : null], ['Since', t.since], ['Wind', windWords(w)],
-      ['Drawn', !w ? 'standing still' : calm || T.still ? 'standing still: this device asked for less motion' : n ? `turning about ${Math.round(n)} times a minute: our estimate` : w.knots > CUT_OUT ? `standing still: above ${CUT_OUT} knots such a turbine is stopped` : `standing still: under about ${CUT_IN} knots such a turbine does not turn`],
-      ['Place', `${OSM}${t.osm ? ' (' + t.osm + ')' : ''}`]],
-      `Its place is real. The model is an example of its kind, ${sized ? 'at the size that OpenStreetMap gives for this turbine' : `and OpenStreetMap has no size for this one: it is drawn ${HUB} m to the hub and ${Math.round(ROTOR)} m across, like those whose size is known. That is a guess`}. ` +
-      'Nobody measures this turbine for the map: how fast it turns and which way it faces are drawn from the wind at the nearest weather place, ten metres above the ground there.');
+    card(t.n || txt('kind.turbine'), t.farm ? txt('turbine.of', {farm: /wind farm/i.test(t.farm) ? t.farm : txt('turbine.farm', {farm: t.farm})}) : txt('kind.turbine'), [[txt('fact.power'), t.kw ? power(t.kw) : null], [txt('fact.type'), [t.make, t.model].filter(Boolean).join(' ')],
+      [txt('fact.hub'), t.hub ? txt('turbine.hub', {m: t.hub}) : null], [txt('fact.rotor'), t.rotor ? txt('turbine.rotor', {m: t.rotor}) : null], [txt('fact.since'), t.since], [txt('fact.wind'), windWords(w)],
+      [txt('fact.drawn'), !w ? txt('turbine.still') : calm || T.still ? txt('turbine.still.calm') : n ? txt('turbine.turning', {n: Math.round(n)}) : w.knots > CUT_OUT ? txt('turbine.still.out', {n: CUT_OUT}) : txt('turbine.still.in', {n: CUT_IN})],
+      [txt('fact.place'), `${OSM}${t.osm ? ' (' + t.osm + ')' : ''}`]],
+      txt('turbine.text', {size: sized ? txt('turbine.text.sized') : txt('turbine.text.guess', {hub: HUB, rotor: Math.round(ROTOR)})}) + ' ' + txt('turbine.text.nobody'));
   };
-  const rhythm = x => { if (!x.s) return x.ch ? `${x.ch}: shown steady` : 'no rhythm in OpenStreetMap: shown steady'; const n = x.s.length / 2, all = +x.s.reduce((a, b) => a + b, 0).toFixed(2);
-    return `${n === 1 ? 'one flash' : n + ' flashes'} every ${all} seconds${x.ch ? ` (${x.ch})` : ''}`; };
-  CARDS.lighthouses = x => card(x.n || 'Lighthouse', 'Lighthouse', [['Greek', x.names?.el], ['Turkish', x.names?.tr], ['Light', rhythm(x)], ['Colour', x.col], ['Light above the sea', x.lh ? `${x.lh} m` : null], ['Tower', x.h ? `${x.h} m high` : null],
-    ['Seen from', x.range ? `${x.range} sea miles` : null], ['Now', dark() ? 'lit: the map shows ' + preset() : 'not lit: it is lit when the map shows dusk or night'], ['Source', `${OSM}${x.osm ? ' (' + x.osm + ')' : ''}`]],
-    [x.s && x.sg ? 'The number of flashes and their period are OpenStreetMap\'s. How long one flash lasts is our guess.' : '', x.s && calm ? 'Shown steady, because this device asked for less motion.' : '',
-      x.b ? '' : 'OpenStreetMap has this lighthouse as a point: the tower is drawn for the eye' + (x.h ? ', as high as OpenStreetMap says.' : x.lh ? ', as high as the light stands above the sea, less the ground.' : ', 12 m high: a guess.'),
-      'The light on the map is lit by the light of the map, not by a report from the lighthouse.'].filter(Boolean).join(' '));
-  FINDS.lighthouses = {kind: 'Lighthouse', zoom: 16, names: x => [x.n, x.names?.el, x.names?.tr]};
-  FINDS.turbines = {kind: t => t.farm ? `Wind turbine of ${t.farm}` : 'Wind turbine', zoom: 15, names: t => [t.n]};
+  const rhythm = x => { if (!x.s) return x.ch ? txt('light.steady.ch', {ch: x.ch}) : txt('light.steady.none'); const n = x.s.length / 2, all = +x.s.reduce((a, b) => a + b, 0).toFixed(2);
+    return `${txt('light.flashes', {n, s: nf(all)})}${x.ch ? ` (${x.ch})` : ''}`; };
+  const lightName = x => named({en: x.n, ...x.names}) || txt('kind.lighthouse');      // OpenStreetMap's name in the page's language, where it has one
+  CARDS.lighthouses = x => card(lightName(x), txt('kind.lighthouse'), [...others({en: x.n, ...x.names}, lightName(x)), [txt('fact.light'), rhythm(x)], [txt('fact.colour'), x.col], [txt('fact.light.height'), x.lh ? txt('unit.m', {n: x.lh}) : null], [txt('fact.tower'), x.h ? txt('lighthouse.high', {m: x.h}) : null],
+    [txt('fact.seenfrom'), x.range ? txt('lighthouse.range', {n: x.range}) : null], [txt('light.now'), dark() ? txt('lighthouse.lit', {light: txt('light.' + preset()).toLocaleLowerCase(LOCALE)}) : txt('lighthouse.unlit')], [txt('fact.source'), `${OSM}${x.osm ? ' (' + x.osm + ')' : ''}`]],
+    [x.s && x.sg ? txt('lighthouse.text.flashes') : '', x.s && calm ? txt('lighthouse.text.calm') : '',
+      x.b ? '' : txt(x.h ? 'lighthouse.text.point.osm' : x.lh ? 'lighthouse.text.point.sea' : 'lighthouse.text.point.guess'),
+      txt('lighthouse.text.light')].filter(Boolean).join(' '));
+  FINDS.lighthouses = {kind: txt('kind.lighthouse'), zoom: 16, names: x => [lightName(x), x.n, x.names?.el, x.names?.tr]};
+  FINDS.turbines = {kind: t => t.farm ? txt('turbine.of', {farm: t.farm}) : txt('kind.turbine'), zoom: 15, names: t => [t.n]};
   const farms = () => Object.values(T.items.reduce((all, t) => { if (t.farm) { const f = all[t.farm] ||= {name: t.farm, lon: 0, lat: 0, n: 0, kw: 0}; f.lon += t.lon; f.lat += t.lat; f.kw += t.kw || 0; f.n++; } return all; }, {})).map(f => ({...f, lon: f.lon / f.n, lat: f.lat / f.n}));
-  FINDS.windfarms = {kind: f => `Wind farm, ${f.n} turbines in OpenStreetMap`, zoom: 12.6, items: farms, names: f => [f.name], open: f => {
+  FINDS.windfarms = {kind: f => txt('windfarm.find', {n: f.n}), zoom: 12.6, items: farms, names: f => [f.name], open: f => {
     if (!T.on) { T.on = true; T.start(); show(); rows(); }
-    card(f.name, 'Wind farm', [['Turbines', `${f.n} in OpenStreetMap`], ['Power', f.kw ? `${power(f.kw)} together, where OpenStreetMap gives it` : null], ['Wind', windWords(windAt(f.lon, f.lat))], ['Source', OSM]], 'Each turbine has a card of its own.'); }};
+    card(f.name, txt('kind.windfarm'), [[txt('fact.turbines'), txt('windfarm.n', {n: f.n})], [txt('fact.power'), f.kw ? txt('windfarm.power', {power: power(f.kw)}) : null], [txt('fact.wind'), windWords(windAt(f.lon, f.lat))], [txt('fact.source'), OSM]], txt('windfarm.text')); }};
 
   /* for the tests, and for the console */
   W.list = () => ['pine', 'round', 'vine'].flatMap(k => store[k].list.slice(0, store[k].n));
@@ -441,4 +441,4 @@ void main() { float d = length(v_at), core = smoothstep(.24, .1, d), halo = pow(
   if (T.on) loadTurbines();
   if (H.on) loadLights();
   rows();
-}
+});

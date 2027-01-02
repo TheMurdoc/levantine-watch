@@ -13,8 +13,8 @@
    Heaters, umbrellas, trees and flamingos are one mesh of seven small shapes in a layer of our own, each shape drawn once for all of its kind: seven orders to the graphics
    chip however many there are. Their places go to the chip when the view has changed, not in every picture. Only the flamingos move, and they move in the chip: while none
    is in sight the layer asks for no picture. The boats are two of Mapbox's model layers' models, drawn by it in one go each; pools and lake are plain areas. */
-{
-  const NOTE = 'drawn, not observed', CREDIT = 'Pools, trees, beaches, piers, salt lake: © OpenStreetMap contributors, ODbL';
+worded(() => {
+  const NOTE = txt('life.note'), CREDIT = `${txt('credit.life')}: ${txt('credit.osm')}, ODbL`;
   const FROM = 15, LOAD = 14, EDGE = 25;                  // from which zoom it is drawn; from which the file is asked for; how far round bare ground no heater stands, in metres
   const KINDS = ['heater', 'umbrella', 'palm', 'tree', 'conifer', 'flamingo', 'flier'], few = SMALL ? .4 : 1;
   const MOST = {heater: 1800, umbrella: 1400, palm: 500, tree: 900, conifer: 250, flamingo: 360, flier: 360};
@@ -24,7 +24,7 @@
   const HOMES = new Set(['building', 'yes', 'residential', 'apartments', 'detached', 'house', 'terrace', 'bungalow', 'semidetached_house', 'dormitory', 'hotel', 'retail', 'commercial', 'office', 'farm']);      // no church, mosque, shed, tower, hall, school, ruin
   const FLATS = new Set(['apartments', 'dormitory', 'hotel']);
   const CLOTH = [[36, 122, 198], [240, 240, 234], [232, 176, 48], [206, 62, 52], [44, 150, 122], [238, 134, 44], [204, 172, 112]];      // the umbrellas of one beach share a colour
-  const L = LAYERS.life = {name: 'Life on the island', on: true, ids: ['life-lake', 'life-pools', 'life-glow', 'life-boats'], colour: '#37c2d8', note: NOTE, items: [], frames: 0, still: false,
+  const L = LAYERS.life = {name: txt('layer.life'), on: true, ids: ['life-lake', 'life-pools', 'life-glow', 'life-boats'], colour: '#37c2d8', note: NOTE, items: [], frames: 0, still: false,
     now: () => shown ?? Date.now()};                       // the clock of the seasons: the hour that the map shows. A test sets another
   const month = () => +new Date(L.now()).toLocaleDateString('en-GB', {timeZone: 'Asia/Nicosia', month: 'numeric'});
   /* By the date in Cyprus, not by the weather: umbrellas from May to October, salt from June to October, flamingos from November to March */
@@ -64,7 +64,7 @@
     data = read(d); L.items = data.items; L.lost = false; L.note = note();
     if (L.on) { areas(); HOUSES.roofless = true; housesSoon(); soon(0); }
   }).catch(() => { asked = null; data = null; failed = performance.now(); L.lost = true; L.note = undefined; }).then(rows);       // the file did not come: the row says so, and it is asked for again a minute later at the earliest
-  const note = () => SPEED.share < 1 ? NOTE + '; fewer, to keep the map smooth' : NOTE;
+  const note = () => SPEED.share < 1 ? NOTE + '; ' + txt('note.fewer') : NOTE;
 
   /* ---------- the roofs ---------- */
   /* Bare ground: military land, industry, quarries, airfields, cemeteries, and the file does not say which. No heater there, or within EDGE metres of it. */
@@ -409,22 +409,19 @@ void main() { o = vec4(v_col, 1.); }`;
   const glowBefore = glow; glow = () => { glowBefore(); paint(); if (running()) map.triggerRepaint(); };       // the page calls glow() whenever the light changes
 
   /* ---------- what a click says ---------- */
-  const OSM = '© OpenStreetMap contributors, ODbL';
+  const OSM = txt('credit.osm') + ', ODbL';
   let areaAt = -Infinity;
   CARDS.life = x => {
-    const s = season(), tree = ['Tree', 'Palm', 'Conifer', 'Palm'][x.k];
+    const s = season(), tree = txt(['life.tree', 'life.palm', 'life.conifer', 'life.palm'][x.k]);
     if (x.kind === 'pool' || x.kind === 'lake') areaAt = performance.now();
-    if (x.kind === 'pool') card('Swimming pool', 'Its place and its outline are real', [['Drawn', 'the blue, and the glow at night'], ['Outline', OSM]], 'Whether there is water in it today, nobody told the map.');
-    else if (x.kind === 'lake') card(x.first ? 'Larnaca salt lake' : 'Salt lake', s.salt ? 'Drawn as salt, as from June to October' : 'Drawn as water, as from November to May', [
-      ['Flamingos', !x.first ? null : s.birds ? `${data.birds.length} drawn, in groups, from November to March` : 'none drawn: they are drawn from November to March'], ['Outline', OSM]],
-      'By the calendar, not by a measurement: nobody told the map how much water stands in the lake today, and nobody counted the birds. The lake fills with the winter rain and dries to a crust of salt in summer; flamingos spend the winter on it.');
-    else if (x.kind === 'boat') card(x.sail ? 'Sailing boat' : 'Motor boat', 'Drawn, not a real boat', [['Where', 'at a pier that OpenStreetMap has'], ['Pier', OSM]], 'Nobody tracks this boat, and it has no name: which berths are taken, and by what, is made up. Ships that report their position are in the layer "Ships".');
-    else if (x.kind === 'heater') card('Solar water heater', 'Drawn, not observed', [['Where', x.of > 1 ? `${x.of} on this block of flats` : 'one on this flat roof'], ['Faces', 'south']],
-      'Nobody counted the heaters on this roof. The building is real; the tank and the two panels are drawn for the eye, on most flat roofs of houses and small blocks. The same roof always has the same ones.');
-    else if (x.kind === 'umbrella') card('Umbrella and sunbeds', 'Drawn, not observed', [['Where', 'a sandy beach within 300 m of a hotel'], ['When', 'from May to October'], ['Beach and hotel', OSM]], 'The rows are drawn for the eye: nobody counted the umbrellas of this beach.');
-    else if (x.kind === 'flamingo') card('Flamingo', 'Drawn, not observed', [['Where', 'the salt lake of Larnaca'], ['When', 'from November to March']], `One of ${data.birds.length} drawn birds. Nobody counted the flamingos for this map, and none of these is where a real one stands.`);
-    else card(tree, 'A tree stands here; its shape is drawn', [['Kind', x.k === 3 ? 'a palm, says OpenStreetMap' : x.k === 2 ? 'a conifer, says OpenStreetMap' : x.k === 1 ? 'drawn as a palm because it stands by the sea in Larnaca, Limassol or Paphos: our guess' : 'not known: drawn as a broad-leaved tree'], ['Place', OSM]],
-      'Its height and its shape are drawn for the eye.');
+    if (x.kind === 'pool') card(txt('life.pool'), txt('life.pool.kind'), [[txt('fact.drawn'), txt('life.pool.drawn')], [txt('fact.outline'), OSM]], txt('life.pool.text'));
+    else if (x.kind === 'lake') card(txt(x.first ? 'life.lake.larnaca' : 'life.lake'), txt(s.salt ? 'life.lake.salt' : 'life.lake.water'), [
+      [txt('life.flamingos'), !x.first ? null : s.birds ? txt('life.flamingos.drawn', {n: data.birds.length}) : txt('life.flamingos.none')], [txt('fact.outline'), OSM]], txt('life.lake.text'));
+    else if (x.kind === 'boat') card(txt(x.sail ? 'life.boat.sail' : 'life.boat.motor'), txt('life.boat.kind'), [[txt('fact.where'), txt('life.boat.where')], [txt('fact.pier'), OSM]], txt('life.boat.text'));
+    else if (x.kind === 'heater') card(txt('life.heater'), txt('life.kind'), [[txt('fact.where'), x.of > 1 ? txt('life.heater.block', {n: x.of}) : txt('life.heater.one')], [txt('fact.faces'), txt('life.heater.south')]], txt('life.heater.text'));
+    else if (x.kind === 'umbrella') card(txt('life.umbrella'), txt('life.kind'), [[txt('fact.where'), txt('life.umbrella.where')], [txt('fact.when'), txt('life.umbrella.when')], [txt('life.umbrella.source'), OSM]], txt('life.umbrella.text'));
+    else if (x.kind === 'flamingo') card(txt('life.flamingo'), txt('life.kind'), [[txt('fact.where'), txt('life.flamingo.where')], [txt('fact.when'), txt('life.flamingo.when')]], txt('life.flamingo.text', {n: data.birds.length}));
+    else card(tree, txt('life.tree.kind'), [[txt('fact.kind'), txt(x.k === 3 ? 'life.tree.palm' : x.k === 2 ? 'life.tree.conifer' : x.k === 1 ? 'life.tree.guess' : 'life.tree.unknown')], [txt('fact.place'), OSM]], txt('life.tree.text'));
   };
 
   document.addEventListener('speed-changed', () => { if (!L.lost) L.note = note(); key = ''; paint(); soon(); rows(); });
@@ -443,4 +440,4 @@ void main() { o = vec4(v_col, 1.); }`;
   L.triangles = () => KINDS.reduce((a, k) => a + store[k].n * SHAPES[k][1] / 3, 0);
   L.shapes = Object.fromEntries(KINDS.map(k => [k, SHAPES[k][1] / 3]));
   rows();
-}
+});

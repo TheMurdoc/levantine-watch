@@ -11,6 +11,46 @@
 <!-- the fonts do not hold up the page: it starts in the computer's own letters and changes when they have come -->
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://api.mapbox.com/mapbox-gl-js/v3.37.1/mapbox-gl.css" rel="stylesheet">
+<script>
+/* Words. The page speaks English, Greek, Turkish and Russian. Every word of it stands in 3d/i18n/en.json, el.json, tr.json and ru.json, which have the same keys.
+   txt('key') looks a word up in the language of the page, falls back to English, and to the key itself if the files did not come. txt('key', {name: 'x'}) puts x where the
+   word has {name}. A word with forms, "{n} day|{n} days", takes the form that the language has for the number n (Russian has three).
+   The language is ?lang=el in the address, else the one chosen before, else English. The files are asked for here, before the map library, so that they are there
+   when the page's script runs. Whatever draws a word waits for them: worded(() => { ... }). A change of language loads the page again. */
+const LANGS = {en: ['English', 'en-GB'], el: ['Ελληνικά', 'el-GR'], tr: ['Türkçe', 'tr-TR'], ru: ['Русский', 'ru-RU']};      // its own name, and the form of its dates, numbers and voice
+let LANG = (() => {
+  let before = null; try { before = localStorage.getItem('lang'); } catch { /* storage is blocked: English, or what the address says */ }
+  return [new URLSearchParams(location.search).get('lang'), before].find(l => l && Object.hasOwn(LANGS, l)) || 'en';
+})();
+let LOCALE = LANGS[LANG][1];
+const WORDS = {en: {}, own: {}, ready: false, waiting: []};
+const FORMS = l => { const r = new Intl.PluralRules(l), has = r.resolvedOptions().pluralCategories, order = ['zero', 'one', 'two', 'few', 'many', 'other'].filter(c => has.includes(c)); return n => order.indexOf(r.select(n)); };
+const FORM = {own: FORMS(LOCALE), en: FORMS('en')};
+function txt(key, put) {
+  const own = WORDS.own[key];
+  let s = own ?? WORDS.en[key] ?? key;
+  if (put && typeof put.n === 'number' && s.includes('|')) { const forms = s.split('|'); s = forms[Math.min(forms.length - 1, FORM[own == null ? 'en' : 'own'](put.n))]; }
+  return put ? s.replace(/\{(\w+)\}/g, (all, k) => put[k] ?? all) : s;
+}
+/* A number in the form of the language: 1,234.5 or 1.234,5 or 1 234,5. With `digits`, that many after the point, rounded as toFixed rounds. */
+const nf = (x, digits) => digits == null ? x.toLocaleString(LOCALE) : Number(x.toFixed(digits)).toLocaleString(LOCALE, {minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false});
+const worded = f => { if (WORDS.ready) f(); else WORDS.waiting.push(f); };
+document.documentElement.lang = LANG;
+{
+  const ask = l => fetch(`3d/i18n/${l}.json`, {cache: 'no-cache', signal: AbortSignal.timeout(30000)})      // asked anew each time (a short question if nothing changed): new scripts never meet old words.
+    // 30 s, not the 20 s of the data: the page has nothing to show without its words, and a test (districts: review retry) makes every wait of 20 s short
+    .then(r => r.ok ? r.json() : Promise.reject(Error(`${l}.json ${r.status}`)));
+  Promise.allSettled([ask('en'), LANG === 'en' ? {} : ask(LANG)]).then(([en, own]) => {
+    const usable = d => Object.fromEntries(Object.entries(d || {}).filter(([, v]) => typeof v === 'string' && v.trim()));
+    Object.assign(WORDS, {en: usable(en.value), own: usable(own.value), ready: true});
+    if (LANG !== 'en' && !Object.keys(WORDS.own).length) {
+      document.documentElement.lang = LANG = 'en'; LOCALE = LANGS.en[1]; FORM.own = FORM.en;
+    }
+    for (const x of [en, own]) if (x.reason) console.warn('Map: words', x.reason);      // without its words the page still starts: English for a missing language, the keys for missing English
+    for (const f of WORDS.waiting.splice(0)) try { f(); } catch (e) { setTimeout(() => { throw e; }); }      // one feature that fails does not stop the next
+  });
+}
+</script>
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.37.1/mapbox-gl.js"></script>
 <style>
 :root{
@@ -49,6 +89,8 @@ a{color:var(--accent)}
 #top{position:fixed;z-index:2;top:12px;right:52px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:calc(100vw - 340px);pointer-events:none}
 #top>*{pointer-events:auto}
 #look,#light{position:static;display:flex;padding:3px}
+#lang{position:static;min-height:44px;padding:0 8px;color:var(--ink);font:inherit;cursor:pointer}
+#lang option{background:var(--bg);color:var(--ink)}
 #look button,#light button,#places button{border:0;background:none;border-radius:9px;padding:0 12px;min-height:36px;white-space:nowrap}
 #look button[aria-pressed=true],#light button[aria-pressed=true],#places button[aria-pressed=true]{background:var(--accent);color:#14100a}
 #look button:not([aria-pressed=true]):hover,#light button:not([aria-pressed=true]):hover,#places button:not([aria-pressed=true]):hover{background:var(--panel-2)}
@@ -56,6 +98,7 @@ a{color:var(--accent)}
 /* places */
 #dock{position:fixed;z-index:2;left:0;right:0;bottom:max(34px,calc(env(safe-area-inset-bottom) + 30px));display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
 #places{position:static;display:flex;max-width:calc(100vw - 24px);overflow-x:auto;padding:3px;scrollbar-width:none;pointer-events:auto}
+:lang(el) #places button,:lang(ru) #places button{padding:0 8px}      /* longer words: so the fifteen buttons still fit a window of 1280 pixels, as the English ones do */
 #places::-webkit-scrollbar{display:none}
 #credit{margin:0;padding:2px 9px;font-size:12px;color:var(--dim);background:var(--panel);border-radius:6px;pointer-events:auto}
 /* every layer that is on adds its source to the credits: the line breaks rather than run over the list of layers. --raised: how much higher the dock stands than with one
@@ -65,7 +108,8 @@ body{--raised:calc(var(--credit-over,0px) + var(--radar-height,0px) + var(--cred
 @media (min-width:721px) and (max-width:1240px){ #credit{align-self:flex-start;margin-left:calc(var(--gap) + 276px);max-width:calc(100vw - 2 * var(--gap) - 276px)} }
 
 /* what was clicked */
-#card{top:64px;right:52px;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 200px - var(--raised,0px));overflow:auto;padding:14px 16px 16px}
+/* --top-extra: how much higher than one row the switches at the top are. With the language beside them, and with longer words, they take two rows on a narrow window */
+#card{top:calc(64px + var(--top-extra,0px));right:52px;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 200px - var(--top-extra,0px) - var(--raised,0px));overflow:auto;padding:14px 16px 16px}
 #card h2{margin:0 34px 2px 0;font:700 16px/1.3 var(--mono);overflow-wrap:anywhere}
 #card .kind{margin:0 0 10px;color:var(--dim);font-size:13px}
 #card dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
@@ -97,37 +141,41 @@ dialog button{margin-top:16px;min-height:44px;padding:0 20px;border:0;border-rad
   .layers{margin-top:8px}
   #top{top:62px;left:var(--gap);justify-content:flex-start;max-width:none} #side:not(.closed)~#top{display:none}
   #look button,#light button{padding:0 clamp(6px,2.6vw,10px)}
+  /* Greek and Russian words are longer: the time of day may use the 40px under the zoom buttons, which end above it, and it wraps before it leaves the screen */
+  #light{flex:none;flex-wrap:wrap;margin-right:-40px;max-width:calc(100vw - 2 * var(--gap))}
   #card{top:auto;bottom:0;left:0;right:0;width:auto;max-height:40vh;border-radius:14px 14px 0 0;z-index:3}
   #map .mapboxgl-ctrl-bottom-left,#map .mapboxgl-ctrl-bottom-right{bottom:var(--card-height,0px)}
   body:has(#card:not([hidden])) #dock{transform:translateY(calc(-1 * var(--card-height,0px)))}
   body:has(#card:not([hidden])) #places{display:none}
 }
+@media (max-width:360px){ #light button{padding:0 5px;font-size:13px} }      /* after the rule above, which it changes: five Russian words in one row of 296 pixels */
 </style>
 </head>
 <body>
-<div id="map" aria-label="3D map of Cyprus"></div>
+<div id="map" data-label="map.label"></div>
 
-<section id="side" class="panel closed" aria-label="Layers">
-  <h1>Cyprus in 3D</h1>
-  <a class="home" href="https://themurdoc.github.io/levantine-watch/">Levantine Watch dashboard</a>
-  <button id="fold" aria-expanded="false">Layers</button>
+<!-- The words are not here: `data-t` names the key of an element's text in 3d/i18n/, `data-label` that of its aria-label. words() in the script fills them in. -->
+<section id="side" class="panel closed" data-label="side.layers">
+  <h1 data-t="page.title"></h1>
+  <a class="home" href="https://themurdoc.github.io/levantine-watch/" data-t="side.home"></a>
+  <button id="fold" aria-expanded="false" data-t="side.layers"></button>
   <div class="layers"></div>
-  <p class="note">Not for navigation. Positions can be hours old. <span id="version"></span></p>
+  <p class="note"><span data-t="side.note"></span> <span id="version"></span></p>
 </section>
-<div id="top"><div id="look" class="panel" role="group" aria-label="Look"></div><div id="light" class="panel" role="group" aria-label="Time of day"></div></div>
-<div id="dock"><p id="credit" hidden></p><div id="places" class="panel" role="group" aria-label="Places"></div></div>
-<p id="trouble" class="panel" role="alert" hidden>Mapbox refused the token in this page. If the token is limited to a web address, open the page there.</p>
+<div id="top"><select id="lang" class="panel" data-label="lang.label"></select><div id="look" class="panel" role="group" data-label="look.label"></div><div id="light" class="panel" role="group" data-label="light.label"></div></div>
+<div id="dock"><p id="credit" hidden></p><div id="places" class="panel" role="group" data-label="places.label"></div></div>
+<p id="trouble" class="panel" role="alert" data-t="trouble" hidden></p>
 <aside id="card" class="panel" aria-live="polite" hidden></aside>
 
 <dialog id="ask">
   <form method="dialog">
-    <h2>Mapbox token</h2>
-    <p id="online" hidden>This map is online at <a href="https://themurdoc.github.io/levantine-watch/cyprus3d">themurdoc.github.io/levantine-watch/cyprus3d</a>. Here it cannot use the token of that page.</p>
-    <p>The map needs your Mapbox public token. It stays in this browser. You find it under <a href="https://console.mapbox.com/account/access-tokens/" target="_blank" rel="noopener">access tokens</a> in your Mapbox account.</p>
-    <label for="token">Public token, starts with pk.</label>
+    <h2 data-t="ask.title"></h2>
+    <p id="online" data-t="ask.online" hidden><a href="https://themurdoc.github.io/levantine-watch/cyprus3d"></a></p>
+    <p data-t="ask.why"><a href="https://console.mapbox.com/account/access-tokens/" target="_blank" rel="noopener"></a></p>
+    <label for="token" data-t="ask.label"></label>
     <input id="token" autocomplete="off" spellcheck="false" required>
     <p class="problem" hidden></p>
-    <button>Show the map</button>
+    <button data-t="ask.show"></button>
   </form>
 </dialog>
 
@@ -147,17 +195,17 @@ const LOOKS = {
   satellite: ['mapbox://styles/mapbox/standard-satellite', {densityPointOfInterestLabels: 2}],
 };
 const BOUNDS = [[29.2, 32.4], [37.6, 37.4]];
-const PLACES = [                                  // name, longitude, latitude, zoom, tilt, direction
-  ['Whole island'],
-  ['Nicosia', 33.3608, 35.1690, 16.2, 66, -8],
-  ['Limassol', 33.0420, 34.6712, 16.1, 66, 24],
-  ['Larnaca', 33.6365, 34.9125, 16.1, 66, -35],
-  ['Paphos', 32.4088, 34.7560, 16.1, 66, 18],
-  ['Famagusta', 33.9425, 35.1245, 16.0, 66, -30],
-  ['Kyrenia', 33.3203, 35.3385, 15.9, 70, 168],
-  ['Platres', 32.8655, 34.8895, 16.4, 64, 0],
-  ['Troodos', 32.8800, 34.9300, 11.3, 70, -25],
-  ['Karpas', 34.4200, 35.5700, 10.8, 68, 58],
+const PLACES = [                                  // name (first its key in 3d/i18n/: start() puts the word there), longitude, latitude, zoom, tilt, direction
+  ['place.island'],
+  ['place.nicosia', 33.3608, 35.1690, 16.2, 66, -8],
+  ['place.limassol', 33.0420, 34.6712, 16.1, 66, 24],
+  ['place.larnaca', 33.6365, 34.9125, 16.1, 66, -35],
+  ['place.paphos', 32.4088, 34.7560, 16.1, 66, 18],
+  ['place.famagusta', 33.9425, 35.1245, 16.0, 66, -30],
+  ['place.kyrenia', 33.3203, 35.3385, 15.9, 70, 168],
+  ['place.platres', 32.8655, 34.8895, 16.4, 64, 0],
+  ['place.troodos', 32.8800, 34.9300, 11.3, 70, -25],
+  ['place.karpas', 34.4200, 35.5700, 10.8, 68, 58],
 ];
 const $ = q => document.querySelector(q);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -188,17 +236,17 @@ const hull = (lon, lat, length, beam, heading) => {
 };
 
 /* ---------- live layers ---------- */
-const LAYERS = {
-  aircraft: {name: 'Aircraft', on: true, ids: ['aircraft-stem', 'aircraft'], colour: 'var(--aircraft)'},
-  ships: {name: 'Ships', on: true, ids: ['ships', 'ships-hull'], colour: 'var(--ships)'},
-  traffic: {name: 'Traffic now', on: true, ids: ['traffic'], colour: 'var(--traffic)', note: 'live, from Mapbox'},
-  cameras: {name: 'Traffic cameras', on: true, ids: ['cameras-dot', 'cameras-pole', 'cameras'], colour: 'var(--cameras)'},
-  roads: {name: 'Jams and closures', on: true, ids: ['roads'], colour: 'var(--roads)'},
-  weather: {name: 'Weather', on: true, ids: ['weather', 'weather-wind'], colour: 'var(--weather)'},
-  air: {name: 'Air quality', on: true, ids: ['air', 'air-text'], colour: 'var(--air)'},
-  airspace: {name: 'Airspace notices', on: false, ids: ['airspace', 'airspace-line'], colour: 'var(--airspace)'},
-  sea: {name: 'Sea warnings', on: false, ids: ['sea-area', 'sea-line', 'sea-point'], colour: 'var(--sea)'},
-  gnss: {name: 'GNSS interference', on: false, ids: ['gnss', 'gnss-line'], colour: 'var(--gnss)'},
+const LAYERS = {                                   // `name`, and `note` where it has one: first their keys in 3d/i18n/, and start() puts the words there
+  aircraft: {name: 'layer.aircraft', on: true, ids: ['aircraft-stem', 'aircraft'], colour: 'var(--aircraft)'},
+  ships: {name: 'layer.ships', on: true, ids: ['ships', 'ships-hull'], colour: 'var(--ships)'},
+  traffic: {name: 'layer.traffic', on: true, ids: ['traffic'], colour: 'var(--traffic)', note: 'layer.traffic.note'},
+  cameras: {name: 'layer.cameras', on: true, ids: ['cameras-dot', 'cameras-pole', 'cameras'], colour: 'var(--cameras)'},
+  roads: {name: 'layer.roads', on: true, ids: ['roads'], colour: 'var(--roads)'},
+  weather: {name: 'layer.weather', on: true, ids: ['weather', 'weather-wind'], colour: 'var(--weather)'},
+  air: {name: 'layer.air', on: true, ids: ['air', 'air-text'], colour: 'var(--air)'},
+  airspace: {name: 'layer.airspace', on: false, ids: ['airspace', 'airspace-line'], colour: 'var(--airspace)'},
+  sea: {name: 'layer.sea', on: false, ids: ['sea-area', 'sea-line', 'sea-point'], colour: 'var(--sea)'},
+  gnss: {name: 'layer.gnss', on: false, ids: ['gnss', 'gnss-line'], colour: 'var(--gnss)'},
 };
 /* A feature is a plain script in 3d/, loaded after this one. It adds itself to LAYERS, SOURCES and CARDS, and puts a function here
    that adds its map layers. The function runs again after every change between satellite and map, which removes all layers. */
@@ -210,6 +258,8 @@ const CREDITS = {};       // the name of a source in SOURCES -> its credit as HT
    its card from CARDS. More, if needed: `pitch`, `items: () => [...]` for things that are in no layer, `open: item => ...` instead of the card. */
 const FINDS = {};
 const SEARCH = {};       // 3d/search.js puts `find` here: what the box would find for a text, without opening anything. For a feature that needs a place by its name (3d/journey.js)
+const named = n => n[LANG] || n.en || n.el || n.tr;      // a place has names in English, Greek and Turkish: the one of the page's language first, in Russian the English one
+const others = (names, shown) => ['en', 'el', 'tr'].filter(k => names[k] && names[k] !== shown).map(k => [txt('lang.' + k), names[k]]);      // for a card: the names in the other languages, each with its language
 const near = (lon, lat) => lon > BOUNDS[0][0] && lon < BOUNDS[1][0] && lat > BOUNDS[0][1] && lat < BOUNDS[1][1];
 
 function aircraftData() {
@@ -269,15 +319,16 @@ const roadData = () => [spots('roads', r => ({icon: 'road-' + r.type.toLowerCase
 const airData = () => { LAYERS.air.items = live?.air?.stations || []; LAYERS.air.at = LAYERS.air.items.length ? Math.max(...LAYERS.air.items.map(s => Date.parse(s.at))) : null;
   return [spots('air', s => ({pm: s.pm10 ?? -1, text: s.pm10 == null ? '–' : String(Math.round(s.pm10))}))]; };
 /* What a station measured less than 90 minutes ago, otherwise what Open-Meteo's model says for now. The Department of Meteorology lists no station in the north. */
+const MAIN = /^(Nicosia|Limassol|Larnaca Airport|Paphos Airport|Troodos|Polis|Frenaros)$/;      // shown first where there is no room for all. These are names of the source, which are English
 const TOWNS = [['Kyrenia', 33.3195, 35.3385], ['Morphou', 32.991, 35.199], ['Lefka', 32.847, 35.111], ['Famagusta', 33.9405, 35.1245], ['Trikomo', 33.892, 35.286], ['Rizokarpaso', 34.380, 35.599], ['Lefkoniko', 33.729, 35.256], ['Komi Kebir', 34.006, 35.405],
-  ['Nicosia', 33.361, 35.167], ['Limassol', 33.043, 34.675], ['Larnaca', 33.633, 34.917], ['Paphos', 32.424, 34.772], ['Polis', 32.425, 35.036], ['Ayia Napa', 34.000, 34.988], ['Troodos', 32.880, 34.925], ['Lefkara', 33.303, 34.867]].map(([name, lon, lat], i) => ({name, lon, lat, north: i < 8}));
-const MAIN = /^(Nicosia|Limassol|Larnaca Airport|Paphos Airport|Troodos|Polis|Frenaros)$/;      // shown first where there is no room for all
+  ['Nicosia', 33.361, 35.167], ['Limassol', 33.043, 34.675], ['Larnaca', 33.633, 34.917], ['Paphos', 32.424, 34.772], ['Polis', 32.425, 35.036], ['Ayia Napa', 34.000, 34.988], ['Troodos', 32.880, 34.925], ['Lefkara', 33.303, 34.867]]
+  .map(([name, lon, lat], i) => ({name, key: 'place.' + name.toLowerCase().replace(' ', '-'), lon, lat, north: i < 8, main: MAIN.test(name)}));      // start() puts the name in the page's language there
 let model = {};
 const weatherPlaces = () => { const s = live?.weather?.stations || []; return [...s, ...TOWNS.filter(t => t.north || !s.length)]; };
 function weatherData() {
   const list = weatherPlaces().map(s => { const own = s.t != null && Date.now() - Date.parse(s.at) < 90 * 60000; return {...s, own, now: own ? s : model[s.name]}; }).filter(s => s.now?.t != null), own = list.filter(s => s.own);
-  Object.assign(LAYERS.weather, {items: list, at: own.length ? Math.max(...own.map(s => Date.parse(s.at))) : null, note: own.length || !list.length ? undefined : 'model values for now'});
-  return [spots('weather', s => ({text: Math.round(s.now.t) + '°', own: s.own, windy: s.now.wind >= 3, rank: s.north || MAIN.test(s.name) ? 0 : 1, way: ((s.now.dir || 0) + 180) % 360}))];
+  Object.assign(LAYERS.weather, {items: list, at: own.length ? Math.max(...own.map(s => Date.parse(s.at))) : null, note: own.length || !list.length ? undefined : txt('layer.weather.note')});
+  return [spots('weather', s => ({text: Math.round(s.now.t) + '°', own: s.own, windy: s.now.wind >= 3, rank: s.north || (s.main ?? MAIN.test(s.name)) ? 0 : 1, way: ((s.now.dir || 0) + 180) % 360}))];
 }
 const SOURCES = {aircraft: [aircraftData, 'aircraft', 'aircraft-stem'], ships: [shipData, 'ships', 'ships-hull'], cameras: [cameraData, 'cameras', 'cameras-pole'], roads: [roadData, 'roads'], weather: [weatherData, 'weather'], air: [airData, 'air'],
   airspace: [airspaceData, 'airspace'], sea: [seaData, 'sea', 'sea-point'], gnss: [gnssData, 'gnss']};
@@ -520,9 +571,9 @@ function again(layer, ms, ask) {
 /* A day in words, for what comes once a day: "Thu 31 Dec, today", "Thu 24 Dec, 7 days ago". `day` is a date such as 2026-12-31, or a time. */
 const DAY = {timeZone: 'Asia/Nicosia', weekday: 'short', day: 'numeric', month: 'short'};
 function dayOf(day, year) {
-  const t = typeof day === 'string' && day.length === 10 ? Date.parse(day + 'T12:00:00Z') : +new Date(day), local = x => new Date(x).toLocaleDateString('en-CA', {timeZone: 'Asia/Nicosia'});
-  const n = Math.round((Date.parse(local(Date.now())) - Date.parse(local(t))) / 864e5);
-  return `${new Date(t).toLocaleDateString('en-GB', year ? {...DAY, year: 'numeric'} : DAY).replace(/,/g, '')}, ${n <= 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'}`;
+  const at = typeof day === 'string' && day.length === 10 ? Date.parse(day + 'T12:00:00Z') : +new Date(day), local = x => new Date(x).toLocaleDateString('en-CA', {timeZone: 'Asia/Nicosia'});
+  const n = Math.round((Date.parse(local(Date.now())) - Date.parse(local(at))) / 864e5);
+  return txt('day.of', {day: new Date(at).toLocaleDateString(LOCALE, year ? {...DAY, year: 'numeric'} : DAY).replace(/,/g, ''), ago: n <= 0 ? txt('day.today') : n === 1 ? txt('day.yesterday') : txt('day.ago', {n})});
 }
 async function loadLive() {
   try { live = await get(DATA); LAYERS.aircraft.lost = false; } catch { LAYERS.aircraft.lost = !live; }
@@ -547,14 +598,16 @@ async function nap(path, tag, make) {
   return parts(doc, tag).map(n => ({lat: num(word(n, 'latitude')), lon: num(word(n, 'longitude')), ...make(n, doc)})).filter(x => x.lat != null && x.lon != null && near(x.lon, x.lat));
 }
 async function loadCameras() {                    // where the cameras stand. Their pictures are not public.
-  const english = n => word(parts(n, 'equipmentName').find(x => word(x, 'lang') === 'en') || n, 'value');
-  const [speed, cctv] = await Promise.allSettled([nap('traffic_enforcement_cameras/', 'trafficEquipment', n => ({kind: 'speed', name: english(n).replace(/^\d+\s*[-\u2013]\s*/, ''), town: word(parts(n, 'addressLineText')[0] || n, 'value'), number: /^\d+/.exec(english(n))?.[0]})),
+  const english = n => word(parts(n, 'equipmentName').find(x => word(x, 'lang') === 'en') || n, 'value'), plain = name => name.replace(/^\d+\s*[-\u2013]\s*/, '');
+  const greek = n => { const x = parts(n, 'equipmentName').find(x => word(x, 'lang') === 'el'), name = x ? plain(word(x, 'value')) : ''; return /\p{L}/u.test(name) ? name : ''; };      // the source names a camera in English and in Greek; some Greek names are a number alone
+  const both = (en, el) => { const [name, other] = LANG === 'el' && el ? [el, en] : [en, el]; return {name, other: other && other !== name ? other : ''}; };
+  const [speed, cctv] = await Promise.allSettled([nap('traffic_enforcement_cameras/', 'trafficEquipment', n => ({kind: 'speed', ...both(plain(english(n)), greek(n)), town: word(parts(n, 'addressLineText')[0] || n, 'value'), number: /^\d+/.exec(english(n))?.[0]})),
     nap('its_sensors/CCTV/', 'measurementSiteRecord', n => ({kind: 'cctv', name: word(n, 'value')}))]);
   const list = [...(speed.value || []), ...(cctv.value || [])];
-  Object.assign(LAYERS.cameras, list.length ? {items: list, at: Date.now(), lost: false} : LAYERS.cameras.items ? {} : live?.cameras?.length ? {items: live.cameras, at: Date.parse(live.generated)} : {lost: true});
+  Object.assign(LAYERS.cameras, list.length ? {items: list, at: Date.now(), lost: false} : LAYERS.cameras.items ? {} : live?.cameras?.length ? {items: live.cameras.map(c => c.el ? {...c, ...both(c.name, c.el)} : c), at: Date.parse(live.generated)} : {lost: true});
   refresh('cameras');
 }
-const REPORTS = {JAM: ['Traffic jam', 3], ACCIDENT: ['Crash', 3], HAZARD: ['Hazard on the road', 3], ROAD_CLOSED: ['Road closed', 24]};       // what drivers report, and for how many hours it is shown
+const REPORTS = {JAM: ['report.jam', 3], ACCIDENT: ['report.crash', 3], HAZARD: ['report.hazard', 3], ROAD_CLOSED: ['report.closed', 24]};       // what drivers report (its key in 3d/i18n/), and for how many hours it is shown
 async function loadRoads() {
   try {
     const all = await nap('waze_alerts/', 'trafficElement', (n, doc) => {
@@ -585,13 +638,13 @@ function wet() {
 }
 
 /* ---------- controls ---------- */
-const ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'now' : m < 90 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
+const ago = at => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)); return m < 1 ? txt('ago.now') : m < 90 ? txt('ago.min', {n: m}) : txt('ago.h', {n: Math.round(m / 60)}); };
 function rows() {
   const at = {aircraft: Date.parse(live?.generated), ships: ships ? LAYERS.ships.at : Date.parse(live?.generated), gnss: Date.parse(live?.gnss?.updated?.replace(' ', 'T')), airspace: Date.parse(live?.generated), sea: Date.parse(live?.generated)};
   const held = [...document.querySelectorAll('.layer')].indexOf(document.activeElement);
   $('.layers').replaceChildren(...Object.entries(LAYERS).map(([k, l]) => {
     const own = !(k in at), when = own ? l.at : at[k], none = own ? l.lost : live || l.lost || LAYERS.aircraft.lost, n = l.count ?? l.items?.length;
-    const b = el('button', {className: 'layer'}, el('i'), el('span', {}, el('b', {textContent: l.name}), el('small', {textContent: l.note ?? (when ? ago(when) : none ? 'not available' : 'loading')})), el('output', {textContent: when || l.note ? n ?? '' : ''}));
+    const b = el('button', {className: 'layer'}, el('i'), el('span', {}, el('b', {textContent: l.name}), el('small', {textContent: l.note ?? (when ? ago(when) : none ? txt('row.none') : txt('row.loading'))})), el('output', {textContent: when || l.note ? n ?? '' : ''}));
     b.style.setProperty('--c', l.colour); b.ariaPressed = String(l.on);
     b.onclick = () => { l.on = !l.on; if (l.on) l.start?.(); show(); rows(); };
     return b;
@@ -599,7 +652,7 @@ function rows() {
   if (held >= 0) document.querySelectorAll('.layer')[held].focus();
   const c = $('#credit'), a = (href, t) => el('a', {href, target: '_blank', rel: 'noopener', textContent: t});
   const said = Object.values(LAYERS).filter(l => l.on && l.thanks).map(l => l.thanks(a));               // a layer whose source must always be in sight: thanks: a => ['Buses: ', a(address, name)]
-  if (LAYERS.ships.on && LAYERS.ships.items?.length) said.unshift(ships ? ['Ships: ', a('https://openwaters.io/ais/', 'Open Waters AIS'), ' · Data: ', a('https://www.aishub.net', 'AISHub contributors')] : ['Ships: Data Docked']);
+  if (LAYERS.ships.on && LAYERS.ships.items?.length) said.unshift(ships ? [txt('layer.ships') + ': ', a('https://openwaters.io/ais/', 'Open Waters AIS'), ` · ${txt('credit.data')}: `, a('https://www.aishub.net', txt('credit.aishub'))] : [txt('layer.ships') + ': Data Docked']);
   c.hidden = !said.length; c.replaceChildren(...said.flatMap((x, i) => i ? [' · ', ...x] : x));
 }
 
@@ -614,7 +667,7 @@ function lightNow(at = shown ?? Date.now()) {
   return h > 8 ? 'day' : h < -6 ? 'night' : later > h ? 'dawn' : 'dusk';
 }
 const preset = () => shown != null || chosenLight === 'now' ? lightNow() : chosenLight;
-const options = (box, keys, chosen, choose) => $(box).replaceChildren(...keys.map(k => { const b = el('button', {textContent: k[0].toUpperCase() + k.slice(1), onclick: () => choose(k)}); b.ariaPressed = String(k === chosen); return b; }));
+const options = (box, keys, chosen, choose) => $(box).replaceChildren(...keys.map(k => { const b = el('button', {textContent: txt(`${box.slice(1)}.${k}`), onclick: () => choose(k)}); b.ariaPressed = String(k === chosen); return b; }));
 const refocus = (box, draw) => { const held = [...$(box).children].indexOf(document.activeElement); draw(); if (held >= 0) $(box).children[held].focus(); };
 function light(which = chosenLight) {
   chosenLight = which;
@@ -647,7 +700,7 @@ function go(i, ms = 5000) {
 }
 async function tour() {
   const mine = ++touring, wait = ms => new Promise(r => setTimeout(r, ms)), order = [2, 4, 8, 7, 6, 1, 9, 5, 3, 0], b = $('#places').lastChild;
-  b.textContent = 'Stop';
+  b.textContent = txt('places.stop');
   for (const i of order) {
     go(i, 6500); await wait(calm ? 4000 : 6600);
     if (mine !== touring) break;
@@ -656,41 +709,51 @@ async function tour() {
   }
   if (mine === touring || !touring) stopTour();
 }
-function stopTour() { touring++; const b = $('#places').lastChild; if (b.textContent === 'Stop') { b.textContent = 'Tour'; map.stop(); } document.dispatchEvent(new Event('tour-stopped')); }      // 3d/tours.js pauses its tour then
+function stopTour() { touring++; const b = $('#places').lastChild; if (b.textContent === txt('places.stop')) { b.textContent = txt('places.tour'); map.stop(); } document.dispatchEvent(new Event('tour-stopped')); }      // 3d/tours.js pauses its tour then
 
 function sizeCard() {
   document.body.style.setProperty('--card-height', $('#card').offsetHeight + 'px');
 }
 function card(title, kind, facts, text) {
-  $('#card').replaceChildren(el('button', {className: 'close', textContent: '×', ariaLabel: 'Close', onclick: () => { $('#card').hidden = true; }}), el('h2', {textContent: title}), el('p', {className: 'kind', textContent: kind}),
+  $('#card').replaceChildren(el('button', {className: 'close', textContent: '×', ariaLabel: txt('word.close'), onclick: () => { $('#card').hidden = true; }}), el('h2', {textContent: title}), el('p', {className: 'kind', textContent: kind}),
     el('dl', {}, ...facts.filter(([, v]) => v != null && v !== '').flatMap(([k, v]) => [el('dt', {textContent: k}), el('dd', {textContent: v})])), ...(text ? [el('pre', {textContent: text})] : []));
   $('#card').hidden = false; $('#card').scrollTop = 0;
   // Lift the phone dock immediately, even when a slow map delays the next resize notification.
   if (matchMedia('(max-width:720px)').matches) sizeCard();
 }
-const compass = d => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(d / 45) % 8];
-const utc = t => { const d = new Date(t); return isNaN(d) ? t : d.toLocaleString('en-GB', {timeZone: 'Asia/Nicosia', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); };
+/* A direction in words. compass(45): "north-east". compass(45, 'from'): "from north-east", for a wind or a wave. compass(270, 'in'): "in the west". Each is a word of its own,
+   because Turkish and Russian change the word itself. */
+const compass = (d, how) => txt(`compass.${how ? how + '.' : ''}${Math.round(d / 45) % 8}`);
+const utc = at => { const d = new Date(at); return isNaN(d) ? at : d.toLocaleString(LOCALE, {timeZone: 'Asia/Nicosia', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); };
 const CARDS = {
-  aircraft: f => card(f.callsign || f.reg || f.hex, [f.mil ? 'Military aircraft' : 'Aircraft', f.type].filter(Boolean).join(', '), [
-    ['Route', f.route?.orig && f.route?.dest ? `${f.route.orig_iata || f.route.orig} to ${f.route.dest_iata || f.route.dest}` : null], ['Altitude', f.gnd ? 'on the ground' : num(f.alt) != null ? `${Math.round(f.alt).toLocaleString('en')} ft (${Math.round(f.alt * .3048).toLocaleString('en')} m)` : null],
-    ['Speed', f.spd != null ? `${Math.round(f.spd)} knots` : null], ['Registration', f.reg], ['Seen', ago(Date.parse(live.generated))], ['Source', f.src]]),
-  ships: v => card((v.name || 'Unnamed ship').replaceAll('_', ' '), typeof v.type === 'number' ? shipType(v.type) : v.type || 'Ship', [
-    ['Speed', v.sog != null ? v.sog > .5 ? `${v.sog.toFixed(1)} knots` : 'not moving' : null], ['Length', v.length ? `${v.length} m` : null], ['Destination', v.destination], ['Flag', v.flag], ['MMSI', v.mmsi], ['Seen', v.age != null ? ago(Date.now() - v.age * 60000) : null]]),
-  cameras: c => card(c.name || 'Traffic camera', c.kind === 'cctv' ? 'CCTV camera of the Public Works Department' : 'Speed and red-light camera', [['Town', c.town], ['Camera', c.number], ['Source', 'National Access Point, CC BY 4.0']], 'Only the place is public. The pictures are not.'),
-  roads: r => card(r.name || REPORTS[r.type][0], r.sub === 'HAZARD_ON_SHOULDER_CAR_STOPPED' ? 'Car stopped on the shoulder' : REPORTS[r.type][0], [['Reported', `${ago(r.at)} (${utc(r.at)})`], ['Source', 'Waze drivers, through the National Access Point']]),
-  weather: s => { const f = (x, unit) => x == null ? null : x + unit, wind = x => x.wind == null ? null : `${Math.round(x.wind)} knots${x.wind >= 1 && x.dir != null ? ' from ' + compass(x.dir) : ''}`, x = s.now;
-    card(s.name, s.own ? 'Weather station' : 'Estimate from a weather model', [['Temperature', f(x.t, ' °C')], ['Today', s.own && s.tmin != null && s.tmax != null ? `${s.tmin} to ${s.tmax} °C` : null], ['Wind', wind(x)], ['Humidity', f(x.rh, ' %')], ['Rain, last 10 min', s.own ? f(s.rain, ' mm') : null], ['Rain now', s.own ? null : f(x.rain, ' mm')],
-      ['Snow', s.own && s.snow ? f(s.snow, ' cm') : null], ['Pressure', s.own ? f(s.hpa, ' hPa') : null], [s.own ? 'Measured' : 'For', s.own ? ago(Date.parse(s.at)) : utc(x.at)], ['Last measured', !s.own && s.t != null ? `${s.t} °C, ${ago(Date.parse(s.at))}` : null],
-      ['Source', s.own ? 'Department of Meteorology, CC BY 4.0' : 'Open-Meteo, CC BY 4.0']]); },
-  air: s => { const f = x => x == null ? null : `${x < 10 ? x.toFixed(1) : Math.round(x)} µg/m³`; card(s.name, 'Air quality station' + (s.kind ? ', ' + s.kind.toLowerCase() : ''), [['Dust (PM10)', f(s.pm10)], ['Fine dust (PM2.5)', f(s.pm25)], ['Nitrogen dioxide', f(s.no2)], ['Ozone', f(s.o3)], ['Sulphur dioxide', f(s.so2)], ['Measured', ago(Date.parse(s.at))],
-      ['Source', 'Department of Labour Inspection, CC BY-SA 4.0']], s.pm10 != null ? 'The legal limit for PM10 is 50 µg/m³ on average over a day. This is one hour.' : ''); },
-  airspace: n => card(n.number, ['Airspace notice', n.qtext].filter(Boolean).join(': '), [['Height', n.limits_text || `FL${n.lower} to FL${n.upper}`], ['From', utc(n.from)], ['To', n.to === 'PERM' ? 'permanent' : utc(n.to)], ['Region', n.fir], ['Source', n.env && n.env !== 'prod' ? `${n.src} (${n.env} feed)` : n.src]], n.text),
-  sea: n => card(n.number || 'Sea warning', n.station || n.source, [['Issued', utc(n.issued)], ['Ends', n.valid_to ? utc(n.valid_to) : null]], n.text),
-  gnss: h => card('GNSS interference', 'What passing aircraft reported about their position accuracy', [['Aircraft', h.aircraft], ['Accuracy (NACp)', h.np], ['Period', `last ${live.gnss.window_h} h`], ['Source', live.gnss.src]], 'Low accuracy fits jamming or spoofing, but does not prove it.'),
+  aircraft: f => card(f.callsign || f.reg || f.hex, [txt(f.mil ? 'kind.aircraft.mil' : 'kind.aircraft'), f.type].filter(Boolean).join(', '), [
+    [txt('fact.route'), f.route?.orig && f.route?.dest ? txt('aircraft.route', {from: f.route.orig_iata || f.route.orig, to: f.route.dest_iata || f.route.dest}) : null],
+    [txt('fact.altitude'), f.gnd ? txt('aircraft.ground') : num(f.alt) != null ? txt('aircraft.high', {ft: txt('unit.ft', {n: nf(Math.round(f.alt))}), m: txt('unit.m', {n: nf(Math.round(f.alt * .3048))})}) : null],
+    [txt('fact.speed'), f.spd != null ? txt('unit.knots', {n: Math.round(f.spd)}) : null], [txt('fact.registration'), f.reg], [txt('fact.seen'), ago(Date.parse(live.generated))], [txt('fact.source'), f.src]]),
+  ships: v => card((v.name || txt('ship.unnamed')).replaceAll('_', ' '), typeof v.type === 'number' ? shipType(v.type) : v.type || txt('kind.ship'), [
+    [txt('fact.speed'), v.sog != null ? v.sog > .5 ? txt('unit.knots', {n: nf(v.sog, 1)}) : txt('ship.still') : null], [txt('fact.length'), v.length ? txt('unit.m', {n: v.length}) : null], [txt('fact.destination'), v.destination], [txt('fact.flag'), v.flag], ['MMSI', v.mmsi],
+    [txt('fact.seen'), v.age != null ? ago(Date.now() - v.age * 60000) : null]]),
+  cameras: c => card(c.name || txt('camera.name'), txt(c.kind === 'cctv' ? 'camera.cctv' : 'camera.speed'), [[txt(LANG === 'el' ? 'lang.en' : 'lang.el'), c.other], [txt('fact.town'), c.town], [txt('fact.camera'), c.number], [txt('fact.source'), txt('source.nap')]], txt('camera.text')),      // `other`: the source names a camera in English and in Greek
+  roads: r => card(r.name || txt(REPORTS[r.type][0]), txt(r.sub === 'HAZARD_ON_SHOULDER_CAR_STOPPED' ? 'report.shoulder' : REPORTS[r.type][0]), [[txt('fact.reported'), txt('report.when', {ago: ago(r.at), at: utc(r.at)})], [txt('fact.source'), txt('source.waze')]]),
+  weather: s => { const f = (x, unit) => x == null ? null : txt('unit.' + unit, {n: nf(x)}), wind = x => x.wind == null ? null : windy(x.wind, x.dir), x = s.now;
+    card(s.name, txt(s.own ? 'weather.station' : 'weather.model'), [[txt('fact.temperature'), f(x.t, 'c')], [txt('fact.today'), s.own && s.tmin != null && s.tmax != null ? txt('weather.range', {min: nf(s.tmin), max: nf(s.tmax)}) : null], [txt('fact.wind'), wind(x)], [txt('fact.humidity'), f(x.rh, 'percent')],
+      [txt('fact.rain10'), s.own ? f(s.rain, 'mm') : null], [txt('fact.rain.now'), s.own ? null : f(x.rain, 'mm')],
+      [txt('fact.snow'), s.own && s.snow ? f(s.snow, 'cm') : null], [txt('fact.pressure'), s.own ? f(s.hpa, 'hpa') : null], [txt(s.own ? 'fact.measured' : 'fact.for'), s.own ? ago(Date.parse(s.at)) : utc(x.at)],
+      [txt('fact.last'), !s.own && s.t != null ? txt('weather.last', {t: f(s.t, 'c'), ago: ago(Date.parse(s.at))}) : null],
+      [txt('fact.source'), s.own ? txt('source.meteo') : 'Open-Meteo, CC BY 4.0']]); },
+  air: s => { const f = x => x == null ? null : txt('unit.ugm3', {n: x < 10 ? nf(x, 1) : Math.round(x)}); card(s.name, txt('air.station') + (s.kind ? ', ' + s.kind.toLowerCase() : ''), [[txt('fact.pm10'), f(s.pm10)], [txt('fact.pm25'), f(s.pm25)], [txt('fact.no2'), f(s.no2)], [txt('fact.o3'), f(s.o3)], [txt('fact.so2'), f(s.so2)], [txt('fact.measured'), ago(Date.parse(s.at))],
+      [txt('fact.source'), txt('source.dli')]], s.pm10 != null ? txt('air.text') : ''); },
+  airspace: n => card(n.number, [txt('airspace.notice'), n.qtext].filter(Boolean).join(': '), [[txt('fact.height'), n.limits_text || txt('airspace.levels', {from: n.lower, to: n.upper})], [txt('fact.from'), utc(n.from)], [txt('fact.to'), n.to === 'PERM' ? txt('airspace.permanent') : utc(n.to)], [txt('fact.region'), n.fir],
+    [txt('fact.source'), n.env && n.env !== 'prod' ? txt('airspace.feed', {source: n.src, feed: n.env}) : n.src]], n.text),
+  sea: n => card(n.number || txt('sea.warning'), n.station || n.source, [[txt('fact.issued'), utc(n.issued)], [txt('fact.ends'), n.valid_to ? utc(n.valid_to) : null]], n.text),
+  gnss: h => card(txt('layer.gnss'), txt('gnss.kind'), [[txt('layer.aircraft'), h.aircraft], [txt('fact.accuracy'), h.np], [txt('fact.period'), txt('gnss.last', {n: live.gnss.window_h})], [txt('fact.source'), live.gnss.src]], txt('gnss.text')),
 };
-const SHIP = {30: 'Fishing vessel', 31: 'Towing vessel', 32: 'Towing vessel', 35: 'Military vessel', 36: 'Sailing vessel', 37: 'Pleasure craft', 50: 'Pilot vessel', 51: 'Search and rescue vessel', 52: 'Tug', 55: 'Law enforcement vessel'};
-const SHIPS_BY_TENS = {3: 'Special craft', 4: 'High-speed craft', 5: 'Special craft', 6: 'Passenger ship', 7: 'Cargo ship', 8: 'Tanker'};
-const shipType = t => SHIP[t] || SHIPS_BY_TENS[Math.floor(t / 10)] || 'Ship';
+/* A wind or a wave with where it comes from: fromWay('12 knots', 45) is "12 knots from north-east". Without a direction it is the words alone. A wind under one knot has none. */
+const fromWay = (words, way) => way == null ? words : txt('speed.from', {speed: words, way: compass(way, 'from')});
+const windy = (knots, from) => fromWay(txt('unit.knots', {n: Math.round(knots)}), knots >= 1 ? from : null);
+const SHIP = {30: 'fishing', 31: 'towing', 32: 'towing', 35: 'military', 36: 'sailing', 37: 'pleasure', 50: 'pilot', 51: 'rescue', 52: 'tug', 55: 'police'};      // keys of 3d/i18n/, after "ship."
+const SHIPS_BY_TENS = {3: 'special', 4: 'fast', 5: 'special', 6: 'passenger', 7: 'cargo', 8: 'tanker'};
+const shipType = n => { const k = SHIP[n] || SHIPS_BY_TENS[Math.floor(n / 10)]; return txt(k ? 'ship.' + k : 'kind.ship'); };
 
 function clicks() {
   const areas = ['sea', 'airspace', 'gnss'], hit = p => {
@@ -712,14 +775,18 @@ function clicks() {
 const saved = {get: () => { try { return localStorage.getItem('mapbox-token') || ''; } catch { return ''; } }, set: v => { try { v ? localStorage.setItem('mapbox-token', v) : localStorage.removeItem('mapbox-token'); } catch { /* private window: asked again next time */ } }};
 function ask(problem) {
   const p = $('#ask .problem'); p.hidden = !problem; p.textContent = problem || ''; $('#online').hidden = location.href.startsWith(DASHBOARD);
+  // A modal makes the rest of the page inert, including the language switch.
+  $('#ask').prepend($('#lang'));
+  $('#ask').onclose = () => $('#top').prepend($('#lang'));
   $('#ask').showModal();
   $('#ask form').onsubmit = e => {
-    const t = $('#token').value.trim();
-    const wrong = /^sk\./.test(t) ? 'That is a secret token. Never put it in a web page. Use the one that starts with pk.' : /^pk\.[\w-]+\.[\w-]+$/.test(t) ? '' : 'That does not look like a Mapbox token. It starts with pk. and has two dots.';
+    const token = $('#token').value.trim();
+    const wrong = /^sk\./.test(token) ? txt('ask.secret') : /^pk\.[\w-]+\.[\w-]+$/.test(token) ? '' : txt('ask.wrong');
     if (wrong) { e.preventDefault(); p.hidden = false; p.textContent = wrong; return; }
-    saved.set(t); location.reload();
+    saved.set(token); location.reload();
   };
 }
+const linked = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;      // for the map's own credits, which are HTML of our own
 /* What is decided when the map is made and cannot change later. Smoothing of edges costs four times the memory of the picture, and a screen with small pixels (a phone, a
    good laptop) hardly shows it: so only where pixels are large, and not where the visitor chose low quality or the page had to give up sharpness last time (3d/speed.js).
    A phone keeps 8 tiles of each kind that it no longer shows, not about 30: after twenty places in a row that is the difference. Going back to a place loads them again from the browser's own store. */
@@ -728,7 +795,11 @@ function begin(token) {
   mapboxgl.accessToken = token;
   const {padding, ...first} = camera(PLACES[0]);
   map = new mapboxgl.Map({container: 'map', style: LOOKS[chosenLook][0], config: settings(), ...first, maxBounds: BOUNDS, minZoom: 6, maxPitch: 80,
-    projection: 'mercator', hash: true, antialias: SPARE.smooth, ...(SMALL ? {maxTileCacheSize: SPARE.tiles} : {}), customAttribution: 'Aircraft: adsb.lol. GNSS: Wingbits. Notices: FAA. Sea warnings: SeaLagom. Cameras and roads: <a href="https://www.traffic4cyprus.org.cy/en/" target="_blank" rel="noopener">CyNAP</a>, Waze. Weather: Department of Meteorology, <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Forecast air: <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener">CAMS ENSEMBLE</a>. Marine: <a href="https://open-meteo.com/en/docs/marine-weather-api" target="_blank" rel="noopener">Météo-France, E.U. Copernicus Marine Service, ECMWF, NOAA NCEP, DWD</a>. Air: <a href="https://www.airquality.dli.mlsi.gov.cy/" target="_blank" rel="noopener">Department of Labour Inspection</a>'});
+    projection: 'mercator', hash: true, antialias: SPARE.smooth, ...(SMALL ? {maxTileCacheSize: SPARE.tiles} : {}),
+    // the names on the map in the language of the page, and the words of Mapbox's own buttons. English is as it was: nothing is asked of Mapbox
+    ...(LANG === 'en' ? {} : {language: LANG, locale: {'NavigationControl.ZoomIn': txt('mapbox.zoomin'), 'NavigationControl.ZoomOut': txt('mapbox.zoomout'), 'NavigationControl.ResetBearing': txt('mapbox.north'), 'AttributionControl.ToggleAttribution': txt('mapbox.credits'), 'Map.Title': txt('map.label')}}),
+    customAttribution: txt('credit.map', {cynap: linked('https://www.traffic4cyprus.org.cy/en/', 'CyNAP'), meteo: linked('https://open-meteo.com/', 'Open-Meteo'), cams: linked('https://open-meteo.com/en/docs/air-quality-api', 'CAMS ENSEMBLE'),
+      marine: linked('https://open-meteo.com/en/docs/marine-weather-api', 'Météo-France, E.U. Copernicus Marine Service, ECMWF, NOAA NCEP, DWD'), dli: linked('https://www.airquality.dli.mlsi.gov.cy/', txt('credit.dli'))})});
   map.setPadding(padding);
   map.addControl(new mapboxgl.NavigationControl({visualizePitch: true}), 'top-right');
   new ResizeObserver(sizeCard).observe($('#card'));
@@ -745,7 +816,7 @@ function begin(token) {
     if (![401, 403].includes(e.error?.status)) return console.warn('Map:', e.error);
     if ($('#ask').open) return;
     if (MAPBOX_TOKEN) $('#trouble').hidden = false;
-    else { saved.set(''); ask('Mapbox did not accept this token. Copy it again, or check that it is allowed for this address.'); }
+    else { saved.set(''); ask(txt('ask.refused')); }
   });
   wire();
 }
@@ -756,7 +827,7 @@ function wire() {
   let drawn = map.getZoom();
   map.on('zoom', () => { if (ready) houseVisibility(); });
   map.on('zoom', () => { if (Math.abs(map.getZoom() - drawn) > .25 && LAYERS.aircraft.on) { drawn = map.getZoom(); map.getSource('aircraft-stem')?.setData(aircraftData()[1]); } });
-  for (const type of ['mousedown', 'touchstart', 'wheel']) map.on(type, () => { if ($('#places').lastChild.textContent === 'Stop') stopTour(); go(-1); });
+  for (const type of ['mousedown', 'touchstart', 'wheel']) map.on(type, () => { if ($('#places').lastChild.textContent === txt('places.stop')) stopTour(); go(-1); });
   for (const type of ['idle', 'moveend']) map.on(type, housesSoon);
   const release = () => { while (HOUSES.urls.length > 1) URL.revokeObjectURL(HOUSES.urls.shift()); };
   map.on('idle', release);
@@ -772,13 +843,37 @@ function wire() {
   setInterval(() => { if (!document.hidden) loadLive(); }, 300000);
   setInterval(() => { rows(); if (chosenLight === 'now') light(); }, 60000);
 }
-$('#places').append(...PLACES.map(([name], i) => el('button', {textContent: name, onclick: () => { stopTour(); go(i); }})), el('button', {textContent: 'Tour', onclick: e => e.target.textContent === 'Stop' ? stopTour() : tour()}));
-$('#fold').onclick = () => { const c = $('#side').classList.toggle('closed'); $('#fold').ariaExpanded = String(!c); $('#fold').textContent = c ? 'Layers' : 'Close'; };
-look(); light(); rows(); if (VERSION) $('#version').textContent = `Version ${VERSION}.`;
-if (!window.mapboxgl) $('#map').textContent = 'The map library did not load. Check your connection, then reload the page.';
-else if (!mapboxgl.supported()) $('#map').textContent = 'This browser cannot draw 3D maps, because WebGL 2 is switched off.';
-else if (MAPBOX_TOKEN || saved.get()) begin(MAPBOX_TOKEN || saved.get());
-else ask();
+/* The words that stand in the HTML: `data-t` is the key of an element's text, `data-label` that of its aria-label. <a>...</a> in a word is a link that the HTML has, in that order. */
+function words() {
+  document.title = txt('page.title'); $('meta[name=description]').content = txt('page.description');
+  for (const e of document.querySelectorAll('[data-t]')) { const links = [...e.querySelectorAll('a')]; e.replaceChildren(...txt(e.dataset.t).split(/<a>(.*?)<\/a>/).map((s, i) => i % 2 && links[i >> 1] ? Object.assign(links[i >> 1], {textContent: s}) : s)); }
+  for (const e of document.querySelectorAll('[data-label]')) e.setAttribute('aria-label', txt(e.dataset.label));
+}
+/* The switch of languages. The choice is kept in the browser (where that is allowed) and stands in the address as ?lang=el, so that a link opens in its language;
+   English, the default, needs no word there. The page is loaded again: the view stays, it is in the address. */
+function languages() {
+  $('#lang').append(...Object.entries(LANGS).map(([k, [name]]) => el('option', {value: k, textContent: name, lang: k, selected: k === LANG})));
+  $('#lang').onchange = e => {
+    const to = e.target.value, u = new URL(location.href);
+    kept.set('lang', to); to === 'en' ? u.searchParams.delete('lang') : u.searchParams.set('lang', to);
+    if (u.href === location.href) location.reload(); else location.href = u.href;
+  };
+  new ResizeObserver(() => document.body.style.setProperty('--top-extra', Math.max(0, $('#top').offsetHeight - 44) + 'px')).observe($('#top'));      // a second row of switches: the card starts under it
+}
+/* Everything that draws a word starts here, when the words have come (see `worded` at the top of the page). The features of 3d/ wait in the same line, behind this. */
+worded(() => {
+  for (const l of Object.values(LAYERS)) { l.name = txt(l.name); if (l.note) l.note = txt(l.note); }
+  for (const p of PLACES) p[0] = txt(p[0]);
+  for (const p of TOWNS) p.name = txt(p.key);
+  words(); languages();
+  $('#places').append(...PLACES.map(([name], i) => el('button', {textContent: name, onclick: () => { stopTour(); go(i); }})), el('button', {textContent: txt('places.tour'), onclick: e => e.target.textContent === txt('places.stop') ? stopTour() : tour()}));
+  $('#fold').onclick = () => { const c = $('#side').classList.toggle('closed'); $('#fold').ariaExpanded = String(!c); $('#fold').textContent = txt(c ? 'side.layers' : 'word.close'); };
+  look(); light(); rows(); if (VERSION) $('#version').textContent = txt('side.version', {v: VERSION});
+  if (!window.mapboxgl) $('#map').textContent = txt('error.library');
+  else if (!mapboxgl.supported()) $('#map').textContent = txt('error.webgl');
+  else if (MAPBOX_TOKEN || saved.get()) begin(MAPBOX_TOKEN || saved.get());
+  else ask();
+});
 </script>
 <!-- features: one <script src="3d/name.js"></script> for each, here -->
 <script src="3d/speed.js"></script>

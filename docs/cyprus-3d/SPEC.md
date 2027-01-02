@@ -26,10 +26,19 @@ the streets. Everything on top is ours.
 | – | TV view: press T, or open the page with `?tv`, and the map shows the island by itself for hours: along with a bus, a ship or an aircraft, once round a landmark, a harbour, a village in the hills, where it rains, towards the sunset. No button that records a film: Mapbox's terms do not allow one | works (M15, `tv-report.md`) |
 | – | From here to there by bus and on foot: the next ways, the best three, drawn on the map. By timetable, and the panel says so; a walk is a straight line times 1.3 | works (`journeys-report.md`) |
 | – | Buses, ships and aircraft as 3D models close up | works |
-| Greek, English and Russian | English, Greek, Turkish and Russian | M5 |
+| Greek, English and Russian | English, Greek, Turkish and Russian: a switch at the top, `?lang=el` in the address, English by default. Every word of the page, the names on the map, dates, numbers and the voice of "Read aloud". The texts of the 46 landmarks that a tour visits are translated by a machine and say so; the others stay English and say "in English" | works (M5, `translation-review.md`) |
 
 ## How the page is built
 - `cyprus-3d.html` holds the page, its styles and its script. Features live in `3d/`. The `add-a-map-layer` skill says how they join.
+- Words (M5): no word of the page stands in the code. `3d/i18n/en.json`, `el.json`, `tr.json` and `ru.json` have the same keys, and `txt('key', {name: value})` looks a word up
+  in the page's language, then in English, and gives the key itself if the files did not come. A word with forms is `"{n} day|{n} days"`; Russian has three. No library.
+  `LANG` is `?lang=` in the address, else the choice kept in the browser (`localStorage`, which may be blocked), else `en`; `LOCALE` is the form of its dates and numbers
+  (`nf(x, digits)` writes a number), and `<html lang>` follows. The files are asked for in the `<head>`, and everything that draws a word waits for them in
+  `worded(() => { ... })`, in the order of the page. The switch `#lang` keeps the choice, puts it in the address and loads the page again: the view is in the address and stays.
+  The names on the map are Mapbox's own (`language` in the map's options; nothing is set for English). A place of ours has names in English, Greek and Turkish:
+  `named(n)` takes the one of the page's language, in Russian the English one. What a source says stays as the source says it: the text of a warning, a ship's name, a station.
+  The landmark texts are in `3d/i18n/landmarks.el.json`, `.tr.json` and `.ru.json` for the stops of the tours, with `machine: true` until somebody has read them.
+  `docs/cyprus-3d/translation-review.md` is the table for that reader. `tests/cyprus-3d/words-test.js` checks the files, the tests named "words:" the page.
 - The workflow publishes it as `cyprus3d`, with the token and the commit in it. The owner's token works only at that address, so Mapbox refuses the page anywhere else, on localhost too. `look.js` therefore
   opens the page's own address in a test browser and takes our files from the working folder. Do not start a server for it.
 - A source that must always be in sight names itself with `thanks` in its layer: it stands at the bottom of the map while the layer is on.
@@ -280,7 +289,8 @@ A feature draws nothing while its layer is off, moves many small things in one g
 ## Decided, and easy to change
 | Decision | Why |
 |---|---|
-| English first, then Greek and Turkish, for every place on the island | one rule for everyone |
+| English first, then Greek and Turkish, for every place on the island; in Greek the Greek name first, in Turkish the Turkish one, in Russian the English one | one rule for everyone, on both sides of the UN buffer zone |
+| A change of language loads the page again | every feature draws its words once; the view is in the address and stays |
 | Miniature look first | the owner wants the small houses |
 | No pictures from cameras | no source publishes them |
 | Mapbox's search, directions and other services are not used | each has its own price and terms |

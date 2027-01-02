@@ -295,47 +295,46 @@
     };
     let line = Promise.resolve();                   // one question at a time, in the order in which they came
     self.onmessage = e => { line = line.then(() => ask(e.data)).catch(x => ({id: e.data.id, ways: [], broken: String(x?.message || x)})).then(a => self.postMessage(a)); };
-  } else {
+  } else { const SRC = document.currentScript?.src; worded(() => {      // the words of the page: the worker has none, and the address of this file is known only now
     /* ==================== the page ==================== */
-    const bus = LAYERS.buses, HERE = document.currentScript?.src || new URL('3d/journey.js', location.href.split('#')[0]).href, phone = () => matchMedia('(max-width:720px)').matches;
-    const CREDIT = 'Bus timetables: <a href="https://www.traffic4cyprus.org.cy/en/dataset/publictransportstatic" target="_blank" rel="noopener">Ministry of Transport, Communications and Works, through CyNAP</a>, CC BY 4.0';
-    const WHERE = {from: 'start', to: 'end'}, ISLAND = [32.1, 34.4, 34.7, 35.8];      // where the operators have stops: the box of the collector
+    const bus = LAYERS.buses, HERE = SRC || new URL('3d/journey.js', location.href.split('#')[0]).href, phone = () => matchMedia('(max-width:720px)').matches;
+    const CREDIT = `${txt('credit.timetables')}: ${linked('https://www.traffic4cyprus.org.cy/en/dataset/publictransportstatic', txt('source.mtcw'))}, CC BY 4.0`;
+    const ISLAND = [32.1, 34.4, 34.7, 35.8];      // where the operators have stops: the box of the collector
     /* For the tests and for a later feature: `now` is the clock of "Leave now". `ways()` is the last answer, `rules` what the search allows. */
     const J = bus.journey = {now: () => Date.now(), ways: () => state.answer, rules: RULES};
     const state = {from: null, to: null, when: null, answer: null, open: -1, asked: 0, busy: false};      // when: a moment in milliseconds, or null for "now"
 
     /* ---------- time, in the clocks of Cyprus ---------- */
     const hm = s => new Date(s * 1000).toLocaleTimeString('en-GB', {timeZone: CYPRUS, hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
-    const day = (s, long) => new Date(s * 1000).toLocaleDateString('en-GB', {timeZone: CYPRUS, weekday: 'short', day: 'numeric', month: 'short', ...(long ? {year: 'numeric'} : {})}).replace(',', '');
-    const date = iso => new Date(iso + 'T12:00Z').toLocaleDateString('en-GB', {timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'});
-    const moment = (s, ref) => { const days = dayOf(CYPRUS, s * 1000) - dayOf(CYPRUS, ref * 1000); return (!days ? '' : days === 1 && state.when == null ? 'tomorrow ' : day(s) + ' ') + hm(s); };      // "08:05", "tomorrow 08:05", "Tue 5 Jan 08:05"
+    const day = (s, long) => new Date(s * 1000).toLocaleDateString(LOCALE, {timeZone: CYPRUS, weekday: 'short', day: 'numeric', month: 'short', ...(long ? {year: 'numeric'} : {})}).replace(',', '');
+    const date = iso => new Date(iso + 'T12:00Z').toLocaleDateString(LOCALE, {timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'});
+    const moment = (s, ref) => { const days = dayOf(CYPRUS, s * 1000) - dayOf(CYPRUS, ref * 1000); return (!days ? '' : days === 1 && state.when == null ? txt('day.tomorrow') + ' ' : day(s) + ' ') + hm(s); };      // "08:05", "tomorrow 08:05", "Tue 5 Jan 08:05"
     const stamp = ms => new Date(wall(CYPRUS, ms)).toISOString().slice(0, 16);                    // 2027-01-04T08:30, as the clocks of Cyprus show it
     const unstamp = text => { const guess = Date.parse(text + ':00Z'); if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(text) || isNaN(guess)) return null;      // and back. An hour that the clocks skip in spring is the hour after
       let ms = guess - (wall(CYPRUS, guess) - guess); return guess - (wall(CYPRUS, ms) - ms); };
-    const mins = s => { const m = Math.max(0, Math.round(s / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
-    const metres = m => m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
+    const mins = s => { const m = Math.max(0, Math.round(s / 60)); return m < 60 ? txt('unit.min', {n: m}) : m % 60 ? txt('unit.hmin', {h: Math.floor(m / 60), m: m % 60}) : txt('unit.h', {n: m / 60}); };
+    const metres = m => m < 1000 ? txt('unit.m', {n: Math.round(m / 10) * 10}) : txt('unit.km', {n: nf(m / 1000, 1)});
 
     /* ---------- the panel ---------- */
     const key = (text, onclick, more = {}) => el('button', {type: 'button', textContent: text, onclick, ...more});
     const said = el('p', {className: 'said', role: 'status'}), list = el('ol', {className: 'ways'}), brief = el('span', {className: 'brief'});
-    const grip = key('', () => pull(!box.classList.contains('down')), {className: 'grip'}), shut = key('×', () => close(), {className: 'shut', ariaLabel: 'Close the journey'});
+    const grip = key('', () => pull(!box.classList.contains('down')), {className: 'grip'}), shut = key('×', () => close(), {className: 'shut', ariaLabel: txt('journey.close')});
     const ends = Object.fromEntries(['from', 'to'].map(k => {
-      const input = el('input', {id: 'journey-' + k, type: 'text', role: 'combobox', autocomplete: 'off', spellcheck: false, enterKeyHint: 'search', placeholder: k === 'from' ? 'Where from: a place or a stop' : 'Where to: a place or a stop'});
-      const found = el('ul', {id: `journey-${k}-found`, role: 'listbox', ariaLabel: `Places for the ${WHERE[k]}`, hidden: true});
-      const onMap = key('On the map', () => pick(picking === k ? null : k), {className: 'pick'}), me = key('Where I am', () => whereIAm(k), {className: 'me'});
+      const input = el('input', {id: 'journey-' + k, type: 'text', role: 'combobox', autocomplete: 'off', spellcheck: false, enterKeyHint: 'search', placeholder: txt(`journey.${k}.hint`)});
+      const found = el('ul', {id: `journey-${k}-found`, role: 'listbox', ariaLabel: txt('journey.places.' + k), hidden: true});
+      const onMap = key(txt('journey.onmap'), () => pick(picking === k ? null : k), {className: 'pick'}), me = key(txt('journey.me'), () => whereIAm(k), {className: 'me'});
       input.setAttribute('aria-controls', found.id); input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('autocapitalize', 'off'); input.ariaExpanded = 'false'; onMap.ariaPressed = 'false';
-      onMap.ariaLabel = `Choose the ${WHERE[k]} with a click on the map`; me.ariaLabel = `Where I am, as the ${WHERE[k]}. The browser is asked now`;
-      return [k, {input, found, onMap, me, hits: [], active: 0, row: el('div', {className: 'end ' + k}, el('label', {htmlFor: input.id, textContent: k === 'from' ? 'From' : 'To'}), input, found, el('div', {className: 'how'}, onMap, me))}];
+      onMap.ariaLabel = txt('journey.onmap.' + k); me.ariaLabel = txt('journey.me.' + k);
+      return [k, {input, found, onMap, me, hits: [], active: 0, row: el('div', {className: 'end ' + k}, el('label', {htmlFor: input.id, textContent: txt('journey.' + k)}), input, found, el('div', {className: 'how'}, onMap, me))}];
     }));
-    const now = key('Leave now', () => { state.when = null; times(); find(); }), dayIn = el('input', {type: 'date', ariaLabel: 'Day of the journey'}), timeIn = el('input', {type: 'time', ariaLabel: 'Time to leave, Cyprus time'});
-    const swap = key('⇅', () => { [state.from, state.to] = [state.to, state.from]; for (const k of ['from', 'to']) ends[k].input.value = state[k]?.name || ''; find(); }, {className: 'swap', ariaLabel: 'Swap start and end'});
-    const rules = el('p', {className: 'rules'}, `By timetable, Cyprus time. A walk is the straight line times ${RULES.spread} at ${RULES.kmh} km/h: up to ${RULES.ends / 1000} km to the first stop and from the last, ${RULES.between} m between two stops. ` +
-      `Up to ${RULES.rides - 1} changes, each with ${RULES.change / 60} minutes at least. The earliest arrival comes first, a change counted as ${RULES.worth / 60} minutes. Where a bus reports by GPS and the layer Buses is on, how late it is counts. Timetables: `,
-      el('a', {href: 'https://www.traffic4cyprus.org.cy/en/dataset/publictransportstatic', target: '_blank', rel: 'noopener', textContent: 'Ministry of Transport, Communications and Works, through CyNAP'}), ', CC BY 4.0.');
-    const box = el('section', {id: 'journey', className: 'panel', hidden: true}, grip, el('h2', {textContent: 'From here to there'}), brief, shut,
-      el('div', {className: 'form'}, ends.from.row, swap, ends.to.row, el('div', {className: 'time', role: 'group', ariaLabel: 'When to leave'}, now, dayIn, timeIn)), said, list, rules);
-    box.setAttribute('aria-label', 'Journey by bus and on foot'); grip.setAttribute('aria-controls', 'journey');
-    const opener = key('Journey', () => box.hidden ? open(true) : close()), second = key('From here to there by bus', () => box.hidden ? open(true) : close(), {id: 'journey-open'});
+    const now = key(txt('journey.now'), () => { state.when = null; times(); find(); }), dayIn = el('input', {type: 'date', ariaLabel: txt('journey.day')}), timeIn = el('input', {type: 'time', ariaLabel: txt('journey.time')});
+    const swap = key('⇅', () => { [state.from, state.to] = [state.to, state.from]; for (const k of ['from', 'to']) ends[k].input.value = state[k]?.name || ''; find(); }, {className: 'swap', ariaLabel: txt('journey.swap')});
+    const rules = el('p', {className: 'rules'}, txt('journey.rules', {spread: nf(RULES.spread), kmh: nf(RULES.kmh), ends: RULES.ends / 1000, between: RULES.between, changes: RULES.rides - 1, change: RULES.change / 60, worth: RULES.worth / 60}) + ' ',
+      el('a', {href: 'https://www.traffic4cyprus.org.cy/en/dataset/publictransportstatic', target: '_blank', rel: 'noopener', textContent: txt('source.mtcw')}), ', CC BY 4.0.');
+    const box = el('section', {id: 'journey', className: 'panel', hidden: true}, grip, el('h2', {textContent: txt('journey.title')}), brief, shut,
+      el('div', {className: 'form'}, ends.from.row, swap, ends.to.row, el('div', {className: 'time', role: 'group', ariaLabel: txt('journey.when')}, now, dayIn, timeIn)), said, list, rules);
+    box.setAttribute('aria-label', txt('journey.label')); grip.setAttribute('aria-controls', 'journey');
+    const opener = key(txt('journey.open'), () => box.hidden ? open(true) : close()), second = key(txt('journey.open.long'), () => box.hidden ? open(true) : close(), {id: 'journey-open'});
     for (const b of [opener, second]) { b.setAttribute('aria-controls', 'journey'); b.ariaExpanded = 'false'; }
     $('#places').insertBefore(opener, $('#places').lastChild); ($('#search') || $('.layers')).after(second); document.body.append(box);
     document.head.append(el('style', {textContent: `
@@ -347,7 +346,7 @@
       #journey .form{display:grid;grid-template-columns:1fr 40px;gap:6px 6px;align-items:start}
       #journey .end{grid-column:1;display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center}
       #journey .end label{color:var(--dim);min-width:2.6em}
-      #journey input{min-width:0;min-height:38px;padding:0 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+      #journey input{min-width:0;min-height:38px;padding:0 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-overflow:ellipsis}
       #journey input::placeholder{color:var(--dim)}
       #journey .end ul{grid-column:1/-1;list-style:none;margin:0;padding:0}
       #journey .end li{min-height:38px;padding:4px 8px;border-radius:8px;cursor:pointer}
@@ -395,7 +394,7 @@
     new ResizeObserver(() => document.body.style.setProperty('--journey-height', (box.hidden ? 0 : box.offsetHeight) + 'px')).observe(box);
 
     const say = text => { if (said.textContent !== text) said.textContent = text; };
-    const pull = down => { box.classList.toggle('down', down); grip.ariaExpanded = String(!down); grip.ariaLabel = down ? 'Pull the journey up' : 'Pull the journey down'; };
+    const pull = down => { box.classList.toggle('down', down); grip.ariaExpanded = String(!down); grip.ariaLabel = down ? txt('journey.pull.up') : txt('journey.pull.down'); };
     { let from = null;                               // a finger on the grip drags the sheet: more than 40 pixels down puts it away, up brings it back
       grip.onpointerdown = e => { if (!phone()) return; from = e.clientY; box.classList.add('dragged'); try { grip.setPointerCapture(e.pointerId); } catch { /* a pointer that is gone already */ } };
       grip.onpointermove = e => { if (from != null) box.style.transform = `translateY(${Math.max(box.classList.contains('down') ? -40 : 0, e.clientY - from)}px)`; };
@@ -406,7 +405,7 @@
       box.hidden = false; document.body.classList.add('journeying'); pull(false); for (const b of [opener, second]) b.ariaExpanded = 'true';
       if (phone()) { $('#card').hidden = true; if (!$('#side').classList.contains('closed')) $('#fold').click(); }
       times(); put(); draw(); if (focus) (state.from ? state.to ? shut : ends.to.input : ends.from.input).focus({preventScroll: true});
-      if (state.from && state.to) find(); else { say('Choose where the journey starts and where it ends: by name, with a click on the map, or where you are.'); address(); }
+      if (state.from && state.to) find(); else { say(txt('journey.choose')); address(); }
     };
     const close = () => {
       for (const k of ['from', 'to']) {
@@ -426,7 +425,7 @@
     const lists = (k, hits) => { const e = ends[k]; e.hits = hits; e.active = 0;
       e.found.replaceChildren(...hits.map((x, i) => { const li = el('li', {id: `journey-${k}-${i}`, role: 'option', onclick: () => choose(k, {name: x.name, lon: x.lon, lat: x.lat})}, el('b', {textContent: x.name}), el('small', {textContent: x.words})); li.ariaSelected = String(!i); li.onmousedown = v => v.preventDefault(); return li; }));
       e.found.hidden = !hits.length; e.input.ariaExpanded = String(hits.length > 0); if (hits.length) e.input.setAttribute('aria-activedescendant', `journey-${k}-0`); else e.input.removeAttribute('aria-activedescendant'); };
-    const typed = text => { const m = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,; ]\s*(-?\d{1,2}(?:\.\d+)?)\s*$/.exec(text); return m && inside(+m[2], +m[1]) ? {name: `Point ${(+m[1]).toFixed(4)}, ${(+m[2]).toFixed(4)}`, lon: +m[2], lat: +m[1]} : null; };      // "35.17, 33.36": latitude first, as on a map
+    const typed = text => { const m = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,; ]\s*(-?\d{1,2}(?:\.\d+)?)\s*$/.exec(text); return m && inside(+m[2], +m[1]) ? {name: txt('journey.point', {lat: nf((+m[1]), 4), lon: nf((+m[2]), 4)}), lon: +m[2], lat: +m[1]} : null; };      // "35.17, 33.36": latitude first, as on a map
     const inside = (lon, lat) => lon >= ISLAND[0] && lon <= ISLAND[2] && lat >= ISLAND[1] && lat <= ISLAND[3];
     for (const k of ['from', 'to']) { const e = ends[k]; let turn = 0;
       const look = async () => { const mine = ++turn, text = e.input.value; if (!text.trim() || typeof SEARCH === 'undefined' || !SEARCH.find) return lists(k, []);
@@ -440,24 +439,24 @@
     }
     let picking = null;
     const pick = k => { picking = k; $('#map').classList.toggle('picking', !!k); for (const x of ['from', 'to']) ends[x].onMap.ariaPressed = String(x === k);
-      if (k) { say(`Click the map where the journey ${k === 'from' ? 'starts' : 'ends'}. Escape lets go.`); if (phone()) pull(true); } };
+      if (k) { say(txt('journey.click.' + k)); if (phone()) pull(true); } };
     $('#map').addEventListener('click', e => {       // before the map's own click: while a place is chosen, a click opens no card
       if (!picking || !map || e.target !== map.getCanvas()) return;
       e.stopPropagation(); const r = e.target.getBoundingClientRect(), p = map.unproject([e.clientX - r.left, e.clientY - r.top]), k = picking;
       pick(null); if (phone()) pull(false);
-      if (!inside(p.lng, p.lat)) return say('That place is outside the island. Click the map again after "On the map".');
-      choose(k, {name: `Point ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`, lon: +p.lng.toFixed(5), lat: +p.lat.toFixed(5)});
+      if (!inside(p.lng, p.lat)) return say(txt('journey.outside'));
+      choose(k, {name: txt('journey.point', {lat: nf(p.lat, 4), lon: nf(p.lng, 4)}), lon: +p.lng.toFixed(5), lat: +p.lat.toFixed(5)});
     }, true);
     addEventListener('keydown', e => { if (e.key === 'Escape' && picking) { pick(null); say(''); } });
     /* The browser is asked where we are only when the button is pressed. The answer stays in this panel: it is not kept in the browser and not written into the address. */
     const whereIAm = k => {
-      if (!navigator.geolocation) return say('This browser cannot say where you are.');
-      pick(null); say('Asking the browser where you are.');
+      if (!navigator.geolocation) return say(txt('journey.me.cannot'));
+      pick(null); say(txt('journey.me.asking'));
       const request = ends[k].pending = {};
       navigator.geolocation.getCurrentPosition(p => { if (ends[k].pending !== request || box.hidden) return;
         const lon = p.coords.longitude, lat = p.coords.latitude;
-        if (!inside(lon, lat)) return say('The browser says that you are not on the island. Choose the place by name or on the map.');
-        choose(k, {name: 'Where I am', lon, lat, me: true}); }, () => { if (ends[k].pending === request && !box.hidden) say('The browser did not say where you are. Choose the place by name or on the map.'); }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000});
+        if (!inside(lon, lat)) return say(txt('journey.me.off'));
+        choose(k, {name: txt('journey.me'), lon, lat, me: true}); }, () => { if (ends[k].pending === request && !box.hidden) say(txt('journey.me.silent')); }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000});
     };
 
     /* ---------- the address keeps the journey: ?from=latitude,longitude,name&to=...&at=2027-01-04T08:30&way=1. Mapbox keeps the view behind the # and leaves this alone.
@@ -469,10 +468,10 @@
       if (u.href !== location.href) history.replaceState(history.state, '', u); };
     const fromAddress = () => { const q = new URLSearchParams(location.search); let any = false, me = false;
       for (const k of ['from', 'to']) { const v = q.get(k); if (v == null) continue; any = true; if (v === 'me') { me = true; continue; }
-        const [lat, lon, ...name] = v.split(','), p = inside(+lon, +lat) && {lon: +lon, lat: +lat, name: name.join(',').slice(0, 60) || `Point ${(+lat).toFixed(4)}, ${(+lon).toFixed(4)}`}; if (p) { state[k] = p; ends[k].input.value = p.name; } }      // a name from an address is text from outside: it only ever becomes text
+        const [lat, lon, ...name] = v.split(','), p = inside(+lon, +lat) && {lon: +lon, lat: +lat, name: name.join(',').slice(0, 60) || txt('journey.point', {lat: nf((+lat), 4), lon: nf((+lon), 4)})}; if (p) { state[k] = p; ends[k].input.value = p.name; } }      // a name from an address is text from outside: it only ever becomes text
       if (!any) return;
       state.when = unstamp(q.get('at') || ''); wanted = Math.max(0, parseInt(q.get('way')) || 0) - 1;
-      open(false); if (me) say('This journey starts or ends where its reader is. Press "Where I am" to use your own place.'); };
+      open(false); if (me) say(txt('journey.me.reader')); };
     let wanted = -1;
 
     /* ---------- asking the worker ---------- */
@@ -485,10 +484,10 @@
       }
       address(); draw();
       if (box.hidden || !state.from || !state.to) { if (!state.from || !state.to) { state.answer = null; state.open = -1; render(); } return; }
-      if (broken) return say('The search cannot run in this browser: it could not start its worker.');
+      if (broken) return say(txt('journey.worker'));
       if (state.when == null && !bus.on && bus.start) { bus.on = true; bus.start(); show(); rows(); }      // leaving now: the layer "Buses" says how late the buses are
-      try { worker ??= Object.assign(new Worker(HERE), {onmessage: e => heard(e.data), onerror: () => { broken = true; state.busy = false; say('The search cannot run in this browser: it could not start its worker.'); }}); } catch { broken = true; return find(); }
-      if (!quiet) say('Looking for ways.');
+      try { worker ??= Object.assign(new Worker(HERE), {onmessage: e => heard(e.data), onerror: () => { broken = true; state.busy = false; say(txt('journey.worker')); }}); } catch { broken = true; return find(); }
+      if (!quiet) say(txt('journey.looking'));
       state.sentFrom = state.from; state.sentTo = state.to; state.sentWhen = state.when;
       state.busy = true; state.at = Math.floor((state.when ?? J.now()) / 1000);
       worker.postMessage({id: ++state.asked, data: new URL(bus.from, location.href).href, from: [state.from.lon, state.from.lat], to: [state.to.lon, state.to.lat], at: state.at, delays: delays()});
@@ -504,44 +503,44 @@
 
     /* ---------- what was found ---------- */
     const head = a => {
-      const out = [], at = a.at, first = a.ways.find(w => !w.alone), names = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l.at(-1) : l[0];
-      if (a.lost) return 'The timetables could not be loaded. Try again in a moment.';
-      if (a.broken) return 'The search stopped with an error, and found nothing.';
-      if (a.noStop) out.push(`No bus stop within ${RULES.ends / 1000} km on foot of the ${WHERE[a.noStop]}. The published timetables have no stop north of the UN buffer zone.`);
-      else if (!first) out.push('No way by bus was found for the next seven days.');
-      else if (dayOf(CYPRUS, first.dep * 1000) > dayOf(CYPRUS, at * 1000) && first.dep - at > 3600) out.push(`Nothing goes any more ${state.when == null ? 'today' : 'on ' + day(at)}. The first way leaves ${moment(first.dep, at)}.`);
-      else out.push(`Ways after ${hm(at)}${state.when == null ? '' : ' on ' + day(at, true)}.`);
-      if (a.ways.some(w => w.legs.some(l => l.late != null))) out.push('How late the buses are that report by GPS is counted.');
-      if (a.ended?.length) out.push(`The timetable${a.ended.length > 1 ? 's' : ''} of ${names(a.ended.map(([n, d]) => `${n} (${date(d)})`))} ${a.ended.length > 1 ? 'have' : 'has'} ended.`);
-      if (a.ending?.length) out.push(`The timetable${a.ending.length > 1 ? 's' : ''} of ${names(a.ending.map(([n, d]) => `${n} (${date(d)})`))} end${a.ending.length > 1 ? '' : 's'} within these seven days.`);
-      if (a.early?.length) out.push(`Not yet: ${a.early.map(([n, d]) => `${n} from ${date(d)}`).join(', ')}.`);
-      if (a.failed?.length) out.push(`Not loaded: ${a.failed.join(', ')}. Ways with ${a.failed.length > 1 ? 'their' : 'its'} buses are missing.`);
+      const out = [], at = a.at, first = a.ways.find(w => !w.alone), names = l => new Intl.ListFormat(LOCALE, {type: 'conjunction'}).format(l);      // "A, B and C" in the page's language
+      if (a.lost) return txt('journey.lost');
+      if (a.broken) return txt('journey.broken');
+      if (a.noStop) out.push(txt('journey.nostop.' + a.noStop, {km: RULES.ends / 1000}));
+      else if (!first) out.push(txt('journey.none'));
+      else if (dayOf(CYPRUS, first.dep * 1000) > dayOf(CYPRUS, at * 1000) && first.dep - at > 3600) out.push(state.when == null ? txt('journey.nothing.today', {at: moment(first.dep, at)}) : txt('journey.nothing.day', {day: day(at), at: moment(first.dep, at)}));
+      else out.push(state.when == null ? txt('journey.after', {time: hm(at)}) : txt('journey.after.day', {time: hm(at), day: day(at, true)}));
+      if (a.ways.some(w => w.legs.some(l => l.late != null))) out.push(txt('journey.counted'));
+      if (a.ended?.length) out.push(txt('journey.ended', {n: a.ended.length, names: names(a.ended.map(([n, d]) => `${n} (${date(d)})`))}));
+      if (a.ending?.length) out.push(txt('journey.ending', {n: a.ending.length, names: names(a.ending.map(([n, d]) => `${n} (${date(d)})`))}));
+      if (a.early?.length) out.push(txt('journey.early', {list: a.early.map(([n, d]) => txt('journey.early.one', {name: n, date: date(d)})).join(', ')}));
+      if (a.failed?.length) out.push(txt('journey.failed', {n: a.failed.length, names: a.failed.join(', ')}));
       return out.join(' ');
     };
-    const late = s => { const m = Math.round(Math.abs(s) / 60); return Math.abs(s) <= 60 ? 'on time' : `about ${m} minute${m === 1 ? '' : 's'} ${s < 0 ? 'early' : 'late'}`; };
+    const late = s => { const m = Math.round(Math.abs(s) / 60); return Math.abs(s) <= 60 ? txt('bus.ontime') : txt(s < 0 ? 'bus.early' : 'bus.late', {n: m}); };
     const onRoad = w => { const l = w.legs.find(l => !l.walk), t = bus.now() / 1000; return l && t >= l.start + (l.late || 0) && t <= l.ends ? l : null; };
     const render = () => {
       const a = state.answer;
-      brief.textContent = [state.from?.name || 'From', state.to?.name || 'To'].join(' → ') + (a?.ways.length ? ` · ${a.ways.length} way${a.ways.length > 1 ? 's' : ''}` : '');
-      if (!a) { list.replaceChildren(); if (!state.busy && !picking) say(state.from || state.to ? `Choose where the journey ${state.from ? 'ends' : 'starts'}.` : 'Choose where the journey starts and where it ends: by name, with a click on the map, or where you are.'); return; }
+      brief.textContent = [state.from?.name || txt('journey.from'), state.to?.name || txt('journey.to')].join(' → ') + (a?.ways.length ? ' · ' + txt('journey.ways', {n: a.ways.length}) : '');
+      if (!a) { list.replaceChildren(); if (!state.busy && !picking) say(txt(state.from ? 'journey.choose.to' : state.to ? 'journey.choose.from' : 'journey.choose')); return; }
       const held = [...list.querySelectorAll('.way')].indexOf(document.activeElement);
       say(head(a));
       list.replaceChildren(...a.ways.map((w, n) => {
         const rides = w.legs.filter(l => !l.walk), shown = n === state.open;      // a way leaves in the minute that has begun and is there in the minute that ends: never a minute too good
         const b = el('button', {type: 'button', className: 'way', onclick: () => { state.open = shown ? -1 : n; render(); draw(!shown); address(); }},
           el('b', {textContent: `${moment(Math.floor(w.dep / 60) * 60, a.at)} → ${moment(Math.ceil(w.arr / 60) * 60, w.dep)}`}), ' ', el('i', {textContent: mins(w.arr - w.dep)}),
-          el('small', {textContent: w.alone ? `On foot all the way, ${metres(w.legs[0].metres)}` : [w.changes ? `${w.changes} change${w.changes > 1 ? 's' : ''}` : 'no change', `${mins(w.foot)} on foot`, `Line ${rides.map(l => l.line).join(', ')}`].join(' · ')}));
+          el('small', {textContent: w.alone ? txt('journey.alone', {metres: metres(w.legs[0].metres)}) : [w.changes ? txt('journey.changes', {n: w.changes}) : txt('journey.nochange'), txt('journey.foot', {time: mins(w.foot)}), txt('bus.line', {line: rides.map(l => l.line).join(', ')})].join(' · ')}));
         b.ariaExpanded = String(shown);
         if (!shown) return el('li', {}, b);
         const where = (p, last) => p.name || (last ? state.to.name : state.from.name), road = onRoad(w);
         const steps = w.legs.flatMap((l, i) => {
-          if (l.walk) return l.metres < 15 ? [] : [el('li', {}, el('time', {textContent: hm(l.dep)}), el('u'), el('span', {textContent: `Walk ${mins(l.arr - l.dep)}, ${metres(l.metres)}, to ${where(l.b, true)}`}))];
+          if (l.walk) return l.metres < 15 ? [] : [el('li', {}, el('time', {textContent: hm(l.dep)}), el('u'), el('span', {textContent: txt('journey.walk', {time: mins(l.arr - l.dep), metres: metres(l.metres), to: where(l.b, true)})}))];
           const swatch = el('u', {className: 'line'}); if (l.colour) swatch.style.background = l.colour;
-          return [el('li', {}, el('time', {textContent: hm(l.dep)}), swatch, el('span', {}, `Line ${l.line} to ${l.to} · ${l.by}`,
-            el('small', {textContent: `from ${l.a.name}, ${l.stops} stop${l.stops > 1 ? 's' : ''}, at ${l.b.name} ${hm(l.arr)}` + (l.late != null ? ` · by GPS, ${late(l.late)}` : '')})))];
+          return [el('li', {}, el('time', {textContent: hm(l.dep)}), swatch, el('span', {}, `${txt('bus.line.to', {line: l.line, to: l.to})} · ${l.by}`,
+            el('small', {textContent: txt('journey.leg', {from: l.a.name, n: l.stops, to: l.b.name, time: hm(l.arr)}) + (l.late != null ? ' · ' + txt('journey.gps', {late: late(l.late)}) : '')})))];
         });
-        steps.push(el('li', {}, el('time', {textContent: hm(Math.ceil(w.arr / 60) * 60)}), el('u'), el('span', {textContent: `At ${state.to.name}`})));
-        return el('li', {}, b, el('ol', {className: 'legs'}, ...steps), ...(road ? [key('Ride along', () => rideWith(road), {className: 'go'})] : []));
+        steps.push(el('li', {}, el('time', {textContent: hm(Math.ceil(w.arr / 60) * 60)}), el('u'), el('span', {textContent: txt('journey.at', {name: state.to.name})})));
+        return el('li', {}, b, el('ol', {className: 'legs'}, ...steps), ...(road ? [key(txt('ride.label'), () => rideWith(road), {className: 'go'})] : []));
       }));
       if (held >= 0) list.querySelectorAll('.way')[held]?.focus({preventScroll: true});
     };
@@ -567,7 +566,7 @@
     const draw = fit => {
       if (!map || !ready || !map.getSource('journey')) return;
       const w = !box.hidden && state.answer?.ways[state.open], lines = [], spots = [];
-      if (!box.hidden) for (const k of ['from', 'to']) if (state[k]) spots.push(feature('Point', [state[k].lon, state[k].lat], {name: k === 'from' ? 'From' : 'To', end: true}));
+      if (!box.hidden) for (const k of ['from', 'to']) if (state[k]) spots.push(feature('Point', [state[k].lon, state[k].lat], {name: txt('journey.' + k), end: true}));
       for (const l of w ? w.legs : []) {
         if (l.walk) { if (l.metres >= 15) lines.push(feature('LineString', [[l.a.lon, l.a.lat], [l.b.lon, l.b.lat]], {kind: 'walk'})); continue; }
         lines.push(feature('LineString', l.road, {kind: 'bus', c: l.colour || '#d9c9a8'}));
@@ -603,8 +602,8 @@
         if (bus.lost || op) break;
         await new Promise(r => setTimeout(r, 250));
       }
-      say('The bus of this way is not on the road any more.');
+      say(txt('journey.gone'));
     };
     fromAddress();
-  }
+  }); }
 }

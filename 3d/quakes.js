@@ -6,17 +6,17 @@
    This is a record of what was measured, often revised later. It is no warning service and gives no advice: the row and every card say so.
    Asked when the layer is switched on, then at most once an hour, never while the tab is hidden. An empty answer has no body at all (HTTP 204).
    For a test or the console: LAYERS.quakes.stems() gives each line as it is drawn: {id, top: [x, y], bottom: [x, y]} in pixels. */
-{
+worded(() => {
   const DAYS = 30, HOUR = 36e5, COLOUR = '#ff9d5c';
   const ASK = 'https://www.seismicportal.eu/fdsnws/event/1/query?format=json&minlat=33.8&maxlat=36.2&minlon=31&maxlon=35.5&limit=500&start=';
   const WHO = {EMSC: 'European-Mediterranean Seismological Centre (EMSC)', GSD: 'Geological Survey Department, Cyprus (GSD)', KOERI: 'Kandilli Observatory and Earthquake Research Institute, Istanbul (KOERI)',
     AFAD: 'Disaster and Emergency Management Authority, Türkiye (AFAD)', NOA: 'National Observatory of Athens (NOA)', GII: 'Geophysical Institute of Israel (GII)', GFZ: 'GFZ Helmholtz Centre for Geosciences, Potsdam (GFZ)'};
-  const KIND = {ml: 'ML, local magnitude', mw: 'Mw, moment magnitude', mb: 'mb, body-wave magnitude', md: 'Md, duration magnitude', ms: 'Ms, surface-wave magnitude'};
-  const NOT = 'not a warning service';
+  const KIND = Object.fromEntries(['ml', 'mw', 'mb', 'md', 'ms'].map(k => [k, txt('quake.kind.' + k)]));      // WHO above are the institutes' own names, and stay as they are
+  const NOT = txt('quake.not');
   let on = false;
-  const L = LAYERS.quakes = {name: 'Earthquakes', get on() { return on; }, set on(v) { on = !!v; sync(); }, ids: ['quakes', 'quakes-dot'], colour: COLOUR, items: [], asked: 0, failed: 0,
-    thanks: a => ['Earthquakes: ', a('https://www.seismicportal.eu/', 'EMSC-CSEM SeismicPortal')],
-    get note() { return this.asked ? `last ${DAYS} days, asked ${ago(this.asked)}${this.failed ? '; the EMSC did not answer ' + ago(this.failed) : ''} · ${NOT}` : this.failed ? `the EMSC does not answer · ${NOT}` : `the last ${DAYS} days · ${NOT}`; },
+  const L = LAYERS.quakes = {name: txt('layer.quakes'), get on() { return on; }, set on(v) { on = !!v; sync(); }, ids: ['quakes', 'quakes-dot'], colour: COLOUR, items: [], asked: 0, failed: 0,
+    thanks: a => [txt('layer.quakes') + ': ', a('https://www.seismicportal.eu/', 'EMSC-CSEM SeismicPortal')],
+    get note() { return (this.asked ? txt('quake.note', {n: DAYS, ago: ago(this.asked)}) + (this.failed ? '; ' + txt('quake.note.failed', {ago: ago(this.failed)}) : '') : this.failed ? txt('quake.note.down') : txt('quake.note.idle', {n: DAYS})) + ' · ' + NOT; },
     start() { turn(); }};
   const number = x => typeof x === 'number' && Number.isFinite(x);
   const ask = async () => {
@@ -37,11 +37,11 @@
   const pale = t => Math.max(.25, 1 - .75 * (Date.now() - t) / (DAYS * 864e5));
   SOURCES.quakes = [() => { L.count = L.asked ? L.items.length : ''; return [collection(L.items.map((q, i) => feature('Point', [q.lon, q.lat], {i, r: wide(q.mag), pale: pale(q.at)})))]; }, 'quakes'];
 
-  const days = t => { const d = (Date.now() - t) / 864e5; return d < 1 ? ago(t) : `${Math.round(d)} day${Math.round(d) === 1 ? '' : 's'} ago`; };
-  CARDS.quakes = q => card(`Magnitude ${q.mag.toFixed(1)}`, `Earthquake${q.region ? ', ' + String(q.region).toLowerCase().replace(/(^|[\s-])\S/g, c => c.toUpperCase()) : ''}`, [
-    ['When', `${utc(q.at)}, ${days(q.at)}`], ['Depth', q.depth == null ? 'not given' : `${q.depth < 10 ? q.depth.toFixed(1) : Math.round(q.depth)} km under the ground`], ['Magnitude', `${q.mag.toFixed(1)}${q.kind ? ` (${KIND[q.kind] || q.kind})` : ''}`],
-    ['Measured by', WHO[q.auth] || q.auth || 'not named'], ['Place', `${q.lat.toFixed(2)}° N, ${q.lon.toFixed(2)}° E`], ['Last revised', Number.isFinite(q.revised) ? utc(q.revised) : null], ['Collected by', 'EMSC-CSEM SeismicPortal, CC BY 4.0'], ['Asked', L.asked ? ago(L.asked) : null]],
-    'A record of what was measured. Place, depth and magnitude are often revised later. This page is not a warning service and gives no advice.');
+  const days = t => { const d = (Date.now() - t) / 864e5; return d < 1 ? ago(t) : txt('day.ago', {n: Math.round(d)}); };
+  CARDS.quakes = q => card(txt('quake.title', {mag: nf(q.mag, 1)}), `${txt('kind.quake')}${q.region ? ', ' + String(q.region).toLowerCase().replace(/(^|[\s-])\S/g, c => c.toUpperCase()) : ''}`, [
+    [txt('fact.when'), `${utc(q.at)}, ${days(q.at)}`], [txt('fact.depth'), q.depth == null ? txt('quake.notgiven') : txt('quake.depth', {km: q.depth < 10 ? nf(q.depth, 1) : Math.round(q.depth)})], [txt('fact.magnitude'), `${nf(q.mag, 1)}${q.kind ? ` (${KIND[q.kind] || q.kind})` : ''}`],
+    [txt('fact.measuredby'), WHO[q.auth] || q.auth || txt('quake.notnamed')], [txt('fact.place'), txt('coords', {lat: nf(q.lat, 2), lon: nf(q.lon, 2)})], [txt('fact.revised'), Number.isFinite(q.revised) ? utc(q.revised) : null], [txt('fact.collectedby'), 'EMSC-CSEM SeismicPortal, CC BY 4.0'], [txt('fact.asked'), L.asked ? ago(L.asked) : null]],
+    txt('quake.text'));
 
   /* ---------- the depth, seen from the side ---------- */
   const sheet = el('canvas', {id: 'quake-depths', ariaHidden: 'true'}), pen = sheet.getContext('2d');
@@ -90,4 +90,4 @@
     sync();      // 'quakes-depth' is not among `ids`: the map cannot be asked what lies under the mouse there. It is on the map only while the layer is on
   });
   rows();
-}
+});

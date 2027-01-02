@@ -9,13 +9,13 @@
      the island once more as pictures and looks at how opaque they are; a faint echo (ECHO) counts as none. With reduced motion nothing falls.
    - An older picture is shown with its age and without drops. After three hours it is not shown at all: old rain is not rain.
    For a test or the console: LAYERS.radar.frames() lists the pictures, .show(k) shows one, .shown() says which, .play(). */
-{
+worded(() => {
   const LIST = 'https://api.rainviewer.com/public/weather-maps.json', EVERY = 10 * 60000, FRESH = 30 * 60000, GONE = 3 * 36e5, ZOOM = 7, STEP = 600, SOFT = .72, ECHO = 48, NEAR = 2;      // ECHO: opacity of a pixel from 0 to 255; NEAR: pixels round the middle of the map
   const COLOUR = '#6fb7ff', PEN = {willReadFrequently: true};
   let on = false, frames = [], k = -1, playing = false, timer = 0, failed = 0, asked = 0, empty = false, newest = 0;
   const read = new Map();                          // the time of a picture -> where it has an echo, once its tiles are read
   const added = new Set();                         // the pictures that the map has as layers
-  const L = LAYERS.radar = {name: 'Rain radar', ids: [], colour: COLOUR, items: [], count: '', thanks: a => ['Radar: ', a('https://www.rainviewer.com/', 'RainViewer')],
+  const L = LAYERS.radar = {name: txt('layer.radar'), ids: [], colour: COLOUR, items: [], count: '', thanks: a => [txt('credit.radar') + ': ', a('https://www.rainviewer.com/', 'RainViewer')],
     get on() { return on; }, set on(v) { on = !!v; changed(); }};
   const clock = t => new Date(t).toLocaleTimeString('en-GB', {timeZone: 'Asia/Nicosia', hour: '2-digit', minute: '2-digit'});
   const tx = lon => (lon + 180) / 360 * 2 ** ZOOM, ty = lat => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * 2 ** ZOOM;
@@ -63,8 +63,8 @@
 
   /* ---------- the line above the places ---------- */
   const key = (text, onclick, more) => el('button', {type: 'button', textContent: text, onclick, ...more});
-  const player = key('▶', () => playing ? stop() : play(), {className: 'play'}), input = el('input', {type: 'range', min: 0, max: 12, step: 1, value: 12, ariaLabel: 'Radar picture, from two hours ago to the newest'}), said = el('output');
-  const bar = el('section', {id: 'radar', className: 'panel', ariaLabel: 'Rain radar of the last two hours', hidden: true}, player, input, said, el('a', {href: 'https://www.rainviewer.com/', target: '_blank', rel: 'noopener', textContent: 'RainViewer'}));
+  const player = key('▶', () => playing ? stop() : play(), {className: 'play'}), input = el('input', {type: 'range', min: 0, max: 12, step: 1, value: 12, ariaLabel: txt('radar.slider')}), said = el('output');
+  const bar = el('section', {id: 'radar', className: 'panel', ariaLabel: txt('radar.label'), hidden: true}, player, input, said, el('a', {href: 'https://www.rainviewer.com/', target: '_blank', rel: 'noopener', textContent: 'RainViewer'}));
   $('#places').before(bar);
   new ResizeObserver(() => document.body.style.setProperty('--radar-height', (bar.offsetHeight ? bar.offsetHeight + 6 : 0) + 'px')).observe(bar);      // for what ends above the dock: see --raised in the page
   document.head.append(el('style', {textContent: `
@@ -79,15 +79,14 @@
     @media (max-width:720px){ #radar a{display:none} #side:not(.closed)~#dock #radar,#side.finding~#dock #radar{display:none} }`}));
   const words = () => {
     const f = frames[k], old = Date.now() - newest;
-    Object.assign(L, {at: null, note: !asked && !failed ? on ? 'loading' : 'the last two hours' : !frames.length ? empty ? 'RainViewer has no picture now' : undefined
-      : old >= GONE ? `not shown: the newest picture is of ${dayOf(newest)}` : old > FRESH ? `picture of ${clock(newest)}, ${ago(newest)}: too old for rain drops`
-      : failed ? `picture of ${clock(newest)}, ${ago(newest)}; RainViewer did not answer ${ago(failed)}` : `picture of ${clock(newest)}, ${ago(newest)}`});
+    Object.assign(L, {at: null, note: !asked && !failed ? on ? txt('row.loading') : txt('radar.note.idle') : !frames.length ? empty ? txt('radar.note.empty') : undefined
+      : old >= GONE ? txt('radar.note.gone', {day: dayOf(newest)}) : txt('radar.note.picture', {at: clock(newest), ago: ago(newest)}) + (old > FRESH ? ': ' + txt('radar.note.old') : failed ? '; ' + txt('radar.note.failed', {ago: ago(failed)}) : '')});
     const can = on && usable() && f;
     bar.hidden = !can; if (!can) return;
     input.max = frames.length - 1; input.value = k; input.disabled = player.disabled = frames.length < 2;
-    input.setAttribute('aria-valuetext', `Picture of ${clock(f.time)}, ${ago(f.time)}`);
+    input.setAttribute('aria-valuetext', txt('radar.picture', {at: clock(f.time), ago: ago(f.time)}));
     said.textContent = `${clock(f.time)} · ${ago(f.time)}`;
-    player.textContent = playing ? '❚❚' : '▶'; player.ariaLabel = playing ? 'Pause' : 'Play the last two hours';
+    player.textContent = playing ? '❚❚' : '▶'; player.ariaLabel = txt(playing ? 'tour.pause' : 'radar.play');
   };
   /* ---------- the pictures on the map ---------- */
   const put = (f, add) => {
@@ -127,4 +126,4 @@
   Object.defineProperty(L, 'playing', {get: () => playing});
   EXTRAS.push(add => { added.clear(); draw(add); });       // a new look has no layers of ours: the pictures that are wanted come back
   rows();
-}
+});
