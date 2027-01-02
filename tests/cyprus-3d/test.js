@@ -2980,6 +2980,65 @@ const TV_SMALL = {'3d/landmarks.json': LANDMARKS, '3d/tv.json': {...TV_LINE, har
   villages: [{n: {tr: 'Tepeköy'}, c: [33.5, 35.3], high: 420}, {n: {en: 'Hill Village', el: 'Ορεινό'}, c: [32.9, 34.9], high: 900}], coast: []}};
 const PANELS = ['#side', '#top', '#places', '#map .mapboxgl-ctrl-top-right'];
 
+T('tv: review: a new dashboard with previous aircraft and old rain is not live', {calm: true, noShips: true}, async page => {
+  await page.evaluate(() => {
+    live.generated = new Date().toISOString();
+    live.sources = [{ok: false, note: "failed; showing previous run's 3 aircraft"}];
+    LAYERS.weather.items = [{name: 'Βροχή', lon: 33, lat: 35, own: false, now: {rain: 1, at: Date.now() - 86400000}}];
+  });
+  await tvOn(page, 25); const shots = await tvShots(page, 5);
+  assert(shots.length >= 5);
+  assert.deepEqual(shots.filter(s => ['rain', 'plane'].includes(s.kind)).map(s => s.kind), []);
+});
+T('tv: review: a stalled places request does not block the wall screen', {noLive: true, noShips: true, url: 'http://page.test/cyprus-3d.html?tv',
+  watch: page => page.route('**/3d/tv.json', () => {})}, async page => {
+  await tvShot(page); assert.equal(await page.evaluate(() => TV.shots()[0].kind), 'landmark');
+});
+T('tv: review: yesterday’s dashboard and a stalled AIS feed cannot supply fresh ships', {calm: true}, async page => {
+  await page.evaluate(() => {
+    const v = ships[0];
+    LAYERS.ships.at = Date.now() - 16 * 60000;
+    LAYERS.ships.items = [{...v, age: 1}, {...v, age: NaN}];
+    live.generated = new Date(Date.now() - 86400000).toISOString();
+    LAYERS.aircraft.on = false;
+  });
+  await tvOn(page, 4); await tvShot(page);
+  assert.notEqual(await page.evaluate(() => TV.shots()[0].kind), 'ship');
+  await page.evaluate(() => {
+    ships = null; live.vessels[0].age_min = 1; live.vessels[0].sog = 8; refresh('ships');
+  });
+  for (let i = 2; i <= 3; i++) { await page.keyboard.press('ArrowRight'); await tvShot(page, i); }
+  assert(!await page.evaluate(() => TV.shots().some(s => s.kind === 'ship')));
+});
+T('tv: review: a held shot stops moving offline, without waiting for Space again', {noShips: true, noLive: true}, async page => {
+  await tvOn(page, 2); await tvShot(page); await page.keyboard.press('Space');
+  await page.evaluate(() => Object.defineProperty(navigator, 'onLine', {value: false}));
+  await page.waitForFunction(() => TV.now().lost, null, {timeout: 4000});
+  assert.equal(await page.evaluate(() => map.isMoving()), false);
+  assert.equal(await page.evaluate(() => TV.now().held), true);
+});
+T('tv: review: the first village keeps its height credit on a 320px satellite screen, even with a huge name', {
+  size: {width: 320, height: 568}, touch: true, calm: true, noShips: true, noLive: true,
+  files: {'3d/landmarks.json': [], '3d/tv.json': {...TV_LINE, villages: [{c: [33.5, 35.3], n: {tr: 'Tepeköy <b>Κύπρος</b> ' + 'İ'.repeat(5000)}, high: 420}]}}
+}, async page => {
+  await page.evaluate(() => look('satellite')); await page.waitForFunction(() => ready && map.getLayer('ride-3d'));
+  await tvOn(page, 3); await tvShot(page);
+  assert.match(await page.textContent('#tv-line span'), /Tepeköy <b>Κύπρος<\/b>/);
+  assert.equal(await page.locator('#tv-line b').count(), 0);
+  assert(await page.evaluate(() => document.querySelector('#credit').getBoundingClientRect().top > 0 && document.querySelector('#tv-line').offsetHeight < innerHeight / 2));
+  assert.match(await page.innerText('#tv-line small'), /Copernicus.*Open-Meteo/);
+  await page.touchscreen.tap(100, 140); assert.equal(await page.evaluate(() => TV.on), false);
+});
+T('tv: review: holding T down is one press, not a succession of starts and stops', {}, async page => {
+  await page.keyboard.down('t'); await page.keyboard.down('t'); await page.keyboard.up('t');
+  assert.equal(await page.evaluate(() => TV.on), true);
+});
+T('tv: review: starting during the first second of forecast play keeps TV at Now', weatherOf(), async page => {
+  await sliderOpen(page);
+  await page.evaluate(() => { document.querySelector('#forecast .play').click(); TV.start(); });
+  assert.equal(await page.getAttribute('#forecast .play', 'aria-label'), 'Play the next 24 hours');
+});
+
 T('tv: T starts it: the panels go, one line says what is on, Mapbox\'s mark and every credit stay; T again ends it and gives back the light, the layers and the panels; and twice more', {files: BUSES}, async page => {
   await page.locator('#light button', {hasText: 'Dusk'}).click(); await page.evaluate(() => CARDS.ships(LAYERS.ships.items[0]));
   for (const q of PANELS) assert.equal(await tvThere(page, q), true, q + ' is there before');

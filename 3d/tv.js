@@ -41,6 +41,7 @@ const TV = {on: false, speed: 1, random: Math.random};
   $('#places').insertBefore(button, $('#places').lastChild); $('#dock').append(line);
   document.head.append(el('style', {textContent: `
     #tv-line{margin:0;padding:5px 14px;max-width:min(920px,calc(100vw - 24px));font-size:clamp(14px,1.05vw,22px);line-height:1.35;text-align:center;overflow-wrap:anywhere;background:var(--panel);border-radius:9px;pointer-events:auto}
+    #tv-line span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
     #tv-line small{display:block;color:var(--dim);font-size:.82em}
     #tv-line small:empty{display:none}
     #tv-dark{position:absolute;inset:0;z-index:1;background:#05090e;opacity:0;pointer-events:none;transition:opacity linear}      /* under Mapbox's mark and credits, which are 2 */
@@ -87,6 +88,13 @@ const TV = {on: false, speed: 1, random: Math.random};
 
   /* ---------- what could be shown now: a list for each kind of shot ---------- */
   const around = v => v.lon > ISLAND[0] && v.lon < ISLAND[2] && v.lat > ISLAND[1] && v.lat < ISLAND[3];
+  const recent = (at, minutes) => { const age = Date.now() - at; return age >= 0 && age < minutes * 60000; };
+  // The ship's age is relative to the feed, not the time this shot starts. Keep its report time even across a refresh.
+  const reported = v => (ships ? fleet.at : Date.parse(live?.generated)) - v.age * 60000;
+  // The collector can carry aircraft over from a previous run without their original timestamps.
+  const currentPlane = f => f.src === 'AirNav Radar'
+    ? !live?.sources?.some(s => s.name === 'AirNav Radar (area)' && /showing cached|at the last call/.test(s.note))
+    : !live?.sources?.some(s => /showing previous run's \d+ aircraft/.test(s.note));
   const any = list => list[Math.floor(TV.random() * list.length) % list.length];
   const still = (lon, lat, zoom, tilt, way) => ({c: [lon, lat], view: [zoom, tilt, ((way || 0) + 540) % 360 - 180]});
   const POOLS = {
@@ -97,17 +105,20 @@ const TV = {on: false, speed: 1, random: Math.random};
         start() { RIDE.bus(b); RIDE.view(any(['behind', 'behind', 'front'])); }, still() { const [lon, lat, way] = bus.where(b, bus.now()) || [b.lon, b.lat, b.way]; return still(lon, lat, 16.6, 62, way); },
         says() { const n = bus.next(b, bus.now()); return `Line ${n?.line ?? ''}${n?.to ? ' to ' + n.to : ''} · ${b.gps ? 'where its GPS put it about a minute ago' : 'where the timetable puts it now, not GPS'}`; }}));
     },
-    ship: () => !fleet.on ? [] : (fleet.items || []).filter(v => v.sog > 3 && around(v) && !(v.age > 15)).map(v => ({key: 'ship:' + (v.mmsi ?? v.name), kind: 'ship', live: true, at: [v.lon, v.lat],
+    ship: () => !fleet.on ? [] : (fleet.items || []).filter(v => Number.isFinite(v.sog) && v.sog > 3 && around(v) && Number.isFinite(v.age) && recent(reported(v), 15)).map(item => {
+      const at = reported(item), v = {...item, get age() { return (Date.now() - at) / 60000; }};
+      return {key: 'ship:' + (v.mmsi ?? v.name), kind: 'ship', live: true, at: [v.lon, v.lat],
       start() { RIDE.ship(v); RIDE.view(any(['behind', 'above'])); }, still: () => still(v.lon, v.lat, 14.8, 58, v.heading ?? v.cog),
-      says: () => `${(v.name || 'Unnamed ship').replaceAll('_', ' ')} · ${v.sog.toFixed(1)} knots, where it reported to be ${v.age != null ? ago(Date.now() - v.age * 60000) : 'last'}`})),
-    plane: () => !air.on ? [] : (air.items || []).filter(f => !f.mil && around(f) && RIDE.can.plane(f)).map(f => ({key: 'plane:' + f.hex, kind: 'plane', live: true, at: [f.lon, f.lat],      // no military aircraft: the TV view picks by itself, and it does not pick those
+      says: () => `${(v.name || 'Unnamed ship').replaceAll('_', ' ')} · ${v.sog.toFixed(1)} knots, where it reported to be ${ago(at)}`};
+    }),
+    plane: () => !air.on ? [] : (air.items || []).filter(f => !f.mil && around(f) && RIDE.can.plane(f) && currentPlane(f)).map(f => ({key: 'plane:' + f.hex, kind: 'plane', live: true, at: [f.lon, f.lat],      // no military aircraft: the TV view picks by itself, and it does not pick those
       start() { RIDE.plane(f); }, still: () => still(f.lon, f.lat, 11.6, 40, f.trk),
       says: () => `${f.callsign || f.reg || f.hex} · ${Math.round((num(f.alt) ?? 0) * .3048).toLocaleString('en')} m high, where it reported to be ${ago(Date.parse(live.generated))}`})),
     landmark: () => !L.on ? [] : L.items.map(l => l.tv ??= {key: 'landmark:' + l.id, kind: 'landmark', name: l.name, at: l.c, stop: {c: l.c, view: l.view}, says: () => l.name}),
     harbour: () => data?.harbour || [],
     village: () => data?.village || [],
     town: () => towns,
-    rain: () => !LAYERS.weather.on ? [] : (LAYERS.weather.items || []).filter(s => s.now?.rain > .1).map(s => ({key: 'rain:' + s.name, kind: 'rain', name: s.name, at: [s.lon, s.lat], stop: still(s.lon, s.lat, ...VIEW.rain, turned(s.name)),
+    rain: () => !LAYERS.weather.on ? [] : (LAYERS.weather.items || []).filter(s => s.now?.rain > .1 && recent(s.own ? Date.parse(s.at) : s.now.at, 90)).map(s => ({key: 'rain:' + s.name, kind: 'rain', name: s.name, at: [s.lon, s.lat], stop: still(s.lon, s.lat, ...VIEW.rain, turned(s.name)),
       says: () => `Rain at ${s.name} · ` + (s.own ? `${s.now.rain} mm in the last 10 minutes, measured ${ago(Date.parse(s.at))}` : `${s.now.rain} mm, a weather model's value for ${utc(s.now.at)}`)})),
     sunset() {                                    // from 10 degrees above the horizon to 3 below, while it goes down: a coast from which the sea is open that way
       const t = clock(), s = sun(t);
@@ -151,7 +162,7 @@ const TV = {on: false, speed: 1, random: Math.random};
     if (lost) text += navigator.onLine === false ? ' · no connection: this picture stays' : ' · the next picture did not load: this one stays';
     else if (held) text += ' · held';
     if (words.textContent !== text) words.textContent = text;
-    const small = hinting ? HINT : s?.ok && s.credit || '';       // under the line: how to leave, in the first seconds; then a credit that must be in sight with its shot
+    const small = s?.credit || (hinting ? HINT : '');
     if (hint.textContent !== small) hint.textContent = small;
   };
 
@@ -213,7 +224,7 @@ const TV = {on: false, speed: 1, random: Math.random};
       const t = clock();
       if (held || document.hidden) until += t - last;
       last = t;
-      if (t >= until || (cur?.riding && !held && !RIDE.who())) break;
+      if ((!lost && navigator.onLine === false) || t >= until || (cur?.riding && !held && !RIDE.who())) break;
       if (t - told >= 5000) { told = t; say(); }       // a ride's words change (the speed, the next stop)
     }
   };
@@ -270,7 +281,7 @@ const TV = {on: false, speed: 1, random: Math.random};
     base = Date.now(); from0 = performance.now();
     before = {light: chosenLight, buses: bus.on};
     stopTour(); go(-1); $('#card').hidden = true;
-    if (LAYERS.weather.forecast?.hour) LAYERS.weather.forecast.set(0);       // the slider of the next 24 hours goes back to now: this is what is there now
+    if (LAYERS.weather.forecast?.open) LAYERS.weather.forecast.set(0);       // stop playback even before the first hour advances
     if (chosenLight !== 'now') light('now');
     if (!bus.on) { bus.on = true; bus.start(); show(); rows(); }
     cur = good = null; held = lost = false; jump = 0; at = past.length - 1; failed.clear();
@@ -299,6 +310,7 @@ const TV = {on: false, speed: 1, random: Math.random};
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || $('#ask').open || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
     const k = e.key;
+    if (e.repeat && (k === 't' || k === 'T' || (TV.on && k === ' '))) { e.preventDefault(); return; }
     if (!TV.on) { if ((k === 't' || k === 'T') && start()) e.preventDefault(); return; }
     if (k === 't' || k === 'T' || k === 'Escape') end(false);
     else if (k === 'ArrowRight' || k === 'ArrowLeft') { jump = k === 'ArrowRight' ? 1 : -1; held = false; say(); }
