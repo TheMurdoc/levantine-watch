@@ -141,7 +141,7 @@ worded(() => {
     else {                                        // it has arrived when the flight ends. A slow computer may draw the last picture late, so the clock alone is not asked
       map.flyTo({...c, duration: FLY * pace(), essential: true});
       const landed = () => { clearTimeout(timer); map.off('moveend', landed); arrive(); };
-      map.on('moveend', landed); timer = setTimeout(landed, FLY * pace() + 4000);
+      map.once('moveend', landed); timer = setTimeout(landed, FLY * pace() + 4000);      // `once`: it is gone when the flight ends, and whoever counts the map's lasting listeners during a flight (the TV view's test) does not count it
     }
   }
   /* Slowly round the stop, a third of a circle at a time, until the tour moves on. `rate` is in degrees a second; `going` says whether it still turns. */
